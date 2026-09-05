@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 import threading
 from typing import Any, Callable
@@ -79,6 +80,33 @@ class CaptchaRecognizer:
         except Exception:
             return b""
 
+    @staticmethod
+    def _pil_variants(image: bytes) -> list[bytes]:
+        """Build small, dependency-light variants for noisy shop captchas."""
+        try:
+            from PIL import Image, ImageEnhance, ImageOps
+
+            source = Image.open(io.BytesIO(image)).convert("RGB")
+            variants: list[bytes] = []
+            gray = ImageOps.grayscale(source)
+            for threshold in (120, 160, 200):
+                binary = gray.point(lambda value, limit=threshold: 255 if value < limit else 0)
+                output = io.BytesIO()
+                binary.save(output, format="PNG")
+                variants.append(output.getvalue())
+            # Upscaling helps the classifier separate the dark glyphs from
+            # the small pastel decoys without changing the source image.
+            enlarged = ImageEnhance.Contrast(gray).enhance(1.8).resize(
+                (source.width * 2, source.height * 2),
+                Image.Resampling.LANCZOS,
+            )
+            output = io.BytesIO()
+            enlarged.save(output, format="PNG")
+            variants.append(output.getvalue())
+            return variants
+        except Exception:
+            return []
+
     def recognize_candidates(self, image: bytes) -> list[str]:
         if not image:
             return []
@@ -100,6 +128,7 @@ class CaptchaRecognizer:
             filtered = self._saturated_foreground_png(image)
             if filtered and filtered != image:
                 images.append(filtered)
+            images.extend(self._pil_variants(image))
             for candidate_image in images:
                 try:
                     value = normalize_captcha_code(classifier.classification(candidate_image))
