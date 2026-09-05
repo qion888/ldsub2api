@@ -475,7 +475,8 @@ class OrderQueryBrowserVerificationTests(unittest.TestCase):
         self.assertIn("JSON.stringify(payload)", submitted)
         self.assertIn("document.open('text/html', 'replace')", submitted)
         self.assertIn("document.write(text)", submitted)
-        self.assertNotIn("form.enctype", submitted)
+        self.assertIn("Failed to fetch", submitted)
+        self.assertIn("form.submit()", submitted)
 
     def test_status_waits_for_stable_verified_waf_cookie_before_replay(self) -> None:
         _store, session, manager = self._session_and_manager()

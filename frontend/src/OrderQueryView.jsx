@@ -1266,6 +1266,8 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       });
       return true;
     } catch (requestError) {
+      // Do not let the required state reopen a browser after a failed start.
+      wafAutoStartRef.current = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}:failed`;
       if (requestError.status === 410) {
         if (wafRecoveryAttemptsRef.current < 1) {
           wafRecoveryAttemptsRef.current += 1;
@@ -1303,7 +1305,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     const requestSpec = wafRequestRef.current;
     if (!requestSpec) return;
     const key = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}`;
-    if (wafAutoStartRef.current === key) return;
+    if (wafAutoStartRef.current === key || wafAutoStartRef.current === `${key}:failed`) return;
     wafAutoStartRef.current = key;
     runOrderWafVerification('start');
   }, [busy, sessionId, submittedKeywords, wafBusy, wafVerification]);
@@ -1338,6 +1340,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
         }
       } catch (requestError) {
         if (cancelled) return;
+        wafAutoStartRef.current = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}:failed`;
         if (requestError.status === 410) {
           if (wafRecoveryAttemptsRef.current < 1) {
             wafRecoveryAttemptsRef.current += 1;
@@ -1865,7 +1868,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
         expiresIn={expiresIn}
         waf={wafVerification}
         wafBusy={wafBusy}
-        onStartWaf={() => runOrderWafVerification('start')}
+        onStartWaf={() => { wafAutoStartRef.current = ''; runOrderWafVerification('start'); }}
         onCompleteWaf={() => runOrderWafVerification('complete')}
       />
     </section>

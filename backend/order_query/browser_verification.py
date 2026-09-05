@@ -545,12 +545,26 @@ class OrderQueryBrowserVerificationManager:
                   document.close();
                   const output = document.getElementById('order-waf-response');
                   if (output) output.textContent = text;
-                }).catch(error => {
-                  document.open('text/html', 'replace');
-                  document.write('<pre id="order-waf-error"></pre>');
-                  document.close();
-                  const output = document.getElementById('order-waf-error');
-                  if (output) output.textContent = String(error);
+                }).catch(() => {
+                  // Some Aliyun challenge pages disallow XHR/fetch from the
+                  // interstitial document (the browser reports TypeError:
+                  // Failed to fetch). Fall back to a top-level POST so the
+                  // challenge is loaded by navigation and keeps its own
+                  // cookies and fingerprint context.
+                  const form = document.createElement('form');
+                  form.method = 'POST';
+                  form.action = endpoint;
+                  form.enctype = 'application/x-www-form-urlencoded';
+                  form.style.display = 'none';
+                  for (const [name, value] of Object.entries(payload)) {
+                    const input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    input.value = String(value ?? '');
+                    form.appendChild(input);
+                  }
+                  document.body.appendChild(form);
+                  form.submit();
                 });
                 """,
                 f"{BASE_URL}{ORDER_LIST_PATH}",
