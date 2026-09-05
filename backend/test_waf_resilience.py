@@ -621,6 +621,15 @@ class OrderQueryOcrRecoveryTests(unittest.TestCase):
 
         self.assertEqual(calls, [b"source", b"filtered"])
 
+    def test_recognizer_keeps_filtered_candidate_when_raw_result_looks_valid(self) -> None:
+        class Classifier:
+            def classification(self, image: bytes) -> str:
+                return "AB12" if image == b"source" else "CD34"
+
+        recognizer = CaptchaRecognizer(lambda: Classifier())
+        with patch.object(CaptchaRecognizer, "_saturated_foreground_png", return_value=b"filtered"):
+            self.assertEqual(recognizer.recognize_candidates(b"source"), ["AB12", "CD34"])
+
     def test_automatic_ticket_uses_five_bounded_challenges_before_manual_fallback(self) -> None:
         class Client:
             def __init__(self) -> None:
