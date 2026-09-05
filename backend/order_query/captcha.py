@@ -85,19 +85,26 @@ class CaptchaRecognizer:
         with self._lock:
             try:
                 classifier = self._load()
-                value = classifier.classification(image)
             except CaptchaRecognizerUnavailable:
                 raise
             except Exception:
                 return []
-            candidates = [normalize_captcha_code(value)]
-            if candidates[0]:
-                return candidates
+
+            # A plausible four-character result is not necessarily correct:
+            # the raw image contains pastel decoys that ddddocr can mistake
+            # for glyphs. Keep every distinct candidate from the raw and
+            # filtered images so the service can verify them against the
+            # one-time challenge instead of trusting OCR shape alone.
+            candidates: list[str] = []
+            images = [image]
             filtered = self._saturated_foreground_png(image)
-            if not filtered:
-                return []
-            try:
-                recovered = normalize_captcha_code(classifier.classification(filtered))
-            except Exception:
-                return []
-        return [recovered] if recovered else []
+            if filtered and filtered != image:
+                images.append(filtered)
+            for candidate_image in images:
+                try:
+                    value = normalize_captcha_code(classifier.classification(candidate_image))
+                except Exception:
+                    continue
+                if value and value not in candidates:
+                    candidates.append(value)
+        return candidates
