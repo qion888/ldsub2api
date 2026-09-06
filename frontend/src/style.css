@@ -2877,9 +2877,13 @@ input, select { height: 36px; padding: 0 10px; font-size: 12px; }
 .brand-version-wrap { position: relative; display: inline-flex; margin-top: 7px; }
 .brand-version { min-height: 22px; padding: 0 7px; display: inline-flex; align-items: center; gap: 4px; color: var(--ui-text-muted); background: var(--ui-control); border: 1px solid var(--ui-border); border-radius: 4px; font-size: 10px; font-weight: 650; line-height: 1; }
 .brand-version:hover, .brand-version:focus-visible { color: var(--ui-text); border-color: var(--ui-text-muted); background: var(--ui-surface-muted); }
+.brand-version.has-update { color: #f1d39a; border-color: #a87939; background: #3a3022; }
+.brand-version.has-update:hover, .brand-version.has-update:focus-visible { color: #ffe7b8; border-color: #d49a4d; background: #463722; }
 .brand-version svg { transition: transform .15s ease; }
 .brand-version svg.open { transform: rotate(180deg); }
 .brand-version > span { margin: 0; color: inherit; font-size: inherit; }
+.version-update-indicator { min-height: 16px; padding: 0 4px; display: inline-flex; align-items: center; gap: 3px; color: #f7dca8 !important; background: #694a24; border: 1px solid #9b6d34; border-radius: 3px; font-size: 8px !important; font-weight: 700; line-height: 1; }
+.version-update-dot { width: 5px; height: 5px; margin: 0 !important; flex: 0 0 auto; border-radius: 50%; background: #f2bc62; box-shadow: 0 0 0 2px #f2bc6233; }
 .version-menu-popover { position: absolute; top: calc(100% + 10px); left: 0; z-index: 30; width: 286px; padding: 14px; color: var(--ui-text); background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 6px; box-shadow: 0 16px 36px #10151224; }
 .version-menu-popover span { margin-top: 0; }
 .version-menu-popover::before { position: absolute; top: -5px; left: 18px; width: 8px; height: 8px; content: ''; background: var(--ui-surface); border-top: 1px solid var(--ui-border); border-left: 1px solid var(--ui-border); transform: rotate(45deg); }
@@ -2895,6 +2899,11 @@ input, select { height: 36px; padding: 0 10px; font-size: 12px; }
 .version-menu-status.update_available, .version-menu-status.updated { color: var(--ui-warning); border-color: color-mix(in srgb, var(--ui-warning) 35%, var(--ui-border)); background: color-mix(in srgb, var(--ui-warning) 8%, var(--ui-surface)); }
 .version-menu-latest { padding: 9px 0 2px; color: var(--ui-text-muted); font-size: 10px; text-align: center; }
 .version-menu-latest strong { margin-left: 4px; color: var(--ui-text); }
+.version-menu-update-summary { margin-top: 10px; padding: 11px 12px; color: #805821; background: #fff7e7; border: 1px solid #ead4a7; border-left: 3px solid #c58a38; border-radius: 4px; }
+.version-menu-update-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.version-menu-update-title span { display: inline-flex; align-items: center; gap: 5px; color: #9a6828; font-size: 11px; font-weight: 700; }
+.version-menu-update-title strong { color: #744b19; font-size: 14px; }
+.version-menu-update-summary p { margin: 6px 0 0; color: #8b6a3b; font-size: 10px; line-height: 1.45; }
 .version-menu-notice { margin: 9px 0 0; padding: 8px 9px; display: flex; align-items: flex-start; gap: 6px; color: var(--ui-text-muted); background: var(--ui-surface-muted); border-left: 3px solid var(--ui-text-muted); font-size: 10px; line-height: 1.45; }
 .version-menu-notice.warning { border-left-color: var(--ui-warning); }
 .version-menu-notice.error { color: var(--ui-danger); border-left-color: var(--ui-danger); }
@@ -2903,6 +2912,8 @@ input, select { height: 36px; padding: 0 10px; font-size: 12px; }
 .version-menu-actions { margin-top: 12px; gap: 6px; flex-wrap: wrap; }
 .version-menu-actions a, .version-menu-actions button, .version-menu-detail { min-height: 31px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: var(--ui-text-muted); background: var(--ui-control); border: 1px solid var(--ui-border); border-radius: 4px; font-size: 10px; text-decoration: none; }
 .version-menu-actions a:hover, .version-menu-actions button:hover, .version-menu-detail:hover { color: var(--ui-text); border-color: var(--ui-text-muted); background: var(--ui-surface-muted); }
+.version-menu-actions button.primary { color: #27321f; background: #cfe86b; border-color: #c1da5f; font-weight: 700; }
+.version-menu-actions button.primary:hover { color: #202a1a; background: #c5e05d; border-color: #b7d34f; }
 .version-menu-actions button:disabled { cursor: not-allowed; opacity: .5; }
 .version-menu-detail { width: 100%; margin-top: 8px; background: transparent; border-color: transparent; }
 
