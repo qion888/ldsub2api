@@ -443,6 +443,71 @@ class OrderQueryBrowserVerificationTests(unittest.TestCase):
         self.assertTrue(OrderQueryBrowserVerificationManager._is_storefront_cookie_domain(".ldxp.cn"))
         self.assertFalse(OrderQueryBrowserVerificationManager._is_storefront_cookie_domain("example.com"))
 
+    def test_browser_context_sync_mirrors_identity_and_host_scoped_cookies(self) -> None:
+        client = OrderQueryClient()
+
+        class Driver:
+            current_url = "https://wzyp.cn/order"
+
+            def execute_script(self, script, *_args):
+                if "navigator.userAgent" in script:
+                    return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edge/140"
+                if "localStorage.getItem" in script:
+                    return "browser_visitor"
+                return None
+
+            def get_cookies(self):
+                return [{
+                    "name": "acw_tc",
+                    "value": "verified",
+                    "domain": "wzyp.cn",
+                    "path": "/",
+                    "secure": True,
+                }]
+
+        OrderQueryBrowserVerificationManager._sync_browser_context(Driver(), client)
+
+        self.assertEqual(client.api_host, "wzyp.cn")
+        self.assertEqual(client.visitor_id, "browser_visitor")
+        self.assertTrue(client.user_agent.startswith("Mozilla/5.0"))
+        self.assertEqual(
+            sorted((cookie.domain, cookie.name, cookie.value) for cookie in client.cookie_jar),
+            [("pay.ldxp.cn", "acw_tc", "verified"), ("wzyp.cn", "acw_tc", "verified")],
+        )
+        self.assertEqual(client._headers()["Origin"], "https://wzyp.cn")
+        self.assertEqual(client._headers()["Visitorid"], "browser_visitor")
+
+    def test_normal_order_shell_is_not_mistaken_for_waf_by_sdk_text(self) -> None:
+        manager = OrderQueryBrowserVerificationManager(
+            sessions=OrderQuerySessionStore(),
+            profile_path=Path(tempfile.gettempdir()) / "order-query-waf-tests",
+        )
+
+        self.assertFalse(manager._is_waf_html('<script>const sdk = "aliyunCaptcha";</script>'))
+        self.assertTrue(manager._is_waf_html('<div id="aliyunCaptcha-sliding-slider"></div>'))
+        self.assertTrue(manager._is_waf_html('<div id="aliyunCaptcha"></div>'))
+
+    def test_browser_json_human_verification_failure_is_reopened(self) -> None:
+        _store, session, manager = self._session_and_manager()
+        manager.driver = type("Driver", (), {
+            "current_url": "https://wzyp.cn/order",
+            "window_handles": ["window"],
+            "execute_script": lambda self, script, *_args: "browser_visitor" if "localStorage.getItem" in script else None,
+            "get_cookies": lambda self: [],
+            "set_script_timeout": lambda self, _seconds: None,
+            "execute_async_script": lambda self, _script, *_args: {
+                "status": 200,
+                "content_type": "application/json",
+                "text": '{"code":0,"msg":"人机验证失败！"}',
+            },
+        })()
+        with self.assertRaises(storefront.WafChallengeRequired):
+            manager._browser_request(
+                manager.driver,
+                session,
+                {"keywords": "buyer@example.com", "status": 999, "page": 1, "page_size": 10},
+            )
+
     def test_challenge_replay_keeps_the_json_api_contract(self) -> None:
         _store, session, manager = self._session_and_manager()
 
@@ -506,6 +571,175 @@ class OrderQueryBrowserVerificationTests(unittest.TestCase):
         self.assertEqual(second["status"], "ready")
         self.assertTrue(second["ready"])
 
+    def test_status_accepts_cleared_order_page_without_cookie_marker_change(self) -> None:
+        _store, session, manager = self._session_and_manager()
+
+        class Driver:
+            window_handles = ["window"]
+            current_url = "https://wzyp.cn/order"
+            page_source = "<main>normal order page</main>"
+
+            def execute_script(self, _script):
+                return False
+
+            def get_cookies(self):
+                return []
+
+        manager.driver = Driver()
+        manager._challenge_dom_seen = True
+        manager._challenge_cookie_baseline = ""
+        request = {
+            "session_id": session.session_id,
+            "keywords": "buyer@example.com",
+            "status": 999,
+            "page": 1,
+            "page_size": 10,
+        }
+
+        first = manager.status(request)
+        second = manager.status(request)
+
+        self.assertEqual(first["status"], "awaiting_verification")
+        self.assertEqual(second["status"], "ready")
+        self.assertTrue(second["ready"])
+
+    def test_status_switches_to_a_manually_verified_order_tab(self) -> None:
+        _store, session, manager = self._session_and_manager()
+
+        class SwitchTo:
+            def __init__(self, driver):
+                self.driver = driver
+
+            def window(self, handle):
+                self.driver.current_window_handle = handle
+
+        class Driver:
+            window_handles = ["failed", "verified"]
+
+            def __init__(self):
+                self.current_window_handle = "failed"
+                self.switch_to = SwitchTo(self)
+                self.pages = {
+                    "failed": ("https://wzyp.cn/order", "<div id=\"aliyunCaptcha\"></div>", []),
+                    "verified": (
+                        "https://wzyp.cn/order",
+                        "<main>normal order page</main>",
+                        [{"name": "acw_tc", "value": "verified", "domain": "wzyp.cn", "path": "/"}],
+                    ),
+                }
+
+            @property
+            def current_url(self):
+                return self.pages[self.current_window_handle][0]
+
+            @property
+            def page_source(self):
+                return self.pages[self.current_window_handle][1]
+
+            def execute_script(self, _script):
+                return self.current_window_handle == "failed"
+
+            def get_cookies(self):
+                return self.pages[self.current_window_handle][2]
+
+        manager.driver = Driver()
+        manager._challenge_dom_seen = True
+        request = {
+            "session_id": session.session_id,
+            "keywords": "buyer@example.com",
+            "status": 999,
+            "page": 1,
+            "page_size": 10,
+        }
+
+        first = manager.status(request)
+        second = manager.status(request)
+
+        self.assertEqual(first["status"], "awaiting_verification")
+        self.assertEqual(second["status"], "ready")
+        self.assertEqual(manager.driver.current_window_handle, "verified")
+
+    def test_status_does_not_accept_unverified_new_order_tab(self) -> None:
+        _store, session, manager = self._session_and_manager()
+
+        class SwitchTo:
+            def __init__(self, driver):
+                self.driver = driver
+
+            def window(self, handle):
+                self.driver.current_window_handle = handle
+
+        class Driver:
+            window_handles = ["challenge", "new-tab"]
+
+            def __init__(self):
+                self.current_window_handle = "challenge"
+                self.switch_to = SwitchTo(self)
+                self.pages = {
+                    "challenge": ("https://wzyp.cn/order", '<div id="aliyunCaptcha"></div>', []),
+                    "new-tab": ("https://wzyp.cn/order", "<main>ordinary order page</main>", []),
+                }
+
+            @property
+            def current_url(self):
+                return self.pages[self.current_window_handle][0]
+
+            @property
+            def page_source(self):
+                return self.pages[self.current_window_handle][1]
+
+            def execute_script(self, _script):
+                return self.current_window_handle == "challenge"
+
+            def get_cookies(self):
+                return self.pages[self.current_window_handle][2]
+
+        manager.driver = Driver()
+        manager._challenge_dom_seen = True
+        manager._challenge_window_handle = "challenge"
+        request = {
+            "session_id": session.session_id,
+            "keywords": "buyer@example.com",
+            "status": 999,
+            "page": 1,
+            "page_size": 10,
+        }
+
+        first = manager.status(request)
+        self.assertEqual(first["status"], "awaiting_verification")
+        self.assertFalse(first["ready"])
+
+    def test_browser_challenge_uses_same_origin_top_level_navigation(self) -> None:
+        _store, session, manager = self._session_and_manager()
+
+        class Driver:
+            window_handles = ["window"]
+            current_url = "https://wzyp.cn/shopApi/Order/list"
+            page_source = "<main>order page</main>"
+
+            def __init__(self) -> None:
+                self.urls = []
+
+            def get(self, url):
+                self.urls.append(url)
+                self.current_url = url
+                self.page_source = '<div id="aliyunCaptcha"></div>'
+
+            def get_cookies(self):
+                return [{"name": "acw_tc", "value": "pending", "domain": ".ldxp.cn", "path": "/"}]
+
+        driver = Driver()
+        result = manager._render_challenge(driver, "ignored", session, {
+            "keywords": "buyer@example.com",
+            "status": 999,
+            "page": 1,
+            "page_size": 10,
+        })
+
+        self.assertEqual(result["status"], "awaiting_verification")
+        self.assertEqual(driver.urls, ["https://wzyp.cn/order"])
+        self.assertEqual(result["browser_mode"], None)
+
     def test_waf_context_renews_the_lookup_session_before_opening_browser(self) -> None:
         service = OrderQueryService()
         session = service.sessions.create("buyer@example.com", type("Client", (), {})())
@@ -566,6 +800,50 @@ class OrderQueryBrowserVerificationTests(unittest.TestCase):
         self.assertTrue(result["resume_search"])
         self.assertEqual(driver.calls, 2)
 
+    def test_browser_completion_does_not_reload_verified_document(self) -> None:
+        _store, session, manager = self._session_and_manager()
+
+        class Driver:
+            window_handles = ["window"]
+            current_url = "https://wzyp.cn/order"
+            page_source = "<main>normal order page</main>"
+
+            def execute_script(self, script, *_args):
+                if "localStorage.getItem" in script:
+                    return "browser_visitor"
+                return False
+
+            def get_cookies(self):
+                return []
+
+            def set_script_timeout(self, _seconds):
+                return None
+
+            def execute_async_script(self, _script, *_args):
+                return {
+                    "status": 200,
+                    "content_type": "application/json",
+                    "text": '{"code":1,"data":{"list":[],"total":0}}',
+                }
+
+            def get(self, _url):
+                raise AssertionError("verified completion must not reload the page")
+
+            def quit(self):
+                return None
+
+        manager.driver = Driver()
+        manager._challenge_ready = True
+        result = manager.complete({
+            "session_id": session.session_id,
+            "keywords": "buyer@example.com",
+            "status": 999,
+            "page": 1,
+            "page_size": 10,
+        })
+
+        self.assertEqual(result["status"], "success")
+
 
 class OrderQueryCaptchaUrlTests(unittest.TestCase):
     def test_captcha_urls_accept_all_supported_storefront_hosts(self) -> None:
@@ -606,6 +884,41 @@ class OrderQueryCaptchaUrlTests(unittest.TestCase):
 
         self.assertEqual(context.exception.code, "invalid_captcha_url")
 
+    def test_captcha_download_cache_busts_the_current_challenge_image(self) -> None:
+        observed = {}
+
+        class Response:
+            headers = {"Content-Type": "image/png"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_args):
+                return None
+
+            def read(self, _limit):
+                return b"png"
+
+        client = OrderQueryClient()
+        client._open = lambda request: observed.update(request=request) or Response()
+        challenge = type(
+            "Challenge",
+            (),
+            {
+                "image_url": "https://wzyp.cn/shopApi/common/captchaImg.html?key=fixture",
+                "check_url": "https://wzyp.cn/shopApi/common/captchaCheck.html?key=fixture",
+                "ip": "127.0.0.1",
+            },
+        )()
+
+        image, mime_type = client.download_captcha(challenge)
+
+        request = observed["request"]
+        self.assertRegex(request.full_url, r"[?&]t=\d+$")
+        self.assertEqual(request.get_header("Cache-control"), "no-cache, no-store")
+        self.assertEqual(request.get_header("Pragma"), "no-cache")
+        self.assertEqual((image, mime_type), (b"png", "image/png"))
+
 
 class OrderQueryOcrRecoveryTests(unittest.TestCase):
     def test_recognizer_retries_an_unreadable_image_with_filtered_foreground(self) -> None:
@@ -630,6 +943,58 @@ class OrderQueryOcrRecoveryTests(unittest.TestCase):
         recognizer = CaptchaRecognizer(lambda: Classifier())
         with patch.object(CaptchaRecognizer, "_saturated_foreground_png", return_value=b"filtered"):
             self.assertEqual(recognizer.recognize_candidates(b"source"), ["AB12", "CD34"])
+
+    def test_recognizer_prioritizes_the_candidate_confirmed_by_multiple_variants(self) -> None:
+        class Classifier:
+            def classification(self, image: bytes) -> str:
+                return "AB12" if image == b"source" else "CD34"
+
+        recognizer = CaptchaRecognizer(lambda: Classifier())
+        with (
+            patch.object(CaptchaRecognizer, "_saturated_foreground_png", return_value=b"filtered"),
+            patch.object(CaptchaRecognizer, "_pil_variants", return_value=[b"gray-1", b"gray-2"]),
+        ):
+            self.assertEqual(recognizer.recognize_candidates(b"source"), ["AB12", "CD34"])
+
+    def test_automatic_ticket_tries_case_variant_before_refreshing_challenge(self) -> None:
+        class Client:
+            def start_captcha(self, previous_code: str = ""):
+                return type("Challenge", (), {"image_url": "", "check_url": "", "ip": ""})()
+
+            def download_captcha(self, _challenge):
+                return b"captcha", "image/png"
+
+            def check_captcha(self, _challenge, code: str):
+                return "ticket" if code == "Ab12" else None
+
+        class Recognizer:
+            def recognize_candidates(self, _image: bytes):
+                return ["aB12"]
+
+        service = OrderQueryService(client_factory=Client, recognizer=Recognizer(), max_ocr_attempts=1)
+        session = service.sessions.create("buyer@example.com", Client())
+        ticket, attempts = service._automatic_ticket(session, attempts_used=0)
+        self.assertEqual((ticket, attempts), ("ticket", 1))
+
+    def test_automatic_ticket_tries_each_character_case_combination(self) -> None:
+        class Client:
+            def start_captcha(self, previous_code: str = ""):
+                return type("Challenge", (), {"image_url": "", "check_url": "", "ip": ""})()
+
+            def download_captcha(self, _challenge):
+                return b"captcha", "image/png"
+
+            def check_captcha(self, _challenge, code: str):
+                return "ticket" if code == "dPww" else None
+
+        class Recognizer:
+            def recognize_candidates(self, _image: bytes):
+                return ["dpww"]
+
+        service = OrderQueryService(client_factory=Client, recognizer=Recognizer(), max_ocr_attempts=1)
+        session = service.sessions.create("buyer@example.com", Client())
+        ticket, attempts = service._automatic_ticket(session, attempts_used=0)
+        self.assertEqual((ticket, attempts), ("ticket", 1))
 
     def test_automatic_ticket_uses_five_bounded_challenges_before_manual_fallback(self) -> None:
         class Client:
@@ -664,7 +1029,15 @@ class OrderQueryOcrRecoveryTests(unittest.TestCase):
         self.assertEqual(ticket, "ticket")
         self.assertEqual(attempts, 5)
         self.assertEqual(client.starts, 5)
-        self.assertEqual(client.checked, ["AA00", "BB11", "CC22", "DD33", "AB12"])
+        self.assertEqual(
+            client.checked,
+            [
+                "AA00", "aa00", "aA00", "Aa00",
+                "BB11", "bb11", "bB11", "Bb11",
+                "CC22", "cc22", "cC22", "Cc22",
+                "DD33", "dd33", "dD33", "Dd33", "AB12",
+            ],
+        )
 
 
 if __name__ == "__main__":

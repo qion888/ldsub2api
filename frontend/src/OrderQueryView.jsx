@@ -53,7 +53,11 @@ import {
   validateComplaintPayload,
   verificationLabel,
 } from './orderQueryModel.js';
+
 import './orderQuery.css';
+
+const ORDER_SEARCH_TIMEOUT_MS = 75_000;
+const MAX_AUTO_WAF_STARTS = 2;
 
 const EMPTY_RESULT = {orders: [], pagination: {page: 1, page_size: 10, total: 0, pages: 1}};
 const COMPLAINT_ACCEPT = '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
@@ -619,6 +623,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   const [historySessionExpired, setHistorySessionExpired] = useState(false);
   const [imagePreview, setImagePreview] = useState(null);
   const requestVersion = useRef(0);
+  const orderSearchInFlight = useRef(false);
   const detailRequestVersion = useRef(0);
   const detailAbortController = useRef(null);
   const detailDialogRef = useRef(null);
@@ -642,6 +647,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   const runSearchRef = useRef(null);
   const wafRequestRef = useRef(null);
   const wafAutoStartRef = useRef('');
+  const wafAutoStartAttemptsRef = useRef(0);
   const wafRecoveryAttemptsRef = useRef(0);
   const imagePreviewDialog = useRef(null);
   const imagePreviewTrigger = useRef(null);
@@ -1075,19 +1081,20 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     return normalized;
   };
 
-  const sendSearch = async (payload, allowExpiredRetry = true) => {
+  const sendSearch = async (payload, allowExpiredRetry = true, signal = undefined) => {
     try {
       return await request('/order-query/search', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload),
+        signal,
       });
     } catch (requestError) {
       if (allowExpiredRetry && requestError.status === 410 && payload.session_id) {
         const retryPayload = {...payload};
         delete retryPayload.session_id;
         delete retryPayload.captcha_code;
-        return sendSearch(retryPayload, false);
+        return sendSearch(retryPayload, false, signal);
       }
       throw requestError;
     }
@@ -1109,9 +1116,14 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       notify('请输入预留联系方式或订单号', 'error');
       return false;
     }
+    // React state updates are asynchronous, so a double click can otherwise
+    // occupy both backend query slots before `busy` becomes visible.
+    if (orderSearchInFlight.current) return false;
+    orderSearchInFlight.current = true;
     if (!autoRecovery) {
       wafRecoveryAttemptsRef.current = 0;
       wafAutoStartRef.current = '';
+      wafAutoStartAttemptsRef.current = 0;
     }
 
     const version = requestVersion.current + 1;
@@ -1161,8 +1173,10 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     if (manualCode) payload.captcha_code = manualCode;
     if (refreshCaptcha) payload.refresh_captcha = true;
 
+    const searchController = new AbortController();
+    const searchTimeout = window.setTimeout(() => searchController.abort(), ORDER_SEARCH_TIMEOUT_MS);
     try {
-      const response = await sendSearch(payload);
+      const response = await sendSearch(payload, true, searchController.signal);
       if (version !== requestVersion.current) return false;
       setSessionId(String(response.session_id || ''));
       setExpiresIn(Number(response.expires_in || 0));
@@ -1187,6 +1201,12 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     } catch (requestError) {
       if (version !== requestVersion.current) return false;
       clearStaleResult();
+      if (searchController.signal.aborted || requestError?.name === 'AbortError') {
+        const timeoutError = '订单查询响应超时，请稍后重试';
+        setError(timeoutError);
+        notify(timeoutError, 'error');
+        return false;
+      }
       if (requestError.code === 'waf_verification_required' || requestError.payload?.code === 'waf_verification_required') {
         setError('');
         // Preserve the session created before the upstream WAF response so
@@ -1213,6 +1233,8 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       notify(requestError.message || '订单查询失败', 'error');
       return false;
     } finally {
+      window.clearTimeout(searchTimeout);
+      orderSearchInFlight.current = false;
       if (version === requestVersion.current) setBusy('');
     }
   };
@@ -1306,7 +1328,9 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     if (!requestSpec) return;
     const key = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}`;
     if (wafAutoStartRef.current === key || wafAutoStartRef.current === `${key}:failed`) return;
+    if (wafAutoStartAttemptsRef.current >= MAX_AUTO_WAF_STARTS) return;
     wafAutoStartRef.current = key;
+    wafAutoStartAttemptsRef.current += 1;
     runOrderWafVerification('start');
   }, [busy, sessionId, submittedKeywords, wafBusy, wafVerification]);
 
@@ -1868,7 +1892,11 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
         expiresIn={expiresIn}
         waf={wafVerification}
         wafBusy={wafBusy}
-        onStartWaf={() => { wafAutoStartRef.current = ''; runOrderWafVerification('start'); }}
+        onStartWaf={() => {
+          wafAutoStartAttemptsRef.current = 0;
+          wafAutoStartRef.current = '';
+          runOrderWafVerification('start');
+        }}
         onCompleteWaf={() => runOrderWafVerification('complete')}
       />
     </section>

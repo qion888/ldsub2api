@@ -8,6 +8,7 @@ import mimetypes
 import re
 import secrets
 import socket
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
@@ -200,8 +201,41 @@ class OrderQueryClient:
         self.timeout = timeout
         alphabet = "0123456789abcdefghijklmnopqrstuvwxyz"
         self.visitor_id = "".join(secrets.choice(alphabet) for _ in range(9))
+        # The public order page is served from ``wzyp.cn`` while legacy API
+        # callers still use ``pay.ldxp.cn``.  Keep the default for backwards
+        # compatibility, but allow an interactive WAF browser to pin the
+        # client to the exact host and browser identity that passed.
+        self.api_host = ALLOWED_HOST
+        self.user_agent = USER_AGENT
         self.cookie_jar = CookieJar()
         self.opener = opener or build_opener(HTTPCookieProcessor(self.cookie_jar))
+
+    def set_browser_context(
+        self,
+        *,
+        host: str | None = None,
+        user_agent: str | None = None,
+        visitor_id: str | None = None,
+    ) -> None:
+        """Pin subsequent API requests to a verified browser context."""
+        if host:
+            normalized_host = str(host).strip().lower().rstrip(".")
+            if normalized_host in ALLOWED_HOSTS:
+                self.api_host = normalized_host
+        if user_agent:
+            normalized_agent = str(user_agent).strip()
+            if normalized_agent and len(normalized_agent) <= 512 and not any(
+                char in normalized_agent for char in "\r\n"
+            ):
+                self.user_agent = normalized_agent
+        if visitor_id:
+            normalized_visitor = str(visitor_id).strip()
+            if re.fullmatch(r"[A-Za-z0-9_-]{6,80}", normalized_visitor):
+                self.visitor_id = normalized_visitor
+
+    def _base_url(self) -> str:
+        host = self.api_host if self.api_host in ALLOWED_HOSTS else ALLOWED_HOST
+        return f"https://{host}"
 
     @staticmethod
     def _validated_url(url: str, allowed_paths: set[str]) -> str:
@@ -237,12 +271,13 @@ class OrderQueryClient:
         return ""
 
     def _headers(self) -> dict[str, str]:
+        base_url = self._base_url()
         return {
-            "User-Agent": USER_AGENT,
+            "User-Agent": self.user_agent or USER_AGENT,
             "Accept": "application/json, text/plain, */*",
             "Content-Type": "application/json",
-            "Origin": BASE_URL,
-            "Referer": f"{BASE_URL}/order",
+            "Origin": base_url,
+            "Referer": f"{base_url}/order",
             "Visitorid": self.visitor_id,
         }
 
@@ -380,7 +415,7 @@ class OrderQueryClient:
 
     def get_complaint_context(self, trade_no: str) -> dict[str, Any]:
         """Fetch the order and system complaint flags using the query session cookies."""
-        info = self._json_request(f"{BASE_URL}{COMPLAINT_INFO_PATH}", {"trade_no": trade_no})
+        info = self._json_request(f"{self._base_url()}{COMPLAINT_INFO_PATH}", {"trade_no": trade_no})
         if not self._strict_numeric_code(info.get("code"), 1) or not isinstance(info.get("data"), dict):
             raise UpstreamOrderError(
                 self._response_message(info, "订单信息获取失败"),
@@ -437,7 +472,7 @@ class OrderQueryClient:
         ).encode("utf-8")
         body = preamble + bytes(content) + f"\r\n--{boundary}--\r\n".encode("ascii")
         result = self._request_json_with_headers(
-            f"{BASE_URL}{COMPLAINT_UPLOAD_PATH}",
+            f"{self._base_url()}{COMPLAINT_UPLOAD_PATH}",
             body,
             headers={
                 **self._headers(),
@@ -478,12 +513,12 @@ class OrderQueryClient:
         if not (absolute_url or relative_path):
             raise UpstreamOrderError("图片上传接口未返回有效地址", code="invalid_complaint_upload_response")
         if relative_path:
-            return f"{BASE_URL}{parsed.path}" + (f"?{parsed.query}" if parsed.query else "")
+            return f"{self._base_url()}{parsed.path}" + (f"?{parsed.query}" if parsed.query else "")
         return parsed.geturl()
 
     def submit_complaint(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Submit the exact official complaint payload and return its response."""
-        result = self._json_request(f"{BASE_URL}{COMPLAINT_SUBMIT_PATH}", payload)
+        result = self._json_request(f"{self._base_url()}{COMPLAINT_SUBMIT_PATH}", payload)
         if not self._is_numeric_code(result.get("code")):
             raise UpstreamOrderError(
                 "售后申请接口响应格式无效",
@@ -503,7 +538,7 @@ class OrderQueryClient:
     submit_complaint_order = submit_complaint
 
     def start_captcha(self, previous_code: str = "") -> CaptchaChallenge:
-        result = self._json_request(f"{BASE_URL}{CAPTCHA_START_PATH}", {"code": previous_code})
+        result = self._json_request(f"{self._base_url()}{CAPTCHA_START_PATH}", {"code": previous_code})
         if result.get("code") != 1 or not isinstance(result.get("data"), dict):
             raise UpstreamOrderError(
                 _safe_text(result.get("msg") or "无法创建订单验证码"),
@@ -526,13 +561,20 @@ class OrderQueryClient:
 
     def download_captcha(self, challenge: CaptchaChallenge) -> tuple[bytes, str]:
         image_url = self._validated_url(challenge.image_url, {"/shopApi/common/captchaImg.html"})
+        # The official component appends a timestamp on every image load. The
+        # challenge URL can otherwise be served from an intermediary cache,
+        # showing a code that no longer belongs to the current check URL.
+        separator = "&" if urlparse(image_url).query else "?"
+        image_url = f"{image_url}{separator}t={time.time_ns() // 1_000_000}"
         request = Request(
             image_url,
             headers={
-                "User-Agent": USER_AGENT,
+                "User-Agent": self.user_agent or USER_AGENT,
                 "Accept": "image/avif,image/webp,image/png,image/*,*/*;q=0.8",
-                "Referer": f"{BASE_URL}/order",
+                "Referer": f"{self._base_url()}/order",
                 "Visitorid": self.visitor_id,
+                "Cache-Control": "no-cache, no-store",
+                "Pragma": "no-cache",
             },
             method="GET",
         )
@@ -569,7 +611,7 @@ class OrderQueryClient:
         page_size: int,
     ) -> dict[str, Any]:
         result = self._json_request(
-            f"{BASE_URL}{ORDER_LIST_PATH}",
+            f"{self._base_url()}{ORDER_LIST_PATH}",
             {
                 "status": status,
                 "current": page,
@@ -582,7 +624,7 @@ class OrderQueryClient:
 
     def get_order_detail(self, *, trade_no: str, query_password: str) -> dict[str, Any]:
         result = self._json_request(
-            f"{BASE_URL}{ORDER_DETAIL_PATH}",
+            f"{self._base_url()}{ORDER_DETAIL_PATH}",
             {
                 "trade_no": trade_no,
                 "query_password": query_password,
@@ -594,7 +636,7 @@ class OrderQueryClient:
     def check_need_complaint_password(self, *, trade_no: str) -> dict[str, Any]:
         """Read whether the official complaint history requires a password."""
         result = self._form_request(
-            f"{BASE_URL}{COMPLAINT_PASSWORD_CHECK_PATH}",
+            f"{self._base_url()}{COMPLAINT_PASSWORD_CHECK_PATH}",
             {"trade_no": trade_no},
         )
         if not self._strict_numeric_code(result.get("code"), 1) or not isinstance(result.get("data"), dict):
@@ -660,7 +702,7 @@ class OrderQueryClient:
     ) -> dict[str, Any]:
         """Fetch and normalize the official complaint history (read-only)."""
         result = self._form_request(
-            f"{BASE_URL}{COMPLAINT_HISTORY_PATH}",
+            f"{self._base_url()}{COMPLAINT_HISTORY_PATH}",
             {"trade_no": trade_no, "query_pwd": query_password},
         )
         if not self._strict_numeric_code(result.get("code"), 1):

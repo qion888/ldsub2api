@@ -123,17 +123,22 @@ class CaptchaRecognizer:
             # for glyphs. Keep every distinct candidate from the raw and
             # filtered images so the service can verify them against the
             # one-time challenge instead of trusting OCR shape alone.
-            candidates: list[str] = []
             images = [image]
             filtered = self._saturated_foreground_png(image)
             if filtered and filtered != image:
                 images.append(filtered)
             images.extend(self._pil_variants(image))
-            for candidate_image in images:
+            # The source image retains stroke shape and case information more
+            # reliably than thresholded variants. Give it a strong weight;
+            # use processed images to break ties and recover faint glyphs.
+            counts: dict[str, int] = {}
+            first_seen: dict[str, int] = {}
+            for image_index, candidate_image in enumerate(images):
                 try:
                     value = normalize_captcha_code(classifier.classification(candidate_image))
                 except Exception:
                     continue
-                if value and value not in candidates:
-                    candidates.append(value)
-        return candidates
+                if value:
+                    first_seen.setdefault(value, len(first_seen))
+                    counts[value] = counts.get(value, 0) + (3 if image_index == 0 else 1)
+        return sorted(counts, key=lambda value: (-counts[value], first_seen[value]))
