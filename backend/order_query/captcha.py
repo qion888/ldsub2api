@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import re
 import threading
 from typing import Any, Callable
@@ -79,6 +80,31 @@ class CaptchaRecognizer:
         except Exception:
             return b""
 
+    @staticmethod
+    def _pil_variants(image: bytes) -> list[bytes]:
+        """Build grayscale variants that suppress the captcha's pastel decoys."""
+        try:
+            from PIL import Image, ImageEnhance, ImageOps
+
+            source = Image.open(io.BytesIO(image)).convert("RGB")
+            gray = ImageOps.grayscale(source)
+            variants: list[bytes] = []
+            for threshold in (120, 160, 200):
+                binary = gray.point(lambda value, limit=threshold: 255 if value < limit else 0)
+                output = io.BytesIO()
+                binary.save(output, format="PNG")
+                variants.append(output.getvalue())
+            enlarged = ImageEnhance.Contrast(gray).enhance(1.8).resize(
+                (source.width * 2, source.height * 2),
+                Image.Resampling.LANCZOS,
+            )
+            output = io.BytesIO()
+            enlarged.save(output, format="PNG")
+            variants.append(output.getvalue())
+            return variants
+        except Exception:
+            return []
+
     def recognize_candidates(self, image: bytes) -> list[str]:
         if not image:
             return []
@@ -95,16 +121,22 @@ class CaptchaRecognizer:
             # for glyphs. Keep every distinct candidate from the raw and
             # filtered images so the service can verify them against the
             # one-time challenge instead of trusting OCR shape alone.
-            candidates: list[str] = []
             images = [image]
             filtered = self._saturated_foreground_png(image)
             if filtered and filtered != image:
                 images.append(filtered)
-            for candidate_image in images:
+            images.extend(self._pil_variants(image))
+            # The source image retains stroke shape and case information more
+            # reliably than thresholded variants. Give it a strong weight;
+            # use processed images to break ties and recover faint glyphs.
+            counts: dict[str, int] = {}
+            first_seen: dict[str, int] = {}
+            for image_index, candidate_image in enumerate(images):
                 try:
                     value = normalize_captcha_code(classifier.classification(candidate_image))
                 except Exception:
                     continue
-                if value and value not in candidates:
-                    candidates.append(value)
-        return candidates
+                if value:
+                    first_seen.setdefault(value, len(first_seen))
+                    counts[value] = counts.get(value, 0) + (3 if image_index == 0 else 1)
+        return sorted(counts, key=lambda value: (-counts[value], first_seen[value]))
