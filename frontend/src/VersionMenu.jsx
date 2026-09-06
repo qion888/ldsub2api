@@ -24,7 +24,8 @@ function displayVersion(value) {
 }
 
 function statusIcon(info) {
-  if (info?.needs_restart || info?.update_available) return <AlertTriangle size={14}/>;
+  if (info?.needs_restart) return <AlertTriangle size={14}/>;
+  if (info?.update_available) return <CloudDownload size={14}/>;
   if (info?.status === 'up_to_date') return <CheckCircle2 size={14}/>;
   return <GitBranch size={14}/>;
 }
@@ -61,9 +62,30 @@ export default function VersionMenu({request, user, onOpenSettings, notify}) {
       return undefined;
     }
     let cancelled = false;
-    request('/version')
-      .then(result => { if (!cancelled) setInfo(normalizeVersionInfo(result)); })
-      .catch(() => { /* The menu remains usable with the local fallback version. */ });
+    const bootstrap = async () => {
+      try {
+        const local = normalizeVersionInfo(await request('/version'));
+        if (cancelled) return;
+        setInfo(local);
+
+        // The local endpoint cannot know whether GitHub has a newer release.
+        // Check once after the local state is ready so the sidebar can surface
+        // an update without requiring the user to open the menu first.
+        if (local.needs_restart || local.updated) return;
+        setBusy('check');
+        try {
+          const remote = normalizeVersionInfo(await request('/version/check', {method: 'POST'}));
+          if (!cancelled) setInfo(remote);
+        } catch {
+          // Keep the local version visible when GitHub is temporarily unavailable.
+        } finally {
+          if (!cancelled) setBusy('');
+        }
+      } catch {
+        // The menu remains usable with the local fallback version.
+      }
+    };
+    void bootstrap();
     return () => { cancelled = true; };
   }, [admin, request]);
 
@@ -86,7 +108,7 @@ export default function VersionMenu({request, user, onOpenSettings, notify}) {
   const toggle = () => {
     const nextOpen = !open;
     setOpen(nextOpen);
-    if (nextOpen && admin) void loadVersion({check: true});
+    if (nextOpen && admin && !busy) void loadVersion({check: true});
   };
 
   const installUpdate = async () => {
@@ -138,21 +160,31 @@ export default function VersionMenu({request, user, onOpenSettings, notify}) {
   const reason = info ? (info.needs_restart ? '新版本已安装，请重启后端与前端服务。' : versionBlockReason(info)) : '';
   const releaseUrl = info?.release?.url || info?.repository_url || GITHUB_REPOSITORY_URL;
   const statusClass = info?.status || 'ready';
+  const updateAvailable = Boolean(admin && info?.update_available && !info?.needs_restart);
+  const updateReady = Boolean(updateAvailable && info?.update_ready);
+  const updateLabel = latestVersion ? `发现新版本 v${latestVersion}` : '发现新版本';
+  const updateVersion = latestVersion || (info?.latest_short_commit ? displayVersion(info.latest_short_commit) : '可用');
 
   return <div className="brand-version-wrap" ref={menuRef}>
-    <button className="brand-version" type="button" aria-expanded={open} aria-haspopup="dialog" onClick={toggle}>
-      <span>v{currentVersion}</span><ChevronDown size={12} className={open ? 'open' : ''}/>
+    <button className={`brand-version${updateAvailable ? ' has-update' : ''}`} type="button" aria-expanded={open} aria-haspopup="dialog" aria-label={updateAvailable ? `${updateLabel}，当前版本 v${currentVersion}` : `当前版本 v${currentVersion}`} title={updateAvailable ? updateLabel : `当前版本 v${currentVersion}`} onClick={toggle}>
+      <span>v{currentVersion}</span>
+      {updateAvailable && <span className="version-update-indicator" aria-label={updateLabel}><span className="version-update-dot" aria-hidden="true"/>新版本</span>}
+      <ChevronDown size={12} className={open ? 'open' : ''}/>
     </button>
     {open && <section className="version-menu-popover" role="dialog" aria-label="版本信息">
       <div className="version-menu-head"><span>当前版本</span><div><button className="version-menu-icon" type="button" aria-label="检查更新" title="检查更新" onClick={() => loadVersion({check: true, announce: true})} disabled={Boolean(busy)}><RefreshCw size={15} className={busy === 'check' || busy === 'load' ? 'spin' : ''}/></button><button className="version-menu-icon" type="button" aria-label="关闭版本信息" title="关闭" onClick={() => setOpen(false)}><X size={15}/></button></div></div>
       <div className="version-menu-current"><strong>v{currentVersion}</strong><span className={`version-menu-status ${statusClass}`}>{statusIcon(info)}{status}</span></div>
       {latestVersion && latestVersion !== currentVersion && <div className="version-menu-latest">GitHub 最新 <strong>v{latestVersion}</strong></div>}
+      {updateAvailable && <div className="version-menu-update-summary" role="status">
+        <div className="version-menu-update-title"><span><CloudDownload size={15}/>发现新版本</span><strong>{latestVersion ? `v${updateVersion}` : updateVersion}</strong></div>
+        <p>{updateReady ? '新版本已准备就绪，可直接更新。' : (versionBlockReason(info) || '新版本可用，请查看版本详情。')}</p>
+      </div>}
       {reason && <p className="version-menu-notice warning"><AlertTriangle size={14}/><span>{reason}</span></p>}
       {error && <p className="version-menu-notice error"><AlertTriangle size={14}/><span>{error}</span></p>}
       {!admin && <p className="version-menu-hint">登录管理员账号后可检查和更新版本</p>}
       <div className="version-menu-actions">
         <a href={releaseUrl} target="_blank" rel="noreferrer"><ExternalLink size={14}/>查看发布</a>
-        {admin && <button type="button" onClick={installUpdate} disabled={Boolean(busy) || !info?.update_available}><CloudDownload size={14}/>{busy === 'update' ? '更新中' : '立即更新'}</button>}
+        {admin && <button className={updateReady ? 'primary' : ''} type="button" onClick={installUpdate} disabled={Boolean(busy) || !updateReady}><CloudDownload size={14}/>{busy === 'update' ? '更新中' : '立即更新'}</button>}
         {admin && info?.last_update?.can_rollback && <button type="button" onClick={rollbackUpdate} disabled={Boolean(busy)}><RotateCcw size={14}/>{busy === 'rollback' ? '回退中' : '版本回退'}</button>}
       </div>
       <button className="version-menu-detail" type="button" onClick={() => { setOpen(false); onOpenSettings?.(); }}><PackageCheck size={14}/>查看版本详情与系统设置</button>
