@@ -230,7 +230,7 @@ class OrderQueryService:
                 # Captcha glyph case is visually ambiguous. Try every
                 # per-character case combination while the one-time
                 # challenge is still valid.
-                if code:
+                if callable(recognizer_candidates) and code and any(char.islower() for char in code):
                     options = [(char.lower(), char.upper()) if char.isalpha() else (char,) for char in code]
                     for variant in itertools.product(*options):
                         candidate = "".join(variant)
