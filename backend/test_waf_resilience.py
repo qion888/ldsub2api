@@ -1031,12 +1031,7 @@ class OrderQueryOcrRecoveryTests(unittest.TestCase):
         self.assertEqual(client.starts, 5)
         self.assertEqual(
             client.checked,
-            [
-                "AA00", "aa00", "aA00", "Aa00",
-                "BB11", "bb11", "bB11", "Bb11",
-                "CC22", "cc22", "cC22", "Cc22",
-                "DD33", "dd33", "dD33", "Dd33", "AB12",
-            ],
+            ["AA00", "BB11", "CC22", "DD33", "AB12"],
         )
 
 
