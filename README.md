@@ -4,21 +4,11 @@
 
 # TIDEMARK · 链动小铺本地监控台
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python\&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white) ![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022%2B-5FA04E?logo=node.js&logoColor=white) ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-本地持久化-003B57?logo=sqlite&logoColor=white) ![Version](https://img.shields.io/badge/Version-v3.0.0-f44d1b) ![License](https://img.shields.io/badge/License-Apache--2.0-slate)
 
+**潮标 TIDEMARK · 本地优先的链动小铺监控与 Sub2API 工作台**
 
-
-![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022%2B-5FA04E?logo=node.js\&logoColor=white)
-
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react\&logoColor=black)
-
-![SQLite](https://img.shields.io/badge/SQLite-本地持久化-003B57?logo=sqlite\&logoColor=white)
-
-![Version](https://img.shields.io/badge/Version-v3.0.0-f44d1b)
-
-![License](https://img.shields.io/badge/License-Apache--2.0-slate)
-
-**链动小铺价格监控、价格记录、订单查询与 Sub2API 账号运营的本地工作台；开箱即用，数据留在本机。**
+链动小铺价格监控、价格记录、订单查询与 Sub2API 账号运营的本地工作台；开箱即用，数据留在本机。
 
 **QQ 交流群：964974938** · 使用交流、问题反馈与版本通知
 
@@ -271,7 +261,7 @@ npm --prefix ./frontend ci
 4. 需要无人值守时在 **Sub2API → 定时自动化** 打开「开启定时自动化」与「自动复活 401」，可用「立即检查」手动触发一轮。定时只处理 401/error 且凭证齐全的账号，失败账号下轮继续尝试。
 5. 登录、导出或复活任务的逐行进度与结果可在 **Sub2API → 运行日志** 查看，排查失败时先看这里的报错。
 
-> 账号登录与 2FA 会话能力由内置登录引擎提供，该引擎基于 [chatgpt-2fa-session-manager](https://github.com/tswawa/chatgpt-2fa-session-manager)，感谢这个项目提供的账号登录引擎。
+**账号登录引擎致谢**：账号登录与 2FA 会话能力由内置登录引擎提供，该引擎基于 [chatgpt-2fa-session-manager](https://github.com/tswawa/chatgpt-2fa-session-manager)，感谢这个项目提供的账号登录引擎。
 
 ### 调整主题与检查更新
 
