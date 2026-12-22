@@ -1,0 +1,82 @@
+/* D17 · 潮标原创缺省插画组 · 2026-12-21 · 与母版共用纸色、折影和航迹 */
+.atlas-blank {
+  --d17-ink: #566985;
+  --d17-rule: #91a0b6;
+  --d17-fine: #b8c5d7;
+  --d17-paper: #fff;
+  --d17-back: #f5f7fb;
+  --d17-fold: #e7ebf2;
+  --d17-accent: var(--ui-accent, var(--accent, #784cdb));
+  --d17-tint: color-mix(in srgb, var(--d17-accent) 11%, var(--d17-paper));
+  position: relative;
+  display: inline-block;
+  width: 128px;
+  min-width: 0;
+  max-width: 100%;
+  aspect-ratio: 8 / 5;
+  vertical-align: middle;
+  line-height: 0;
+  overflow: visible;
+  pointer-events: none;
+  user-select: none;
+}
+.atlas-blank__art {
+  position: absolute;
+  inset: 0;
+}
+.atlas-blank__art,
+.atlas-blank__art > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.atlas-blank svg {
+  shape-rendering: geometricPrecision;
+}
+/* A quiet orbit holds the same space before download and if both local chunks fail. */
+.atlas-blank__art:empty::before {
+  content: '';
+  position: absolute;
+  inset: 32% 10%;
+  border: 1px dashed var(--d17-fine);
+  border-radius: 50%;
+  transform: rotate(-13deg);
+  opacity: .55;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .atlas-blank {
+    --d17-ink: #a9bdd7;
+    --d17-rule: #8197b3;
+    --d17-fine: #465e7d;
+    --d17-paper: #23344a;
+    --d17-back: #1b2b40;
+    --d17-fold: #31455e;
+    --d17-accent: color-mix(in srgb, var(--ui-accent, var(--accent, #784cdb)) 72%, white);
+  }
+}
+:root[data-theme='dark'] .atlas-blank,
+.t-ui.dark .atlas-blank {
+  --d17-ink: #a9bdd7;
+  --d17-rule: #8197b3;
+  --d17-fine: #465e7d;
+  --d17-paper: #23344a;
+  --d17-back: #1b2b40;
+  --d17-fold: #31455e;
+  --d17-accent: color-mix(in srgb, var(--ui-accent, var(--accent, #784cdb)) 72%, white);
+}
+
+@keyframes ab-float { 50% { transform: translateY(-2.5px); } }
+@keyframes ab-ping { 50% { opacity: .38; } }
+.atlas-blank .d17-lift { animation: ab-float 5.6s ease-in-out infinite; }
+.atlas-blank .d17-ping { animation: ab-ping 3.8s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .atlas-blank :is(.d17-lift, .d17-ping) { animation: none; }
+}
+:root:is([data-motion='off'], [data-icon-motion='off']) .atlas-blank :is(.d17-lift, .d17-ping),
+:root[data-pointer-motion='off'] .atlas-blank .d17-lift,
+.t-ui.reduced .atlas-blank :is(.d17-lift, .d17-ping) {
+  animation: none;
+}

@@ -1,0 +1,78 @@
+/* 07 棱帆 · 2026-12-22. Colour moves through the fills, never the tile. */
+.watch-brand .prism-play {
+  display:none; background:none; border:0; padding:0; gap:12px; color:var(--accent);
+  align-items:center; justify-content:center; opacity:1;
+}
+.watch-brand .prism-play:focus-visible { outline-offset:3px }
+.watch-brand .prism-play:disabled { cursor:default; opacity:1 }
+.prism-play :is(.prism-tile,.prism-type) { position:relative; pointer-events:none }
+.prism-play svg { position:absolute; inset:0; width:100%; height:100% }
+.prism-play .prism-type { display:none }
+:root[data-theme=dark] .prism-day, :root:not([data-theme=dark]) .prism-night { display:none }
+
+/* One wide crest moves under a fixed cutout. The tile and its shadows never move. */
+.prism-faces {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none;
+  clip-path:var(--prism-day-clip,url(#prism-a-emblem));
+}
+:root[data-theme=dark] .prism-faces { clip-path:var(--prism-night-clip,url(#prism-b-emblem)) }
+.prism-swell {
+  position:absolute; inset:0 0 auto; height:240%; opacity:0;
+  background:linear-gradient(145deg,
+    transparent 18%, color-mix(in srgb,currentColor 26%,transparent) 25%,
+    color-mix(in srgb,currentColor,black 20%) 36%, currentColor 50%,
+    color-mix(in srgb,currentColor,white 23%) 59%,
+    color-mix(in srgb,currentColor,white 62%) 67%,
+    color-mix(in srgb,currentColor 65%,transparent) 74%, transparent 84%);
+}
+
+/* Keep all contours mounted. Only orange enamel paints transition, including the gradient stops. */
+:root[data-accent]:not([data-accent=tide]) .prism-play [data-enamel=fill] { fill:var(--enamel) }
+:root[data-accent]:not([data-accent=tide]) .prism-play [data-enamel=stroke] { stroke:var(--enamel) }
+:root[data-accent]:not([data-accent=tide]) .prism-play [data-enamel=stop-color] { stop-color:var(--enamel) }
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off],[data-icon-motion=off],[data-transition=off]) .prism-play [data-enamel] {
+    transition-property:fill,stroke,stop-color;
+    transition-duration:.3s; transition-timing-function:var(--ease);
+  }
+  :root:not([data-motion=off],[data-icon-motion=off],[data-transition=off]) .watch-brand .watch-edition::after,
+  :root:not([data-motion=off],[data-icon-motion=off],[data-transition=off]) .watch-brand .prism-play { transition:color .3s var(--ease) }
+}
+@media (min-width:681px) {
+  .watch-brand .prism-play { display:flex }
+  .prism-play .prism-tile {
+    width:100%; flex:none; aspect-ratio:1; border-radius:21.875%;
+    box-shadow:0 4px 10px #1f48701a, 0 1px 2px #1f487018;
+  }
+  :root[data-theme=dark] .prism-play .prism-tile {
+    box-shadow:0 0 0 1px #b7d9ff20, 0 4px 10px #020c1836;
+  }
+}
+
+/* One optical axis for the tile and type. Keep the version button out of that row. */
+@media (min-width:901px) {
+  .watch-rail[data-collapsed=false] .watch-brand:has(.prism-play) {
+    display:grid; grid-template-columns:minmax(0,1fr) max-content;
+    grid-template-rows:44px 22px; gap:2px 12px; padding:17px 26px 10px;
+  }
+  .watch-rail[data-collapsed=false] .prism-play { grid-area:1 / 1 / 2 / -1; width:100%; height:44px }
+  .watch-rail[data-collapsed=false] .prism-tile { width:44px }
+  .watch-rail[data-collapsed=false] .prism-type { display:block; flex:1; height:27px }
+  .watch-rail[data-collapsed=false] .prism-play ~ .watch-brand-copy,
+  .watch-rail[data-collapsed=false] .prism-play ~ .watch-brand-copy .watch-edition { display:contents }
+  .watch-rail[data-collapsed=false] .watch-edition > .ps-release-slot {
+    grid-area:2 / 2; display:flex; position:static;
+  }
+  :root:not([data-decoration=quiet]) .watch-rail[data-collapsed=false] .prism-play ~ .watch-brand-copy .watch-edition:has(.ps-release-slot)::after {
+    content:''; grid-area:2 / 1; height:6px; color:var(--accent); pointer-events:none;
+    background:repeating-linear-gradient(110deg,transparent 0 2px,currentColor 2px 3.5px,transparent 3.5px 5px) left center / 16px 6px no-repeat,
+      linear-gradient(90deg,currentColor,var(--line)) right center / calc(100% - 22px) 1px no-repeat;
+    opacity:.53;
+  }
+  .watch-rail[data-collapsed=false] .ps-release-slot .ps-release { inset:calc(100% - 4px) auto auto 20px }
+}
+@media (forced-colors:active) {
+  .prism-play :is(.prism-tile,.prism-type) { forced-color-adjust:none }
+  .prism-play .prism-type svg { display:none }
+  .prism-play .prism-type::before { content:'TIDE MARK'; color:CanvasText; font:700 18px/27px system-ui }
+}

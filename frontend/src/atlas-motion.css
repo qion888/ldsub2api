@@ -1,0 +1,108 @@
+/* Atlas Design System — Motion primitives (按需引入)
+   从 brand-studio/atlas 提取的动效机制，用 class 复用，不依赖具体组件。 */
+
+/* 1. 信号脉冲：橙色呼吸光圈（状态点、活动指示） */
+@keyframes atlas-pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(244, 77, 27, .13); }
+  50% { box-shadow: 0 0 0 7px rgba(244, 77, 27, 0); }
+}
+.atlas-pulse { animation: atlas-pulse-ring 2.4s infinite; }
+
+/* 2. 扫光：hover 时一道白光掠过（切角按钮、卡片） */
+@keyframes atlas-glide {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(105%); }
+}
+.atlas-glide-on-hover { position: relative; overflow: hidden; }
+.atlas-glide-on-hover::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.3) 50%, transparent 70%);
+  transform: translateX(-105%);
+}
+.atlas-glide-on-hover:hover::after { animation: atlas-glide .54s var(--ease, cubic-bezier(.18,.82,.25,1)); }
+
+/* 3. 逐行滑入：日志/列表逐条进入 */
+@keyframes atlas-slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+.atlas-slide-in { animation: atlas-slide-in .35s var(--ease, cubic-bezier(.18,.82,.25,1)) both; }
+
+/* 4. 网格进入：卡片批量出现（带序号错峰） */
+@keyframes atlas-grid-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.atlas-grid-in { animation: atlas-grid-in .5s var(--ease, cubic-bezier(.18,.82,.25,1)) both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+/* 5. 扫描线：从上往下扫过（面板、进度区） */
+@keyframes atlas-scan {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(1000%); }
+}
+.atlas-scan { position: relative; overflow: hidden; }
+.atlas-scan::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent, #f44d1b), transparent);
+  opacity: .5; pointer-events: none; animation: atlas-scan 3.2s linear infinite;
+}
+
+/* 6. 波形：代理/信号柱状跳动 */
+@keyframes atlas-wave {
+  from { height: 6px; }
+  to { height: 30px; }
+}
+.atlas-wave i { animation: atlas-wave 1.4s var(--ease, cubic-bezier(.18,.82,.25,1)) infinite alternate; }
+.atlas-wave i:nth-child(3n) { animation-delay: .2s; }
+.atlas-wave i:nth-child(3n+1) { animation-delay: .5s; }
+
+/* 7. 弹入：toast / 弹窗出现 */
+@keyframes atlas-pop-in {
+  from { opacity: 0; transform: translateY(-12px) scale(.98); }
+  to { opacity: 1; transform: none; }
+}
+.atlas-pop-in { animation: atlas-pop-in .35s var(--spring, cubic-bezier(.16,1.5,.42,1)) both; }
+
+/* 8. 回声环：状态点扩散光圈（Atlas echo-ring） */
+@keyframes atlas-echo {
+  0% { opacity: .65; transform: scale(.6); }
+  75%, 100% { opacity: 0; transform: scale(1.9); }
+}
+.atlas-echo { animation: atlas-echo 2.2s var(--ease, cubic-bezier(.18,.82,.25,1)) infinite; }
+
+/* 9. 描线：进度条/线条从左侧展开（Atlas trace-line） */
+@keyframes atlas-trace {
+  from { transform: scaleX(.25); transform-origin: left; }
+  to { transform: scaleX(1); transform-origin: left; }
+}
+.atlas-trace { animation: atlas-trace .9s var(--ease, cubic-bezier(.18,.82,.25,1)) both; }
+
+/* 10. 字段入场：表单项从右侧依次进入（Atlas field-entry） */
+@keyframes atlas-field-in {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: none; }
+}
+.atlas-field-in { animation: atlas-field-in .5s var(--ease, cubic-bezier(.18,.82,.25,1)) both; animation-delay: calc(var(--i, 0) * 60ms); }
+
+/* 11. 计数滚动：数字轻微上浮淡入 */
+@keyframes atlas-count-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+.atlas-count-in { animation: atlas-count-in .5s var(--ease, cubic-bezier(.18,.82,.25,1)) both; }
+
+/* 12. 信号弹出：徽章/角标弹跳进入（Atlas signal-pop） */
+@keyframes atlas-signal-pop {
+  from { transform: scale(.6); }
+  53% { transform: scale(1.22); }
+  to { transform: scale(1); }
+}
+.atlas-signal-pop { animation: atlas-signal-pop .55s var(--spring, cubic-bezier(.16,1.5,.42,1)) both; }
+
+/* 13. 减少动效：尊重用户系统偏好 */
+@media (prefers-reduced-motion: reduce) {
+  .atlas-pulse, .atlas-slide-in, .atlas-grid-in, .atlas-scan::before,
+  .atlas-wave i, .atlas-pop-in, .atlas-glide-on-hover::after,
+  .atlas-echo, .atlas-trace, .atlas-field-in, .atlas-count-in,
+  .atlas-signal-pop, .atlas-scanline, .atlas-echo-dot.active .atlas-echo-ring { animation: none !important; }
+}

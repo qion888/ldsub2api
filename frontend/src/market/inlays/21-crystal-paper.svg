@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" pointer-events="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="crystal-wash" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbfdff"/>
+      <stop offset="50%" stop-color="#f0f6fa"/>
+      <stop offset="100%" stop-color="#e4eef5"/>
+    </linearGradient>
+    <clipPath id="crystal-window">
+      <polygon points="370,0 1000,0 1000,300 246,300"/>
+    </clipPath>
+  </defs>
+  <rect width="1000" height="300" fill="url(#crystal-wash)"/>
+  <g pointer-events="none" clip-path="url(#crystal-window)">
+    <polygon points="438,0 586,0 528,88 364,110" fill="#d9e8f2" opacity=".56"/>
+    <polygon points="586,0 758,0 700,78 528,88" fill="#fdfefe" opacity=".58"/>
+    <polygon points="758,0 1000,0 1000,92 862,118 700,78" fill="#d2e3ee" opacity=".46"/>
+    <polygon points="364,110 528,88 618,190 468,222" fill="#e8f2f7" opacity=".7"/>
+    <polygon points="528,88 700,78 790,170 618,190" fill="#cfdfeb" opacity=".44"/>
+    <polygon points="700,78 862,118 946,202 790,170" fill="#fdfefe" opacity=".56"/>
+    <polygon points="468,222 618,190 714,300 330,300" fill="#d7e7f1" opacity=".48"/>
+    <polygon points="618,190 790,170 914,300 714,300" fill="#edf5f9" opacity=".68"/>
+    <polygon points="790,170 946,202 1000,242 1000,300 914,300" fill="#cbddea" opacity=".36"/>
+    <path d="M438 0L364 110L468 222L330 300M586 0L528 88L618 190L714 300M758 0L700 78L790 170L914 300M1000 92L862 118L946 202L1000 242" fill="none" stroke="#64849d" stroke-width="1.3" opacity=".23" stroke-linejoin="miter"/>
+    <path d="M364 110L700 78M468 222L790 170M528 88L862 118M618 190L946 202" fill="none" stroke="#7695aa" stroke-width="1" opacity=".17"/>
+    <path d="M392 278L520 254M418 292L546 268M846 42L968 22M862 58L984 38" fill="none" stroke="#6c8ba3" stroke-width="1.1" opacity=".16"/>
+    <circle cx="790" cy="170" r="4" fill="#ef7046" opacity=".76"/>
+    <circle cx="790" cy="170" r="13" fill="none" stroke="#ef7046" stroke-width="1" opacity=".16"/>
+  </g>
+  <path d="M0 266L190 226L344 244" fill="none" stroke="#6b8ba4" stroke-width="1.1" opacity=".12"/>
+  <path d="M0 282L190 242L344 260" fill="none" stroke="#6b8ba4" stroke-width="1" opacity=".09"/>
+</svg>

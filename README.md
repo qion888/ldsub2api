@@ -1,324 +1,343 @@
-# 链动小铺本地监控台
+<div align="center">
 
-本项目是一个本地运行的链动小铺监控工具，提供店铺/商品库存监控、价格记录、预购提醒、官方支付链接创建、401 卡密找回和 Sub2API 账号导入。
+![TIDEMARK](inc/tidemark-icon.png)
 
-## 项目预览
+# TIDEMARK · 链动小铺本地监控台
 
-首页总览：
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python\&logoColor=white)
 
-![首页预览](inc/2.png)
 
-功能界面：
 
-库存监控：
+![Node.js](https://img.shields.io/badge/Node.js-20.19%2B%20%7C%2022%2B-5FA04E?logo=node.js\&logoColor=white)
 
-![库存监控](inc/3.png)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react\&logoColor=black)
 
-价格记录：
+![SQLite](https://img.shields.io/badge/SQLite-本地持久化-003B57?logo=sqlite\&logoColor=white)
 
-![价格记录](inc/4.png)
+![Version](https://img.shields.io/badge/Version-v3.0.0-f44d1b)
 
-订单查询：
+![License](https://img.shields.io/badge/License-Apache--2.0-slate)
 
-![订单查询](inc/5.png)
+**链动小铺价格监控、价格记录、订单查询与 Sub2API 账号运营的本地工作台；开箱即用，数据留在本机。**
 
-Sub2API 导入：
+**QQ 交流群：964974938** · 使用交流、问题反馈与版本通知
 
-![Sub2API 导入](inc/6.png)
+[平台](https://github.com/qion888/ldsub2api) · [使用文档](#快速开始) · [版本下载](https://github.com/qion888/ldsub2api/releases) · [问题反馈](https://github.com/qion888/ldsub2api/issues)
 
-## 项目交流群
+[核心功能](#核心功能) · [界面预览](#界面预览) · [常见问题](#常见问题) · [问题反馈](#问题反馈)
 
-欢迎加入QQ交流群：**964974938**
+</div>
+
+---
+
+## 项目概述
+
+TIDEMARK（链动小铺本地监控台）把商品与店铺价格监控、库存与报价趋势、订单查询、官方支付链接以及 Sub2API 账号运营整合在同一本地工作台。数据保存在本机 SQLite，不依赖云端服务；前端基于 Atlas 组件体系，支持明暗主题、字阶、内容密度、页面边距与动效偏好，默认保持原版排版。
+
+## 核心功能
+
+- **商品总览**：聚合商品报价、分类最低价、库存分布与监控店铺，支持快速总览与一键购买。
+- **监控面板**：按店铺与商品分类管理监控任务，查看抓取状态、库存与调价节奏。
+- **价格记录**：5 天 / 7 天 / 30 天 / 90 天价格与库存趋势，支持区间均价、最低价与历史明细。
+- **店铺行情**：店铺排行、价格走势与分类汇总。
+- **订单查询**：按联系方式或订单号查询，支持自动验证并展示订单摘要。
+- **库存刷新与自动预购**：顶部「全部刷新」统一刷新；仅库存明确为 `0` 的商品进入预购，达到目标后只创建一次官方订单并保存支付链接。
+- **官方支付链接**：将在售商品加入购买清单，填写联系方式与查询密码，核对状态、价格、起购数量后创建官方订单并打开支付页；多商品需分别下单，付款在官方页完成。
+- **Sub2API 一键复活**：检测 401 / 掉授权账号，先尝试 Sub2API 续期，失败则用账号仓库中的本地凭证登录并原地更新（保留分组与代理）；定时自动化只处理 401/error 且凭证齐全的账号。
+- **账号仓库与登录回传**：支持邮箱、邮箱----密码（无 2FA）、邮箱----密码----2FA 密钥三种格式，同名邮箱默认更新凭证；登录回传、Codex OAuth 导出与代理前置检查。
+- **自动化分配策略**：固定代理、导入分组下拉、账号并发、优先级、Codex 指纹收敛；导入策略随请求实时注入引擎并写入日志。
+- **主题工作台**：外观、排版、布局（含页面边距收紧 / 标准 / 宽松）、动效独立配置，偏好仅本机保存。
+- **版本与更新**：优先通过 GitHub API 读取远端版本与 Release，支持 Git 快进更新与 ZIP 源码包更新，更新前自动备份数据库和代码。
+
+## 界面预览
+
+以下截图均来自独立演示实例的 `.invalid` 模拟数据，不含真实账号、订单或凭据。
+
+| 商品总览                              | 监控面板                             |
+| --------------------------------- | -------------------------------- |
+| ![商品总览](inc/preview-overview.png) | ![监控面板](inc/preview-monitor.png) |
+
+| 价格记录                            | 店铺行情                           |
+| ------------------------------- | ------------------------------ |
+| ![价格记录](inc/preview-prices.png) | ![店铺行情](inc/preview-shops.png) |
+
+| 订单查询                            | 系统设置                              |
+| ------------------------------- | --------------------------------- |
+| ![订单查询](inc/preview-orders.png) | ![系统设置](inc/preview-settings.png) |
+
+<details>
+
+<summary>展开 Sub2API 与账号运营界面</summary>
+
+| 一键复活                            | 定时自动化                                        |
+| ------------------------------- | -------------------------------------------- |
+| ![一键复活](inc/preview-revive.png) | ![定时自动化](inc/preview-sub2api-automation.png) |
+
+| JSON 推送                                   | 账号列表                                      |
+| ----------------------------------------- | ----------------------------------------- |
+| ![JSON 推送](inc/preview-sub2api-cards.png) | ![账号列表](inc/preview-sub2api-accounts.png) |
+
+| Sub2API 设置                                    | 单账号登录                                   |
+| --------------------------------------------- | --------------------------------------- |
+| ![Sub2API 设置](inc/preview-sub2api-config.png) | ![单账号登录](inc/preview-sub2api-login.png) |
+
+| 批量登录                                         | 授权与转换工作台                                    |
+| -------------------------------------------- | ------------------------------------------- |
+| ![批量登录](inc/preview-sub2api-login-batch.png) | ![授权与转换](inc/preview-sub2api-migration.png) |
+
+| 账号仓库                                   | 运行日志                                      |
+| -------------------------------------- | ----------------------------------------- |
+| ![账号仓库](inc/preview-sub2api-vault.png) | ![运行日志](inc/preview-sub2api-activity.png) |
+
+</details>
+
+## 目录结构
+
+```text
+ldsub2api/
+├── VERSION                      # 当前版本号（3.0.0）
+├── CHANGELOG.md                 # 版本变更说明
+├── start.cmd / start.ps1        # Windows 一键启动
+├── start.sh                     # macOS / Linux 一键启动
+├── backend/                     # Python 本地服务与 SQLite 数据
+│   ├── main.py                  # HTTP 服务与路由入口
+│   ├── requirements.txt         # Python 依赖
+│   ├── monitor_core/            # 商品、店铺、快照与店铺接口
+│   ├── order_query/             # 订单查询与 WAF 浏览器校验
+│   ├── sub2api/                 # 连接、导入策略、复活周期与代理注入
+│   ├── user/                    # 用户、权限与安装状态
+│   └── version_control/         # GitHub API 版本检查、备份与更新
+├── frontend/                    # React + Vite 前端
+│   ├── index.html
+│   ├── vite.config.js           # /api 代理到本机后端
+│   └── src/                     # 页面、Atlas 组件、插画与材质
+├── login-engine/                # Node.js 登录与 OAuth 引擎
+│   ├── server.js                # 引擎 HTTP 服务
+│   ├── lib/                     # 实时代理、OAuth、TOTP、Sub2API 客户端
+│   ├── services/                # 导入服务与账号服务
+│   └── public/                  # 引擎自带管理页
+└── inc/                         # README 白釉图标与界面截图
+```
 
 ## 运行要求
 
-- Windows PowerShell，或 macOS/Linux 的 Bash；
-- Python 3.10-3.13；
+- Windows PowerShell，或 macOS / Linux 的 Bash；
+- Python 3.10+（推荐 3.11–3.13，依赖兼容性最稳）；
 - Node.js 20.19+ 或 22+，以及 npm；
-- 可联网安装依赖；启动脚本会自动检查并引导安装项目依赖。
+- Windows 上建议已安装 Microsoft Edge 或 Chrome，供店铺 WAF 与订单查询验证时自动调用；
+- 可联网安装依赖；启动脚本会自动检查并引导安装缺失依赖；服务默认只监听 `127.0.0.1`，不对外网开放。
 
-## 快速启动
+## 快速开始
 
-### 一键启动命令（推荐）
+准备 **Python 3.10+**（推荐 3.11–3.13）和 **Node.js 20.19+ / 22+**，然后一行命令启动；启动脚本会自动检测已安装版本，版本过低会明确提示，缺失或过低时尝试自动安装兼容版本，也可手动安装（见下方折叠区）。
 
-为避免下载的 `start.ps1` 被 PowerShell 阻止，可以直接双击项目根目录中的 `start.cmd`，或在 PowerShell 中运行：
+### Windows
+
+双击项目根目录的 `start.cmd`（或在 PowerShell 中运行）：
 
 ```powershell
 .\start.cmd
 ```
 
-该启动器仅对当前进程临时绕过执行策略，并设置 `LDXP_AUTO_INSTALL=1`。如果可用，缺少的 Python、Node.js、npm 和项目依赖会通过 `winget` 自动安装。也可以传入以下参数：
+会自动检查依赖、启动登录引擎 + 后端 + 前端，并打开浏览器。
 
-```powershell
-.\start.cmd -BootstrapOnly
-.\start.cmd -SkipInstall
-.\start.cmd -NoBrowser
-```
-
-脚本会自动：
-
-- 安装缺失的前端依赖；
-- 检查并安装 Selenium；
-- 清理本项目记录的后端进程，不终止其他任务；
-- 为后端和前端选择可用端口；
-- 启动两个服务，等待前端就绪并调用系统默认浏览器打开地址。
-
-启动后终端会显示类似以下内容，使用其中的 Frontend 地址打开浏览器：
-
-```text
-LDXP services started
-Frontend:      http://127.0.0.1:<frontend-port>
-Backend API:   http://127.0.0.1:<backend-port>
-Health check:  http://127.0.0.1:<backend-port>/api/health
-Ports:         frontend=<frontend-port>  backend=<backend-port>
-```
-
-按 `Ctrl+C` 停止前端，脚本会同时停止由它启动的后端。
-
-Windows 使用 `-NoBrowser`，macOS / Linux 使用 `--no-browser` 可关闭自动打开浏览器。也可以设置 `LDXP_OPEN_BROWSER=0` 全局关闭。
-
-### macOS / Linux 一键启动
-
-在终端进入项目根目录后执行。`chmod` 只需在首次启动时执行一次：
+### macOS / Linux
 
 ```bash
-cd /path/to/ldxp
 chmod +x ./start.sh
 ./start.sh
 ```
 
-脚本会检查 Python、Node.js 和项目依赖，随后启动前后端并打开本机界面。使用 `Ctrl+C` 可同时停止这两个服务。
+若提示缺少 Python 或 Node.js，运行 `./start.sh --auto-install` 自动安装后再次启动。
 
-#### macOS
+### 启动后
 
-若已安装 Python 3.10-3.13、Node.js 20.19+ 或 22+，直接运行 `./start.sh`。缺少依赖时，可由 Homebrew 自动安装：
+终端会显示本机访问地址（端口被占用时会自动顺延）：
 
-```bash
-./start.sh --auto-install
+```text
+TIDEMARK services started
+Frontend:      http://127.0.0.1:5173
+Backend API:   http://127.0.0.1:8000
+Health check:  http://127.0.0.1:8000/api/health
+Login engine:  http://127.0.0.1:8790   # Windows 一键启动包含登录引擎
 ```
 
-自动安装需要先具备 [Homebrew](https://brew.sh)。脚本会识别 Homebrew 安装的 `python3.10` 至 `python3.13`，无需手动调整 `PATH`。
+在浏览器打开 **Frontend** 地址，首次进入按提示选择运行模式并创建管理员账号，即可开始使用：
 
-#### Linux
+- **自用模式**：本机单人使用，保留现有监控流程；
+- **对外模式**：多人使用，按角色开放功能，可选「允许公开注册」（关闭后仅管理员可创建用户）。
 
-在 Debian/Ubuntu、Fedora/RHEL、Arch 和 openSUSE 上，使用相同命令自动安装缺失依赖：
+版本更新、Sub2API 设置、账号仓库添加凭证等管理操作需要管理员账号。按 `Ctrl+C` 停止服务；日志在 `.runtime/logs/`，数据在本机 `backend/monitor.db`。
 
-```bash
-./start.sh --auto-install
-```
+> macOS / Linux 的 `start.sh` 只启动后端与前端，不附带登录引擎；Sub2API 登录、OAuth 导出与一键复活需在 Windows 下运行 `start.cmd` 使用。
 
-脚本会分别使用 `apt`、`dnf`、`pacman` 或 `zypper`，并在需要时请求 `sudo` 权限。自动安装后仍会校验 Python 和 Node.js 的版本；系统仓库版本过旧时，按错误提示安装 Python 3.10-3.13 与 Node.js 20.19+ 或 22+ 后重试。
+<details>
 
-#### 常用启动选项
+<summary>高级启动选项（分开启动 / 常用参数）</summary>
 
-```bash
-# 仅检查或安装依赖，不启动服务
-./start.sh --bootstrap-only
-
-# 已自行安装依赖时使用；缺失依赖会直接报错
-./start.sh --skip-install
-
-# 不自动打开浏览器，终端会显示本机访问地址
-./start.sh --no-browser
-
-# 显式指定 Python 或 Node.js 可执行文件
-LDXP_PYTHON=python3.12 LDXP_NODE=node ./start.sh
-
-# 查看全部参数
-./start.sh --help
-```
-
-启动完成后，macOS 会使用 `open`、Linux 会使用 `xdg-open` 打开本机界面。也可设置 `LDXP_OPEN_BROWSER=0`，在任何启动方式下关闭自动打开浏览器。
-
-### 分开启动
-
-适合需要分别查看前后端日志的场景。打开两个终端窗口，并都定位到项目根目录。
-
-Windows 后端：
+**Windows 可选参数**
 
 ```powershell
+.\start.cmd -BootstrapOnly   # 仅检查并安装依赖
+.\start.cmd -SkipInstall     # 跳过依赖安装
+.\start.cmd -NoBrowser       # 不自动打开浏览器
+```
+
+**macOS / Linux 可选参数**：`--auto-install`、`--bootstrap-only`、`--skip-install`、`--no-browser`、`--help`。设置 `TIDEMARK_OPEN_BROWSER=0` 也可关闭自动打开浏览器。
+
+**分开启动**（需要分别查看前后端日志时，打开两个终端）：
+
+```powershell
+# Windows
 python .\backend\main.py
-```
-
-Windows 前端：
-
-```powershell
 npm --prefix .\frontend install
 npm --prefix .\frontend run dev -- --host 127.0.0.1 --port 5173
 ```
 
-默认地址为：
-
-- 前端：`http://127.0.0.1:5173/`
-- 后端健康检查：`http://127.0.0.1:8000/api/health`
-
-Vite 会把 `/api` 请求代理到 `127.0.0.1:8000`。后端端口变更时，启动前端前设置：
-
-```powershell
-$env:LDXP_API_TARGET = 'http://127.0.0.1:<backend-port>'
-```
-
-macOS / Linux 后端：
-
 ```bash
+# macOS / Linux
 python3 ./backend/main.py
-```
-
-macOS / Linux 前端：
-
-```bash
 npm --prefix ./frontend ci
 npm --prefix ./frontend run dev -- --host 127.0.0.1 --port 5173
 ```
 
-如果后端不是 `8000` 端口，启动前端前设置：
+前端默认 `http://127.0.0.1:5173/`，后端默认 `http://127.0.0.1:8000`，Vite 自动把 `/api` 代理到后端；若手动改了后端端口，需设置 `TIDEMARK_API_TARGET=http://127.0.0.1:<backend-port>`。
 
-```bash
-export LDXP_API_TARGET='http://127.0.0.1:<backend-port>'
+**手动安装运行环境**（Node.js 自带 npm；不想让启动脚本自动安装时）：
+
+```powershell
+# Windows（winget）
+winget install Python.Python.3.12
+winget install OpenJS.NodeJS.LTS
 ```
 
-## 版本更新
+```bash
+# macOS（Homebrew）
+brew install python@3.12 node
 
-可在“系统设置 -> 版本与更新”查看当前版本、Git 提交、运行分支和工作树状态，并从 GitHub 检查或安装更新。自动更新只会在以下条件同时满足时执行：
+# Ubuntu / Debian（Node.js 22）
+sudo apt update && sudo apt install -y python3 python3-venv python3-pip
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
+sudo apt install -y nodejs
+```
 
-- 当前分支与目标分支一致；
-- 工作树没有未提交或未跟踪文件；
-- `origin` 与配置的 GitHub 仓库一致；
-- 远端提交可通过 fast-forward 合并。
+**安装项目依赖**（启动脚本会自动执行；仅手动分开启动时才需要）：
 
-更新成功后需重启后端与前端服务。默认更新源为 `https://github.com/qion888/ldsub2api.git` 的 `main` 分支，可通过环境变量配置：
+```powershell
+# Windows
+python -m pip install -r .\backend\requirements.txt
+npm --prefix .\frontend install
+```
 
-| 环境变量                     | 默认值                                        | 用途                           |
-| ------------------------ | ------------------------------------------ | ---------------------------- |
-| `LDXP_UPDATE_REPOSITORY` | `https://github.com/qion888/ldsub2api.git` | GitHub 更新仓库                  |
-| `LDXP_UPDATE_BRANCH`     | `main`                                     | 允许自动更新的目标分支                  |
-| `LDXP_UPDATE_REMOTE`     | `origin`                                   | Git 远端名称                     |
-| `LDXP_GITHUB_TOKEN`      | 空                                          | GitHub API 令牌，可提高访问限额或读取私有仓库 |
+```bash
+# macOS / Linux
+python3 -m pip install -r ./backend/requirements.txt
+npm --prefix ./frontend ci
+```
 
-## 主要功能
-
-### 店铺和商品监控
-
-- 支持 `https://pay.ldxp.cn/shop/<SHOP_TOKEN>`、`https://wzyp.cn/shop/<SHOP_TOKEN>` 整店同步，以及对应域名的 `/item/<ITEM_KEY>` 单商品监控。
-- 粘贴链接后会自动识别类型；整店同步支持商品类型和可选分类 ID。
-- 整店接口分页获取商品名称、价格、市场价、图片、销售状态和公开库存。
-- 店铺和商品可单独暂停、刷新、删除；商品也可以批量移出本地目录。
-- 子商品刷新会同步所属店铺，避免子商品接口没有公开库存时显示旧数据。同一轮监控中，同店商品只请求一次店铺库存。
-- 价格记录页保留最近抓取结果，可查看价格变化、在售状态和失败原因。
-
-### 库存刷新和自动预购
-
-- 顶部“全部刷新”同时刷新启用的店铺和商品。
-- 选中商品设置预购前会先通过所属店铺同步库存。
-- 只有明确缺货（库存为 `0`）的商品才会进入预购；库存未知或已有库存的商品不会创建预购任务。
-- 可设置每个商品的预购数量和库存检查间隔，间隔范围为 `1` 至 `86400` 秒。
-- 库存达到目标后只创建一次官方订单并保存支付链接；订单创建成功或失败后任务停止。
-
-### 官方支付链接
-
-1. 将在售商品加入购买清单。
-2. 在右侧购买配置中填写联系方式，按需填写查询/安全密码，选择支付宝或微信支付。
-3. 点击“保存配置”保存下次使用的配置，再点击核对并打开支付链接。
-4. 工具会重新校验商品状态、价格、起购数量和店铺信息，然后创建官方订单并打开返回的支付页。
-
-说明：
-
-- 官方订单接口一次只支持一个商品；多商品清单需要分别创建订单。
-- `limit_count` 表示最低起购数量，不代表限购上限；单项数量范围为 `1` 至 `99`。
-- 本工具只创建订单和打开支付页，不代替用户在支付宝或微信页面完成付款。
-- 联系方式和查询密码保存在本机 SQLite 中；不需要查询密码的商品不会向上游提交密码。
-
-### 401 找回
-
-“401 找回”页面支持配置找回服务地址，并对卡密执行：
-
-- 健康检查：区分正常、明确 401、不可找回和未知状态；
-- 只找回 401：只提交明确的授权失败，不处理其他错误；
-- 刷新进度：查询已提交任务；
-- 下载 JSON：将已完成的找回结果下载并放入 Sub2API 导入区。
-
-一次最多提交 `100` 个卡密，支持空格、逗号或换行分隔。卡密只应填写在本地界面或已配置的服务中。
-
-### Sub2API 导入和自动化
-
-- 在“Sub2API 导入”页面配置服务地址和管理员 API Key。
-- 管理员 API Key 通过 `x-api-key` 请求头发送，不是 `Authorization: Bearer` JWT。
-- 保存配置后可以加载 Sub2API 现有代理和分组，并为本次导入选择代理、分组。
-- 支持选择或拖拽多个 JSON；单文件最大 `8 MB`，一次最多 `50` 个文件，总大小不超过 `24 MB`，合并后账号和代理各不超过 `5000` 条。
-- 支持保留 JSON 自带代理、不绑定代理或绑定 Sub2API 现有代理。
-- Codex 指纹收敛支持 `off`、`device`、`session`、`full` 四种模式。导入后会核对实际写入值，必要时补写并显示核对结果。
-- “一键找回 401”会扫描 Sub2API 账号，只处理明确的 HTTP/OAuth 401，读取账号名称末尾的卡密，提交找回并轮询结果。
-- 找回完成后会自动下载、合并 JSON；开启自动导入后，使用已保存的代理、分组和指纹设置导入 Sub2API。
-- 自动化需要管理员 Key、一个现有代理、至少一个分组、非 `off` 指纹模式，并勾选“找回后自动导入”。监控间隔范围为 `10` 至 `86400` 秒，也可手动立即检查。
+</details>
 
 ## 常用操作流程
 
-### 添加整店
+### 添加整店 / 单商品（监控面板 → 添加监控）
 
-1. 选择“整店”。
-2. 粘贴店铺链接，按需填写商品类型、分类和关键词。
-3. 设置同步间隔并点击“同步店铺”。
-4. 在店铺汇总或商品目录中查看库存和状态。
+进入 **监控面板**，页面顶部就是「添加监控」表单，先用「整店 / 单商品」切换类型，再填链接与频率。
 
-### 添加单商品
+> **重要：添加整店必须填写完整的店铺链接**
+>
+> 切换到「整店」后，在「店铺链接」里填 `https://wzyp.cn/shop/6SLJ548JX`（或 `https://pay.ldxp.cn/shop/6SLJ548JX`）。链接末尾的 `6SLJ548JX` 就是店铺地址（店铺 Token）；**只填 `6SLJ548JX` 这一串或商品链接都无法识别**。切换到「单商品」时，在「商品链接」填 `https://wzyp.cn/item/b15aXEs` 这样的完整商品链接。
 
-1. 选择“单商品”。
-2. 粘贴商品链接并设置监控间隔。
-3. 点击“开始监控”。
-4. 在商品行点击刷新，或使用“全部刷新”。
+1. 选择「整店」或「单商品」，粘贴对应链接；整店可按需填写备注、商品分类、商品类型与监控频率，单商品可填备注与监控频率。
+2. 点击「同步店铺」（整店）或「开始监控」（单商品）提交。
+3. 在下方店铺汇总或商品目录查看库存与状态，可按行刷新或点击顶部「全部刷新」。
 
-### 设置预购
+### 设置预购与打开支付链接
 
-1. 勾选库存为 `0` 的商品。
-2. 点击“设置预购”，确认每个商品的数量。
-3. 勾选“启用自动预购”，设置检查间隔。
-4. 确认购买配置已保存后启用任务。
-5. 库存满足数量后，在预购任务中打开支付链接。
+1. 勾选库存明确为 `0` 的商品，设置预购数量与检查间隔（1–86400 秒）。
+2. 在右侧购买配置填写联系方式、查询密码与支付渠道，点击「保存配置」。
+3. 点击「核对并打开支付链接」，核对商品状态、价格、起购数量和店铺信息后创建官方订单。
+
+### 查询订单
+
+1. 在「订单查询」按联系方式或订单号搜索，可按订单状态（待付款 / 已付款 / 已关闭 / 已退款）筛选。
+2. 遇到店铺验证时按提示完成一次校验，查询结果会展示订单摘要与交付内容（卡密 / 文章 / 资源 / 权益）。
+3. 需要售后时可在订单详情发起投诉，按提示选择原因并上传凭证图片。
+
+### 配置 Sub2API 与一键复活
+
+1. 进入 **Sub2API → Sub2API 设置**，填写 Sub2API 地址与管理员密钥并保存；在「分组与导入」里选好导入分组、代理与账号并发、优先级。
+2. 在 **Sub2API → 账号仓库** 添加本地凭证，支持 `邮箱`、`邮箱----密码`（无 2FA）、`邮箱----密码----2FA 密钥` 三种格式，同名邮箱默认更新凭证。
+3. 在 **Sub2API → 一键复活** 查看 401 / 掉授权账号并单个或勾选批量复活；续期成功或登录复活时会保留原有分组与代理。
+4. 需要无人值守时在 **Sub2API → 定时自动化** 打开「开启定时自动化」与「自动复活 401」，可用「立即检查」手动触发一轮。定时只处理 401/error 且凭证齐全的账号，失败账号下轮继续尝试。
+5. 登录、导出或复活任务的逐行进度与结果可在 **Sub2API → 运行日志** 查看，排查失败时先看这里的报错。
+
+### 调整主题与检查更新
+
+- 点击页面顶部标题栏的**主题设置**（调色板图标）打开主题工作台，可调整配色、字体、内容密度、页面边距与动效；抽屉内只做预览，点「完成」才保存，取消 / Esc / 遮罩关闭会丢弃草稿。
+- 点击侧栏左下角的**版本号**打开「版本信息」，可查看本地版本、检查 GitHub 远端更新、执行更新或回退最近一次更新；有可用更新时版本号会高亮提示。
+
+## 代理说明
+
+登录、OAuth 导出与一键复活需要访问 OpenAI / ChatGPT。后端每次请求实时读取 Windows 系统代理并注入引擎；未开启代理或节点被拒时，会在任务启动前拦下并给出代理提示。可用「检查代理」查看当前出口与连通性。
 
 ## 本地配置和数据
 
-运行时数据库为 `backend/monitor.db`，首次启动会自动创建。它保存店铺、商品、快照、预购任务和本地配置；账号 JSON 只在导入请求期间处理，不写入该数据库。
+运行时数据库为 `backend/monitor.db`，首次启动自动创建，保存店铺、商品、快照、预购任务与本地配置；账号 JSON 只在导入请求期间处理，不写入该数据库。
 
-主要环境变量：
+| 环境变量                          | 默认值                           | 用途                            |
+| ----------------------------- | ----------------------------- | ----------------------------- |
+| `TIDEMARK_HOST`               | `127.0.0.1`                   | 后端监听地址                        |
+| `TIDEMARK_PORT`               | `8000`                        | 后端监听端口                        |
+| `TIDEMARK_FRONTEND_URL`       | `http://127.0.0.1:5173/`      | 后端根路径跳转地址                     |
+| `TIDEMARK_DB_PATH`            | `backend/monitor.db`          | SQLite 数据库路径                  |
+| `TIDEMARK_API_TARGET`         | `http://127.0.0.1:8000`       | Vite 开发代理目标                   |
+| `TIDEMARK_WAF_PROFILE_PATH`   | `backend/waf-browser-profile` | 店铺 WAF 独立浏览器配置目录              |
+| `TIDEMARK_WAF_BROWSER_BINARY` | 自动查找 Edge/Chrome              | WAF 验证浏览器可执行文件                |
+| `TIDEMARK_WAF_AUTO_VERIFY`    | `1`                           | Windows 上尝试一次原生滑块操作；`0` 为手动验证 |
 
-| 变量                  | 默认值                      | 用途           |
-| ------------------- | ------------------------ | ------------ |
-| `LDXP_HOST`         | `127.0.0.1`              | 后端监听地址       |
-| `LDXP_PORT`         | `8000`                   | 后端监听端口       |
-| `LDXP_FRONTEND_URL` | `http://127.0.0.1:5173/` | 后端根路径跳转地址    |
-| `LDXP_DB_PATH`      | `backend/monitor.db`     | SQLite 数据库路径 |
-| `LDXP_API_TARGET`   | `http://127.0.0.1:8000`  | Vite 开发代理目标  |
-| `LDXP_WAF_PROFILE_PATH` | `backend/waf-browser-profile` | 店铺 WAF 独立浏览器配置目录 |
-| `LDXP_WAF_BROWSER_BINARY` | 自动查找 Edge/Chrome | WAF 验证浏览器可执行文件 |
-| `LDXP_WAF_AUTO_VERIFY` | `1` | Windows 上在真实验证页尝试一次原生滑块操作；设为 `0` 时只保留手动验证 |
+
+## 版本与更新
+
+- 本地版本见根目录 `VERSION`；历史变更见 `CHANGELOG.md`。
+- 「版本信息 → 检查更新」优先调用 GitHub API（`commits/main`、`releases/latest`、`contents/VERSION?ref=main`），不依赖本地 Git，适合 ZIP 部署用户；Git 快进更新仍需工作树干净且 `origin` 匹配。
+- 每个正式版本以 Tag + Release 保留（如 `v2.1.3`、`v3.0.0`），旧版本可随时单独下载；更新前自动备份数据库与代码，并支持回退最近一次更新。
+
+| 环境变量                         | 默认值                                        | 用途                   |
+| ---------------------------- | ------------------------------------------ | -------------------- |
+| `TIDEMARK_UPDATE_REPOSITORY` | `https://github.com/qion888/ldsub2api.git` | GitHub 更新仓库          |
+| `TIDEMARK_UPDATE_BRANCH`     | `main`                                     | 允许自动更新的目标分支          |
+| `TIDEMARK_UPDATE_REMOTE`     | `origin`                                   | Git 远端名称             |
+| `TIDEMARK_GITHUB_TOKEN`      | 空                                          | GitHub API 令牌，提高访问限额 |
+
+## 常见问题
+
+| 现象                                   | 处理                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| 添加整店提示链接格式无效                         | 必须填完整的店铺链接，如 `https://wzyp.cn/shop/6SLJ548JX`，不能只填 `6SLJ548JX` 或商品链接 |
+| 启动后端口不是 5173 / 8000                  | 端口被占用时脚本会自动顺延，以终端打印的 Frontend / Backend API 地址为准                     |
+| 导入或复活提示「未检测到系统代理」/「403 site_blocked」 | 先开启梯子，并使用可正常访问 OpenAI / ChatGPT 的节点，再用「检查代理」确认出口                     |
+| 一键复活里账号显示「缺凭证」                       | 在账号仓库按 `邮箱----密码----2FA 密钥` 补齐凭证；缺任一项都不会自动复活                         |
+| 店铺抓取需要验证                             | 在 Windows 上可尝试一次原生滑块；失败时改用手动验证，或检查 `TIDEMARK_WAF_AUTO_VERIFY`        |
+| 登录 / 导入 / 复活任务失败                       | 到 **Sub2API → 运行日志** 查看逐行报错；代理被拒请先用「检查代理」确认出口                         |
+| 想备份或迁移数据                             | 停止服务后复制 `backend/monitor.db` 即可；版本更新前系统也会自动备份数据库与代码                  |
+| macOS / Linux 下没有登录引擎                | `start.sh` 仅启动后端与前端；Sub2API 登录、OAuth 与一键复活需在 Windows 下用 `start.cmd`  |
+| 哪些功能需要管理员权限                          | 版本更新、Sub2API 设置、账号仓库添加凭证等；首次安装创建的管理员账号可在「系统设置」调整运行模式                 |
+
+## 问题反馈
+
+- [GitHub Issues](https://github.com/qion888/ldsub2api/issues) —— 提交 Bug、功能建议与更新问题请直接新建 Issue。
+- **QQ 交流群**：**964974938** —— 日常使用交流、快速提问。
+- 反馈时建议附上当前版本、操作系统、复现步骤和 `.runtime/logs/` 中的相关日志；**请不要粘贴真实账号密码、2FA 密钥、订单数据或数据库文件**。
 
 ## 开发验证
-
-在项目根目录执行：
 
 ```powershell
 python -m unittest discover -s .\backend -p "test_*.py"
 npm --prefix .\frontend install
+npm --prefix .\frontend test
 npm --prefix .\frontend run build
 ```
 
-后端依赖见 `backend/requirements.txt`，前端依赖及脚本见 `frontend/package.json`。
+## 许可证
 
-## 项目结构
-
-```text
-backend/
-  main.py             后端 API、抓取 worker 和自动化 worker
-  monitor.db          运行时 SQLite 数据库（自动生成）
-  requirements.txt    Python 依赖
-  test_main.py        后端测试
-frontend/
-  src/main.jsx        React 页面和交互逻辑
-  src/style.css       页面样式
-  package.json        前端脚本和依赖
-start.ps1             Windows PowerShell 一键启动脚本
-start.cmd             Windows 双击启动入口
-start.sh              macOS / Linux Bash 一键启动脚本
-PAYMENT.md            官方支付链路补充说明
-redeem_api_sdk.py     401 找回服务 SDK
-```
+[Apache License 2.0](LICENSE)

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="96" height="96" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="a-clip"><rect id="a-tile" width="1024" height="1024" rx="224"/></clipPath>
+    <linearGradient id="a-body" x1=".23" y1="0" x2=".67" y2="1">
+      <stop stop-color="#fafcff"/><stop offset=".2" stop-color="#e8f1fb"/>
+      <stop offset=".64" stop-color="#f9fbff"/><stop offset=".93" stop-color="#dae6f4"/><stop offset="1" stop-color="#b4c9e0"/>
+    </linearGradient>
+    <radialGradient id="a-light" cx=".24" cy=".23" r=".8">
+      <stop stop-color="#fff"/><stop offset=".38" stop-color="#fff" stop-opacity=".88"/>
+      <stop offset="1" stop-color="#f6f9ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="a-chine" x1=".08" y1=".32" x2="1" y2=".66">
+      <stop stop-color="#fff"/><stop offset=".48" stop-color="#edf4fc"/><stop offset="1" stop-color="#baccdf"/>
+    </linearGradient>
+    <linearGradient id="a-chamfer" x2=".34" y2="1">
+      <stop stop-color="#fff"/><stop offset=".49" stop-color="#fafeff" stop-opacity=".25"/>
+      <stop offset=".93" stop-color="#ecf5ff"/><stop offset="1" stop-color="#879ebc"/>
+    </linearGradient>
+    <linearGradient id="a-hull" x1=".04" y1=".09" x2=".64" y2="1">
+      <stop stop-color="#3c5d82"/><stop offset=".4" stop-color="#203c60"/>
+      <stop offset=".66" stop-color="#122945"/><stop offset="1" stop-color="#081a34"/>
+    </linearGradient>
+    <linearGradient id="a-fold" x1=".98" y1=".12" x2=".12" y2=".91">
+      <stop stop-color="#091930"/><stop offset=".57" stop-color="#142d4c"/><stop offset="1" stop-color="#274b70"/>
+    </linearGradient>
+    <linearGradient id="a-plane" x1=".62" y1="0" x2=".38" y2="1">
+      <stop stop-color="#ffac45"/><stop offset=".46" stop-color="#ff6d2d"/><stop offset="1" stop-color="#f44619"/>
+    </linearGradient>
+    <linearGradient id="a-amber" x1=".38" y1="0" x2=".7" y2="1">
+      <stop stop-color="#ff7a30"/><stop offset=".76" stop-color="#ed3f16"/><stop offset="1" stop-color="#c73512"/>
+    </linearGradient>
+    <radialGradient id="a-sun" cx=".34" cy=".14" r=".91">
+      <stop stop-color="#ffab4b"/><stop offset=".54" stop-color="#ff722a"/>
+      <stop offset=".88" stop-color="#fc4d1a"/><stop offset="1" stop-color="#e83b11"/>
+    </radialGradient>
+    <pattern id="a-dots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="3.6" r="1.9" fill="#fff"/><circle cx="2" cy="2" r="1.9" fill="#819fbe"/>
+    </pattern>
+    <path id="a-contour" d="M-30 947C174 848 258 1008 519 919S854 840 1060 874"/>
+    <g id="a-tides">
+      <use xlink:href="#a-contour"/><use xlink:href="#a-contour" y="14"/><use xlink:href="#a-contour" y="28"/>
+      <use xlink:href="#a-contour" y="42"/><use xlink:href="#a-contour" y="56"/><use xlink:href="#a-contour" y="70"/>
+    </g>
+    <g id="a-die">
+      <path d="M15 31 30 6h24l-9.8 16.2L15 31ZM12 36.85 38.8 32 31 45H7ZM37 45 55 15l3 30ZM3 50q11 5 25 0t30 0v6q-16-5-30 0T3 56Z"/>
+      <circle cx="12" cy="14" r="5"/>
+    </g>
+  </defs>
+  <g clip-path="url(#a-clip)">
+    <path fill="url(#a-body)" d="M0 0h1024v1024H0z"/>
+    <path fill="url(#a-light)" d="M0 0h1024v1024H0z"/>
+    <path d="M0 594 874 0h150v81L0 730Z" fill="#fff" opacity=".62"/>
+    <path d="M1024 129 547 918 1024 604Z" fill="url(#a-chine)" opacity=".68"/>
+    <path d="M1024 129 547 918 1024 405Z" fill="#ecf3fc"/>
+    <path d="M0 822 1024 405 0 957Z" fill="#d2e0f0" opacity=".48"/>
+    <path d="M0 0h238L0 378ZM1024 604 693 1024h331Z" fill="url(#a-dots)" opacity=".44"/>
+    <g fill="none" stroke="#fff" stroke-width="2.6">
+      <path d="M1024 129 547 918 1024 604M0 822 1024 405"/>
+      <use xlink:href="#a-tides" opacity=".8"/>
+      <use xlink:href="#a-tides" y="-2.6" stroke="#92acc7" opacity=".42" stroke-width="1.6"/>
+    </g>
+    <g transform="translate(261.8 262.6)" fill="none" stroke="#94afcf">
+      <circle r="115" stroke-width="2.5" opacity=".36"/>
+      <path d="M-134 0a134 134 0 0 1 268 0" stroke-width="9" stroke-dasharray="2 12.03" opacity=".57"/>
+      <path d="M0-150v24m-151 126h25m255 0h22" stroke-width="4"/>
+      <path d="M-81.3-81.3a115 115 0 0 1 81.3-33.7" stroke="#ff8554" stroke-width="3.6"/>
+    </g>
+    <g transform="translate(101 75) scale(13.4)">
+      <use xlink:href="#a-die" x=".5" y="1.72" fill="#6180a8" opacity=".065"/>
+      <use xlink:href="#a-die" x=".28" y="1.2" fill="#496187" opacity=".1"/>
+      <use xlink:href="#a-die" x=".14" y=".8" fill="#263e61" opacity=".16"/>
+      <use xlink:href="#a-die" y=".44" fill="#112440"/>
+      <path d="M15 31 30 6h24l-9.8 16.2L15 31ZM12 36.85 38.8 32 31 45H7Z" fill="url(#a-hull)"/>
+      <path d="M15 31 54 6l-9.8 16.2ZM7 45l31.8-13L31 45Z" fill="url(#a-fold)"/>
+      <path d="M15 31 30 6h24l-.8.25H30.18ZM12 36.85 38.8 32l-26.61 5.14L7 45Z" fill="#9cb9d4" opacity=".66"/>
+      <path d="M15 31 54 6 30 21.7ZM7 45l31.8-13-17.9 7.57Z" fill="#cadeee" opacity=".38"/>
+      <path d="M37 45 55 15l3 30v.45H37Z" fill="#b9330c"/>
+      <path d="M37 45 55 15l3 30z" fill="url(#a-plane)"/>
+      <path d="M47 45 55 15l3 30Z" fill="url(#a-amber)"/>
+      <path d="M37 45 55 15 37.52 45ZM47 45 55 15 47.36 45Z" fill="#ffd18a" opacity=".82"/>
+      <path d="M3 50q11 5 25 0t30 0v6q-16-5-30 0T3 56" fill="url(#a-hull)"/>
+      <path d="M3 50q11 5 25 0t30 0v.24q-16-5-30 0t-25 0Z" fill="#a7c2d9" opacity=".68"/>
+      <circle cx="12" cy="14.46" r="5.02" fill="#cf3d15"/>
+      <circle cx="12" cy="14" r="5" fill="url(#a-sun)"/>
+      <path d="M7.17 14.2a4.84 4.84 0 0 1 8.86-2.9C12.65 7.7 7.8 9.99 7.17 14.2" fill="#fff2ba"/>
+    </g>
+    <g id="a-rim" fill="none">
+      <rect x="7" y="7" width="1010" height="1010" rx="217" stroke="url(#a-chamfer)" stroke-width="14"/>
+      <rect x="19" y="19" width="986" height="986" rx="204" stroke="#fff" stroke-opacity=".76" stroke-width="3"/>
+      <rect x="1.5" y="1.5" width="1021" height="1021" rx="222.5" stroke="#7291b4" stroke-opacity=".45" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

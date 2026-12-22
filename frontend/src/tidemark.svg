@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" color="#13243c">
+  <style>@media (prefers-color-scheme: dark) { svg {color:#e4f0ff} }</style>
+  <g id="sail">
+    <path fill="currentColor" d="M15 31 30 6h24l-9.8 16.2L15 31ZM12 36.85 38.8 32 31 45H7Z"/>
+    <path fill="var(--accent,#f45121)" d="M37 45 55 15l3 30z"/>
+    <path fill="currentColor" d="M3 50q11 5 25 0t30 0v6q-16-5-30 0T3 56"/>
+    <circle cx="12" cy="14" r="5" fill="var(--accent,#f45121)"/>
+  </g>
+</svg>

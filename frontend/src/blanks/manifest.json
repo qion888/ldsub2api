@@ -1,0 +1,611 @@
+{
+  "sections": [
+    {
+      "name": "浏览",
+      "items": [
+        {
+          "kind": "catalog",
+          "label": "目录为空"
+        },
+        {
+          "kind": "search",
+          "label": "搜索无结果"
+        },
+        {
+          "kind": "filter",
+          "label": "筛选无结果"
+        },
+        {
+          "kind": "favorites",
+          "label": "暂无收藏"
+        },
+        {
+          "kind": "history",
+          "label": "暂无历史"
+        },
+        {
+          "kind": "data",
+          "label": "暂无数据"
+        },
+        {
+          "kind": "location",
+          "label": "暂无位置"
+        },
+        {
+          "kind": "not-found",
+          "label": "页面不存在"
+        },
+        {
+          "kind": "recommendations",
+          "label": "暂无推荐"
+        },
+        {
+          "kind": "unselected",
+          "label": "尚未选择"
+        }
+      ]
+    },
+    {
+      "name": "文件",
+      "items": [
+        {
+          "kind": "folder",
+          "label": "文件夹为空"
+        },
+        {
+          "kind": "document",
+          "label": "暂无文档"
+        },
+        {
+          "kind": "image",
+          "label": "暂无图片"
+        },
+        {
+          "kind": "video",
+          "label": "暂无视频"
+        },
+        {
+          "kind": "upload",
+          "label": "待上传"
+        },
+        {
+          "kind": "download",
+          "label": "暂无下载"
+        },
+        {
+          "kind": "backup",
+          "label": "暂无备份"
+        },
+        {
+          "kind": "trash",
+          "label": "回收站为空"
+        },
+        {
+          "kind": "link-expired",
+          "label": "链接已失效"
+        },
+        {
+          "kind": "storage-full",
+          "label": "存储已满"
+        }
+      ]
+    },
+    {
+      "name": "协作",
+      "items": [
+        {
+          "kind": "inbox",
+          "label": "收件箱为空"
+        },
+        {
+          "kind": "messages",
+          "label": "暂无会话"
+        },
+        {
+          "kind": "notifications",
+          "label": "暂无通知"
+        },
+        {
+          "kind": "contacts",
+          "label": "通讯录为空"
+        },
+        {
+          "kind": "team",
+          "label": "暂无成员"
+        },
+        {
+          "kind": "calendar",
+          "label": "暂无日程"
+        },
+        {
+          "kind": "tasks",
+          "label": "暂无待办"
+        },
+        {
+          "kind": "comments",
+          "label": "暂无评论"
+        },
+        {
+          "kind": "meetings",
+          "label": "暂无会议"
+        },
+        {
+          "kind": "announcements",
+          "label": "暂无公告"
+        }
+      ]
+    },
+    {
+      "name": "交易",
+      "items": [
+        {
+          "kind": "cart",
+          "label": "清单为空"
+        },
+        {
+          "kind": "price",
+          "label": "暂无报价"
+        },
+        {
+          "kind": "orders",
+          "label": "暂无订单"
+        },
+        {
+          "kind": "stock",
+          "label": "暂无库存"
+        },
+        {
+          "kind": "wallet",
+          "label": "空钱包"
+        },
+        {
+          "kind": "coupon",
+          "label": "暂无优惠券"
+        },
+        {
+          "kind": "delivery",
+          "label": "暂无物流"
+        },
+        {
+          "kind": "waiting",
+          "label": "等待输入"
+        },
+        {
+          "kind": "payment",
+          "label": "等待支付"
+        },
+        {
+          "kind": "refund",
+          "label": "暂无退款"
+        }
+      ]
+    },
+    {
+      "name": "系统",
+      "items": [
+        {
+          "kind": "error",
+          "label": "暂时失败"
+        },
+        {
+          "kind": "offline",
+          "label": "网络离线"
+        },
+        {
+          "kind": "denied",
+          "label": "无访问权限"
+        },
+        {
+          "kind": "expired",
+          "label": "会话已过期"
+        },
+        {
+          "kind": "timeout",
+          "label": "请求超时"
+        },
+        {
+          "kind": "maintenance",
+          "label": "系统维护"
+        },
+        {
+          "kind": "sync",
+          "label": "正在同步"
+        },
+        {
+          "kind": "setup",
+          "label": "尚未配置"
+        },
+        {
+          "kind": "loading",
+          "label": "正在加载"
+        },
+        {
+          "kind": "rate-limit",
+          "label": "请求受限"
+        }
+      ]
+    },
+    {
+      "name": "账号",
+      "items": [
+        {
+          "kind": "sign-in",
+          "label": "尚未登录"
+        },
+        {
+          "kind": "profile",
+          "label": "待完善资料"
+        },
+        {
+          "kind": "verification",
+          "label": "等待验证"
+        },
+        {
+          "kind": "password",
+          "label": "忘记密码"
+        },
+        {
+          "kind": "locked",
+          "label": "账号已锁定"
+        },
+        {
+          "kind": "privacy",
+          "label": "内容已隐藏"
+        },
+        {
+          "kind": "devices",
+          "label": "未绑定设备"
+        },
+        {
+          "kind": "invite",
+          "label": "暂无邀请"
+        },
+        {
+          "kind": "security",
+          "label": "暂无风险"
+        },
+        {
+          "kind": "awards",
+          "label": "暂无成就"
+        }
+      ]
+    },
+    {
+      "name": "内容",
+      "items": [
+        {
+          "kind": "drafts",
+          "label": "暂无草稿"
+        },
+        {
+          "kind": "artwork",
+          "label": "暂无作品"
+        },
+        {
+          "kind": "music",
+          "label": "暂无音乐"
+        },
+        {
+          "kind": "recording",
+          "label": "暂无录音"
+        },
+        {
+          "kind": "live",
+          "label": "暂无直播"
+        },
+        {
+          "kind": "likes",
+          "label": "暂无点赞"
+        },
+        {
+          "kind": "camera",
+          "label": "相机未开启"
+        },
+        {
+          "kind": "bookshelf",
+          "label": "暂无图书"
+        },
+        {
+          "kind": "courses",
+          "label": "暂无课程"
+        },
+        {
+          "kind": "assistant",
+          "label": "等待提问"
+        }
+      ]
+    },
+    {
+      "name": "生活",
+      "items": [
+        {
+          "kind": "address",
+          "label": "暂无地址"
+        },
+        {
+          "kind": "stores",
+          "label": "暂无店铺"
+        },
+        {
+          "kind": "bookings",
+          "label": "暂无预订"
+        },
+        {
+          "kind": "trips",
+          "label": "暂无行程"
+        },
+        {
+          "kind": "rides",
+          "label": "暂无车辆"
+        },
+        {
+          "kind": "meals",
+          "label": "暂无菜品"
+        },
+        {
+          "kind": "weather",
+          "label": "暂无天气"
+        },
+        {
+          "kind": "health",
+          "label": "暂无健康数据"
+        },
+        {
+          "kind": "gifts",
+          "label": "暂无礼物"
+        },
+        {
+          "kind": "support",
+          "label": "暂无客服工单"
+        }
+      ]
+    },
+    {
+      "name": "办公",
+      "items": [
+        {
+          "kind": "projects",
+          "label": "暂无项目"
+        },
+        {
+          "kind": "reports",
+          "label": "暂无报表"
+        },
+        {
+          "kind": "trend",
+          "label": "暂无趋势"
+        },
+        {
+          "kind": "insights",
+          "label": "暂无统计"
+        },
+        {
+          "kind": "goals",
+          "label": "暂无目标"
+        },
+        {
+          "kind": "workflow",
+          "label": "未设流程"
+        },
+        {
+          "kind": "approval",
+          "label": "等待审批"
+        },
+        {
+          "kind": "contracts",
+          "label": "暂无合同"
+        },
+        {
+          "kind": "logs",
+          "label": "暂无日志"
+        },
+        {
+          "kind": "alerts",
+          "label": "暂无告警"
+        }
+      ]
+    },
+    {
+      "name": "进阶",
+      "items": [
+        {
+          "kind": "server-error",
+          "label": "服务异常"
+        },
+        {
+          "kind": "connecting",
+          "label": "正在连接"
+        },
+        {
+          "kind": "conflict",
+          "label": "版本冲突"
+        },
+        {
+          "kind": "integration",
+          "label": "尚未接入"
+        },
+        {
+          "kind": "upgrade",
+          "label": "版本待更新"
+        },
+        {
+          "kind": "queued",
+          "label": "排队处理中"
+        },
+        {
+          "kind": "paused",
+          "label": "已暂停"
+        },
+        {
+          "kind": "automation",
+          "label": "暂无自动化"
+        },
+        {
+          "kind": "code",
+          "label": "暂无代码"
+        },
+        {
+          "kind": "complete",
+          "label": "操作完成"
+        }
+      ]
+    },
+    {
+      "name": "工作台",
+      "items": [
+        {
+          "kind": "watchlist",
+          "label": "监控源为空"
+        },
+        {
+          "kind": "snapshot",
+          "label": "暂无快照"
+        },
+        {
+          "kind": "import-log",
+          "label": "暂无导入记录"
+        },
+        {
+          "kind": "reclaim",
+          "label": "暂无回收任务"
+        },
+        {
+          "kind": "comparison",
+          "label": "暂无同类报价"
+        },
+        {
+          "kind": "batch",
+          "label": "批量任务为空"
+        },
+        {
+          "kind": "credentials",
+          "label": "未配置连接"
+        },
+        {
+          "kind": "variants",
+          "label": "无规格"
+        },
+        {
+          "kind": "channel",
+          "label": "无可用渠道"
+        },
+        {
+          "kind": "activity",
+          "label": "暂无活动轨迹"
+        }
+      ]
+    }
+  ],
+  "sha256": {
+    "catalog": "d7826190d400e4bdb76df12e60ff60e531e045ebf95c7c96a88c834cec5be307",
+    "search": "a337bbc8b1031238c4f4aa567ab061e20a5190afbca986976188542b950b65b5",
+    "filter": "8813181411a4925e62a8c242c95fb40673ddb91545fc9e6566c1f4c31e61f0e9",
+    "favorites": "5a9f5acdb3816d7ee7a2f4b9de08c2ec773d73940d0b676d66e7c81c4f4d93ea",
+    "history": "f6485a1c0679af38dc5fc6126d92af9007633d073b6a0558eb39e9542b0a3eb6",
+    "data": "e60df44f9acbe23fa762beb48b95290dd990c5f69729409d0a527a4b6e5fb34e",
+    "location": "d5be849da99f9a1c1a33ad85690df4bb61085778d27de035d50059986fcd8cfb",
+    "not-found": "badc124294658e027f0bdb62ff7a9857a98fbac3a1cca5a17931560d004523a8",
+    "recommendations": "7416d04f4fcb21281a3780f24237c5a6c1751d407d78c886b96b6f4bbbec70f9",
+    "unselected": "5ecac7087b324ae6f6b260232e2984daf333d8ef931b1b74da82911ac30e4e1e",
+    "folder": "f3906a3a82305609e658284d38b6d39a56647fd4f9f1294e6e06baa9f9f404ed",
+    "document": "8fbf96853b8340a172497391cdfdfba6a026c52e3ee57af68099be147104313b",
+    "image": "e8454eb385ce72882cc6992d43427c7be0a28f60c194db25e26f321a083c9fef",
+    "video": "27bca55e88342b66018471a843b7456d44e7a4054de1c1b6b2e3fe8b5a8c485d",
+    "upload": "bb5e951e7c45b99bfe3fdfe0df37e20f7d51c3cc9df8ce6ec04a0346d969c93b",
+    "download": "e3c4f777de6dc694f70bb54573648fca3e62759a66eaad4a07187a0f5df7f143",
+    "backup": "1fb7b4c1d1e90998652bbedb3ed549e2ccda08e59f25e8e83e7e09480e4f48f8",
+    "trash": "dc72b1226825f8defce24e147d9c57465cfd6443b609fc35fc842839d64912f8",
+    "link-expired": "25a7da0c295b1827c6cf371d86cfc5857e91b8c17afcb23be952b52d54c175b3",
+    "storage-full": "a5a1d9d8a24958fdddff5ad99ad1fbbca6553721cfaa5db13eba8e7bbaecb584",
+    "inbox": "7e0cfb487e4cca815f524825e8ce843210991a49bf235696d044f9e41a975fa0",
+    "messages": "c01b6b8edcb5ba34eecc6795e54e95052a7d6f8ee4203886b8de08494ff36276",
+    "notifications": "f9e806500e31864479b36e376b8d3d5000a857397fdee4151bd9f02353e2cd20",
+    "contacts": "aee6e3717924677bfd64de93cefa21b813667d2009ec4d8333623a1caaddcadc",
+    "team": "21bc1790a21cb27bc26878c4aefead198be237461c037b2cab40e8c4283fdb1c",
+    "calendar": "b86cc8e132cc62abc265e98dcb8a186e922c7c7852966eafb6e4bb64718b8084",
+    "tasks": "c2da1609ce2db1cc7a652aeb75d6c5038368e61f62aeb97eaedcb45b7c340e4a",
+    "comments": "fe6bc8c92d4182f2a96a92232cf5e94b3fd0242a41ea72d87fa39a144baebfac",
+    "meetings": "4eef3e1d3ade6e20182eb245d5c719705de2eab619e36ffa3d71856b955fd7eb",
+    "announcements": "4d219062d00af0838869dda30d71e2106069c45b917e88527939d70af3f90ac9",
+    "cart": "cb919cd9f5d00d933faedda6fce0edf21b2c5aa79db2ff8971c69a3f3ed3308b",
+    "price": "37d9495fd3c66391d92a34238ebac304a15034115f16e0cf70174a0bea805995",
+    "orders": "86cd48a59be1b20b93f89b35ba86024d173d9afdad4068b27d9cf987e0b67b4a",
+    "stock": "2f622665df79afc769689dcd83d55aec1a87458c2694702a0cae01abd6445222",
+    "wallet": "c172d542287fa2a9bff9129aca8abd4617739128bb49fe409c9930b210b500ed",
+    "coupon": "48ed400547ae980430e2e3b42ccc3567408d3fc3d7b0fd97cb2363ca48ff7091",
+    "delivery": "722cc951063414fdcbe36983e33042c1f86330eacb54a510a02a2ab31593e3d1",
+    "waiting": "9c8fe6906192e1728f0cf24e9d762e884ac0d5b148807d4704ca7af41978bc6e",
+    "payment": "599fc358fbb2bf4169054e1a2bca391ed7e34302c37bd0435346ad36cb8f522d",
+    "refund": "848abbf93c9e547a82a52291ef02508ac94f7085c08a5efb1a13be59ec11e9f1",
+    "error": "8f00da3a737beb5efb30ca48aad42d3dec967056a8586db742d96d61e1cb9986",
+    "offline": "d2bf712ff5ac1cd0d2ef59c461c4f81f34f0aa9101391a0590b991b56822010c",
+    "denied": "d95a10104f791b7928a14675a9970b585d173277fd4e4407401d96bdf58925c7",
+    "expired": "c5e01bbbcd1e2054ede6eb2b674e8517ad46392563e562eb7fe3d4bcc1f1f495",
+    "timeout": "a1653bc2ed3c6aef6170f05e33c5445dcc63fee591ded22f243736ca7670d73f",
+    "maintenance": "a6345fb47202ec2400a4ffd57c2ced87d3312166ca7f17cf63ac403ae7daadd0",
+    "sync": "04498c5a82916ab2ff1607c434d75264dc9412710e171df98c99063fd124dfe4",
+    "setup": "4985a1413e4c2720ecac0b79113c83b5a289ce30b605caf7dfc6f287d0060a2c",
+    "loading": "2d61f4315962ec16cd766b5164bd5912dbdeaeececa814f26c221b1879860703",
+    "rate-limit": "4b0c578831951a394a196a986fec75ed9248b10879e7153c9f10d672951a679d",
+    "sign-in": "7f87cfb8f7173f4d7f3eb35d004bedba58fbc8277764c22c4aa51272fd82534d",
+    "profile": "658e6b7f3ddfcb9e1905090e238a08a6313479244995733879926bda0f94a33d",
+    "verification": "97b19f988766762a31541112cfb470ac582b20085ce4bc5702f187ebfe8b396c",
+    "password": "5c25e674fdf9a2eaae5f0ba13c0540146821a9c88b71ee315251c741ee6a041c",
+    "locked": "313dce1c075c1759679a925b2d9ce0e52865c0807737667063d01ec39f611438",
+    "privacy": "37983eb4a5384e0a2d27767254aa4804fb197de8485340e8d7dab703dc646f80",
+    "devices": "cf1172a037a70ccd4828fe6b4d17921e0b999242fb2cc710b80d6958d066e75e",
+    "invite": "8a64277062bb04cb83403b60debe62dbf01125e261f8258bb311997a8963c048",
+    "security": "418b0fc8e1773a94d91ef2a42f31f8592a184bfbf5ea855877691a970df5a20b",
+    "awards": "1d1a16793128fe0197a14848fec9abfea6823ed1be294c99b1848f7b16dab7bd",
+    "drafts": "0aceb6033070ff68d9e1bf700b611c6b03b425113da732e9dc8ecf0309d747df",
+    "artwork": "e73b4a48d5f57228cc31cb44bf26f6a4028fdeb0cf68addcc9c579fce9066de7",
+    "music": "dd4e4e7fb92d2d2a6bffc0fec20fd15a5a7e8f0a126775d9bfc37b8b959060c2",
+    "recording": "4685e8d18ca881b8cfd3545555093134992c2af80584681da78fb0f5c54038a6",
+    "live": "7685123f719df6c2f0c3dd278f9482932c6d05c5d128d3b91d89ebb5b5a7851b",
+    "likes": "0ace689a9694f688477d8b6775aa6a2cca28c8f212e4ea67223d0932ae7e0282",
+    "camera": "21fa7ab5746f9697c25213967bfeac3993f01eb9c1a33e7dfcac1ac92fc57b8f",
+    "bookshelf": "3cc27aa8802660fc1acd21f523d7272fa3f99a0fcb9f5374465e0e7aac37ced1",
+    "courses": "0eca63f3b851f7b7c00e4de42dd96d2efa545a3d4fce610ad800d18fe7f9c13b",
+    "assistant": "5051b89b558c67d5838de0d5ace617f793afed466c0c4bc9cd154c605de92f13",
+    "address": "5de24d7ec4e41a9133f4e64fa65d9b83762a56c76e6fe04613addc5d4f469d16",
+    "stores": "a7d63d07cde9a435287e84d7e147c5aa443cc725f6ed42e6c24b1394e4b5cc6a",
+    "bookings": "51cf5bb033bfa03ba1bf1a278e39a713d35117f40a2c2e249a13fd5a73e1ebf0",
+    "trips": "b309167921b9c1e844990ed5bb3fa59aa2e1c538f34a21ca685f4b24362b2817",
+    "rides": "e87edee90b2f63428b57d0ac36eb142821b66140d9ba8a8df4b2b7865d6114ac",
+    "meals": "3f48d202f608fbc3abece4a0a50ff3691226d69ecdc0e9e94c0ff29450b3c9cd",
+    "weather": "d282328b43f293501630638c3a88966a4c5676a41f739582eeb1082a056fb7c0",
+    "health": "1e6d77f4eebbe9a1510682b7ce0d5fdf05f937fcbecac66f8821b4f3cfbcb0a2",
+    "gifts": "a11c232fae334972e2e967710bf6cb22b88d4b67dd1105d01703c139f6748c38",
+    "support": "4f54ae2609b03fe877066b1a49c930f140e587b0640ea2a452c8e48a0222bae3",
+    "projects": "84468ee1caa0854a97117da0907be00b45d51c203654287037912456840c2275",
+    "reports": "feb906b0596389d41fa423b8ec711bdfce8ad582c5cecc842630b45356218b66",
+    "trend": "c4c9434adbdef166df5396fcf076b26761ceb2cd5c0c4ce1280471e99fdbb970",
+    "insights": "01d7a0eba611b257022b0d60ca85b90a3c6181200ab1fe1c39054bc66e7ce2c6",
+    "goals": "b8e8d91e81d1f35d0df1c9e743d5520b4e3eb42c94d7cda83c25fdf00126c108",
+    "workflow": "89b95b57dece1792ed0721547530241179758f6332637520a925dbf996839899",
+    "approval": "f0d14b1b95d561ac78c5b14de115ca20ef412156090f59de0902a92359bf5067",
+    "contracts": "3ff7a567fded8bd696816b7db8dd6e73696b979150319dbc93477db79004609c",
+    "logs": "b213997639c136de97b8237abf3090b451ad7a6e2f535aa828dc5980e8216902",
+    "alerts": "90878b6c0670a8c59e14425103b5c7f4903a4e5ddffe44c803d2833b98e196dd",
+    "server-error": "a76413e92861202cebef5653f5d6b47384a4d75c2ada75b22b6d018f12aad503",
+    "connecting": "36b6a5337337d051c4bff08a380a13885377f3b24b670a8df816558124d56315",
+    "conflict": "7bbc89d6bfa05baee7c631c990c82ddcc57ea5fcd633708485a3c6695de0b487",
+    "integration": "7b8775add371ee275778e2e6d95f9981e752e5cfba22ece6f271ef28ef9aafc4",
+    "upgrade": "a17e5ee693d8b9bea87eae814acff29dbf842de715698dea827b09da778a2523",
+    "queued": "f6f1936fbb1ec77990e0a9fc72677c1751ca73e28738e6212a8ba4b8898eeaf0",
+    "paused": "4ea7e9e6384834989cde5448fb1d20c6ea4bf63e6dfcb18f0be9279eb124c84b",
+    "automation": "6afe96f4b24acacd334ec8d221c0d11a55ca6899f3872f77430a3c857c932c1e",
+    "code": "4eb4a7406856fd7565d6edab5fb3014ba5e0fe93d1d21d45106c2c9dcaa1b257",
+    "complete": "4bf6984cf215eaf6d3a9e4d7941c9b2dc823d46c7b579a03bfcb22b5fecb5c20",
+    "watchlist": "ae7fc2c7a70b907b6c4de65d5d0083a3afd9f9675d53811a5519aa7ef45a9e94",
+    "snapshot": "9038f20bee74bfd6900a3b10b5ec074af8b95c10d9f5ef690edf36164f11a2c9",
+    "import-log": "2eccee0d43c20b47fcacd9e6838fe1ffb94ca184103fac4f051bd80d4a5aa1d4",
+    "reclaim": "4f990be44dc76ed33629e0abff20f8c2e595891bfa99191e102b290263a6ca02",
+    "comparison": "80411b868c01c73be6a737f592759e77e7fa8b0ea006551ba70aa3b42bb2c339",
+    "batch": "7fc44a582c73e11505b0e5ac65722ba6fb7f5fc3d8c8c1ee6da3cecae951b2e0",
+    "credentials": "58f651e691ba3792a0424696225bc7bb530a9906e6ef787addd2c86487f07f41",
+    "variants": "cb1d403ae11fae606a8983e81365561e3d815a91564e7459ba103df679fa2518",
+    "channel": "67690ea4e7a8e7cddb670bdcc8fdf6170dac4d804f7237b75d7077903faa6eab",
+    "activity": "7cde4ecbbe171e16a0011c59e290db70393d166ebb3c1d89e317ccfc79f1f9f7"
+  }
+}

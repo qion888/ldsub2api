@@ -7,8 +7,78 @@ from typing import Any, Callable
 
 from .card_import_history import RetryFailed, RetryNotAllowed
 from .constants import DEFAULT_URL
+from .login_proxy import MAX_REVIVE_EMAILS, QUOTA_REFRESH_RE, REVIVE_PATHS
 
 SendJson = Callable[[Any, int], Any]
+
+
+def handle_login(
+    path: str,
+    *,
+    send_json: SendJson,
+    proxy: Callable[..., dict[str, Any]],
+    method: str = "GET",
+    data: dict[str, Any] | None = None,
+    query_values: dict[str, list[str]] | None = None,
+    principal: dict[str, Any] | None = None,
+    sub2api_config_loader: Callable[[], dict[str, Any] | None] | None = None,
+) -> bool:
+    """Route login-engine proxy endpoints.  Keeps main.py free of proxy logic."""
+    connection = sub2api_config_loader() if sub2api_config_loader else None
+    is_login = str(path).startswith("/api/sub2api/login/")
+    is_revive = path in REVIVE_PATHS or bool(QUOTA_REFRESH_RE.fullmatch(str(path)))
+    if not is_login and not is_revive:
+        return False
+    # 复活入口做边界校验，避免把空列表或非法邮箱丢给后台任务。
+    if is_revive and method == "POST":
+        if path == "/api/sub2api/revive/one" and not str((data or {}).get("id") or "").strip():
+            send_json({"detail": "缺少账号 ID"}, 400)
+            return True
+        if path == "/api/sub2api/revive/batch":
+            raw_emails = (data or {}).get("emails")
+            emails = [
+                str(item).strip()
+                for item in raw_emails
+                if isinstance(raw_emails, list) and str(item).strip()
+            ] if isinstance(raw_emails, list) else []
+            if not emails or len(emails) > MAX_REVIVE_EMAILS:
+                send_json({"detail": f"请提供 1 到 {MAX_REVIVE_EMAILS} 个需要复活的邮箱"}, 400)
+                return True
+            data = {**(data or {}), "emails": list(dict.fromkeys(emails))}
+    if str(path).startswith("/api/sub2api/login/migration/"):
+        # The underlying engine has one global browser/queue, so these new
+        # capabilities require an authenticated administrator even in self-use.
+        if not principal or principal.get("role") != "admin":
+            send_json({"ok": False, "error": "授权与转换工作台需要管理员登录"}, 403)
+            return True
+        from . import gpt_migration
+        try:
+            result = gpt_migration.proxy_request(
+                path, method=method, payload=data, query=query_values,
+                sub2api_config=connection,
+            )
+            status = int(result.get("engine_status", 502))
+            if status < 100 or status > 599:
+                status = 502
+        except Exception:  # Never expose upstream URLs, sessions or secrets.
+            result, status = {"ok": False, "error": "迁移服务暂不可用，请稍后重试"}, 502
+        send_json(result, status)
+        return True
+    try:
+        result = proxy(
+            path,
+            payload=data if method == "POST" else None,
+            query=query_values if method == "GET" else None,
+        )
+    except Exception as exc:  # noqa: BLE001 - never let the proxy crash the handler
+        send_json({"ok": False, "error": str(exc)[:200]}, 502)
+        return True
+    if isinstance(result, dict):
+        status = int(result.get("engine_status", result.get("status", 200)))
+    else:
+        status = 200
+    send_json(result, status)
+    return True
 
 
 def handle_get(
@@ -21,10 +91,16 @@ def handle_get(
     options_loader: Callable[[], dict[str, Any]],
     account_loader: Callable[[dict[str, list[str]]], dict[str, Any]] | None = None,
     card_import_history_loader: Callable[[dict[str, list[str]]], dict[str, Any]] | None = None,
+    activity_loader: Callable[[dict[str, list[str]]], dict[str, Any]] | None = None,
+    import_policy_loader: Callable[[], dict[str, Any]] | None = None,
     query_values: dict[str, list[str]] | None = None,
 ) -> bool:
     if path == "/api/sub2api/config":
-        send_json(settings_loader(), 200)
+        config = settings_loader()
+        if import_policy_loader is not None:
+            config = dict(config)
+            config["policy"] = import_policy_loader()
+        send_json(config, 200)
         return True
     if path == "/api/sub2api/automation":
         send_json(
@@ -59,6 +135,14 @@ def handle_get(
             return False
         try:
             send_json(card_import_history_loader(query_values or {}), 200)
+        except (TypeError, ValueError) as exc:
+            send_json({"detail": str(exc)}, 400)
+        return True
+    if path in ("/api/sub2api/activity/events", "/api/sub2api/activity"):
+        if activity_loader is None:
+            return False
+        try:
+            send_json(activity_loader(query_values or {}), 200)
         except (TypeError, ValueError) as exc:
             send_json({"detail": str(exc)}, 400)
         return True
@@ -317,6 +401,7 @@ def handle_put(
     settings_loader: Callable[..., dict[str, Any]],
     save_automation_settings: Callable[[dict[str, Any]], dict[str, Any]],
     automation_state_loader: Callable[[], dict[str, Any]],
+    save_import_policy: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     card_import_history_updater: Callable[[int, dict[str, Any]], dict[str, Any]] | None = None,
 ) -> bool:
     card_import_match = re.fullmatch(r"/api/sub2api/card-import-records/(\d+)", path)
@@ -332,13 +417,18 @@ def handle_put(
         return True
 
     if path == "/api/sub2api/config":
-        try:
-            base_url = normalize_url(data.get("base_url"), DEFAULT_URL)
-        except ValueError as exc:
-            send_json({"detail": str(exc)}, 400)
-            return True
-        supplied_key = data.get("admin_key")
         current = settings_loader(reveal=True)
+        raw_base = data.get("base_url")
+        if raw_base is None or str(raw_base).strip() == "":
+            # 空白提交只表示“不修改服务地址”，不能把数据库里已保存的地址重置成默认地址。
+            base_url = normalize_url(current.get("base_url"), DEFAULT_URL)
+        else:
+            try:
+                base_url = normalize_url(raw_base, DEFAULT_URL)
+            except ValueError as exc:
+                send_json({"detail": str(exc)}, 400)
+                return True
+        supplied_key = data.get("admin_key")
         if supplied_key is None or str(supplied_key).strip() == "":
             admin_key = current["admin_key"]
         else:
@@ -347,7 +437,14 @@ def handle_put(
             send_json({"detail": "管理员密钥过长"}, 400)
             return True
         store_setting("sub2api", {"base_url": base_url, "admin_key": admin_key})
-        send_json(settings_loader(), 200)
+        policy = None
+        if save_import_policy is not None and isinstance(data.get("policy"), dict):
+            policy = save_import_policy(data["policy"])
+        result = settings_loader()
+        if policy is not None:
+            result = dict(result)
+            result["policy"] = policy
+        send_json(result, 200)
         return True
 
     if path == "/api/sub2api/automation":

@@ -1,13 +1,15 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import PreorderDialog from './PreorderDialog.jsx';
+import {armTaskSounds, notifyTaskCompletion} from './taskSounds.js';
+import {createTaskCompletionObserver} from './taskCompletion.js';
+import {beginJsonImportRecord, finishJsonImportRecord, readJsonImportHistory, saveJsonImportHistory} from './jsonImportHistory.js';
 import {createRoot} from 'react-dom/client';
+import {collectHistory, collectLatest} from './market/observations.js';
 import {
-  Activity,
   AlertCircle,
   ArrowUpRight,
-  BadgePercent,
   BellRing,
   BarChart3,
-  CalendarDays,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -18,30 +20,18 @@ import {
   Eye,
   EyeOff,
   Filter,
-  History,
   Link2,
-  ListChecks,
   LoaderCircle,
-  LogIn,
-  LogOut,
-  Moon,
-  Minus,
   Package,
   PanelRight,
   Plus,
-  ReceiptText,
   RefreshCw,
   Save,
   Search,
   SlidersHorizontal,
-  Settings2,
-  KeyRound,
-  Sun,
   Tag,
   TimerReset,
   TriangleAlert,
-  Upload,
-  UserCircle,
   Wrench,
   ShieldCheck,
   ShoppingBag,
@@ -49,8 +39,38 @@ import {
   Trash2,
   X,
   Zap,
-} from 'lucide-react';
+} from './AtlasGlyphs.jsx';
+import './atlas.css';
 import './style.css';
+import {WorkspaceLoad, lazyWorkspace} from './WorkspaceLoad.jsx';
+import {motionAllowed} from './appearance.js';
+import {useAppearance, useBootAppearance} from './useAppearance.js';
+import {useWorkspaceMotion} from './useWorkspaceMotion.js';
+import ThemeStudio from './ThemeStudio.jsx';
+import WorkspaceHeading from './WorkspaceHeading.jsx';
+import TidemarkKeel from './TidemarkKeel.jsx';
+import MonitorReadings from './AtlasSignalLens.jsx';
+import {monitorSnapshot} from './workspaceSignal.js';
+import {readAccountPage} from './accountLists.js';
+import {AtlasSegments, AtlasPagination} from './AtlasCatalogControls.jsx';
+import './monitorStudio.css';
+import MonitorSources from './MonitorSources.jsx';
+import PurchaseItems from './PurchaseItems.jsx';
+import PurchaseFields, {CHECKOUT_STORAGE, PurchaseTarget} from './PurchaseFields.jsx';
+import CheckoutReview from './CheckoutReview.jsx';
+import {channelOptions, checkoutDraft, checkoutProblem, purchaseLines, readCheckout} from './checkoutModel.js';
+import {AtlasCheckbox, AtlasSelect} from './AtlasChoice.jsx';
+import {AtlasCharge, AtlasMore, AtlasSwitch} from './AtlasActions.jsx';
+import {AtlasConfirm, AtlasLead, AtlasSuggest} from './AtlasDetails.jsx';
+import {AtlasBlank} from './AtlasBlank.jsx';
+import {QuickOverviewDrawer} from './QuickOverviewDrawer.jsx';
+import ProductImage from './ProductImage.jsx';
+import ProductDetailDrawer from './ProductDetailDrawer.jsx';
+import ProductOverviewView from './ProductOverviewView.jsx';
+import {
+  compactTime, intervalLabel, itemCategory, itemIsUnlisted, itemPrice, itemPurchasable,
+  itemShopName, itemStock, itemStockLabel, money, UNLISTED_ERROR_MARKERS,
+} from './productCatalog.js';
 import {buildSub2ApiAutomationSaveNotice, buildSub2ApiImportNotice, sub2ApiHistoryDeleteErrorMessage} from './sub2apiNotices.js';
 import {DEFAULT_SUB2API_SECTION, SUB2API_SECTIONS, normalizeSub2ApiSection} from './sub2apiNavigation.js';
 import {readSub2ApiCardAssignment, SUB2API_CARD_ASSIGNMENT_KEY} from './sub2apiAssignment.js';
@@ -74,8 +94,11 @@ import {
   recoveryResultForProgress,
 } from './sub2apiRecoveryModel.js';
 import {InstallWizard, LoginView} from './AuthGate.jsx';
-import SettingsView from './SettingsView.jsx';
 import VersionMenu from './VersionMenu.jsx';
+import WatchRail from './WatchRail.jsx';
+import './workspaceTypeLayout.css';
+import './blankPlacements.css';
+import {AtlasProvider, PanelKicker, SignalDot, Contours, ScanLine, IdxBadge, EchoDot, AtlasIcon, AtlasStrip} from './atlas.js';
 import {
   DEFAULT_SHOP_BATCH_SYNC_INTERVAL_SECONDS,
   normalizeShopBatchSyncInterval,
@@ -106,24 +129,29 @@ const API = '/api';
 const CHECKOUT_PROFILE_KEY = 'ldxp-checkout-profile-v1';
 const AUTH_TOKEN_KEY = 'ldxp-auth-token-v1';
 let apiAuthToken = '';
+const taskCompletions = createTaskCompletionObserver(notifyTaskCompletion);
 
 function setApiAuthToken(value) {
-  apiAuthToken = String(value || '').trim();
+  const next = String(value || '').trim();
+  if (next !== apiAuthToken) taskCompletions.reset();
+  apiAuthToken = next;
 }
-const PriceHistoryChart = React.lazy(() => import('./PriceHistoryChart.jsx'));
-const ProductDetailPriceChart = React.lazy(() => import('./PriceHistoryChart.jsx').then(module => ({default: module.ProductDetailPriceChart})));
-const loadOrderQueryView = () => import('./OrderQueryView.jsx');
-const loadReclaimView = () => import('./ReclaimView.jsx');
-const loadSub2ApiView = () => import('./Sub2ApiView.jsx');
-const OrderQueryView = React.lazy(() => loadOrderQueryView());
-const ReclaimView = React.lazy(() => loadReclaimView());
-const Sub2ApiView = React.lazy(() => loadSub2ApiView());
-const FEATURE_MODULE_LOADERS = {orders: loadOrderQueryView, reclaim: loadReclaimView, sub2api: loadSub2ApiView};
+
+// A navigation hint only imports code. Existing permission checks still gate rendering and API calls.
+const {View: OrderQueryView, preload: orders} = lazyWorkspace('orders', '订单查询', () => import('./OrderQueryView.jsx'));
+const {View: ReclaimView, preload: reclaim} = lazyWorkspace('reclaim', '401 找回 · 一键复活', () => import('./ReclaimView.jsx'));
+const {View: Sub2ApiView, preload: sub2api} = lazyWorkspace('sub2api', 'Sub2API', () => import('./Sub2ApiView.jsx'));
+const {View: PriceJournal, preload: preloadHistory} = lazyWorkspace('history', '价格记录', () => import('./PriceJournal.jsx'));
+const {View: ShopPrices, preload: shopPrices} = lazyWorkspace('shopPrices', '店铺行情', () => import('./market/ShopPrices.jsx'));
+const {View: SettingsView, preload: settings} = lazyWorkspace('settings', '系统设置', () => import('./SettingsView.jsx'));
+const FEATURE_MODULE_LOADERS = {orders, reclaim, sub2api, history:preloadHistory, shopPrices, settings};
 const DEFAULT_SUB2API_AUTOMATION = {
   enabled: false,
   interval_seconds: 300,
   auto_import: false,
   max_reclaim_attempts: 3,
+  revive_on_401: true,
+  revive_concurrency: 2,
 };
 const EMPTY_CARD_IMPORT_HISTORY = {
   items: [],
@@ -192,6 +220,7 @@ async function request(path, options = {}, {auth = true} = {}) {
   const headers = new Headers(options.headers || {});
   if (auth && apiAuthToken && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${apiAuthToken}`);
   const requestOptions = {...options, headers, credentials: options.credentials || 'include'};
+  const soundRequest = taskCompletions.begin(path, options.method);
   const response = await fetch(`${API}${path}`, requestOptions);
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -205,27 +234,10 @@ async function request(path, options = {}, {auth = true} = {}) {
     }
     throw error;
   }
+  if (!options.signal?.aborted) {
+    try { taskCompletions.observe(soundRequest,payload); } catch { /* Optional audio never changes a request result. */ }
+  }
   return payload;
-}
-
-function money(value) {
-  if (value === null || value === undefined || value === '') return '--';
-  const number = Number(value);
-  return Number.isFinite(number) ? `¥${number.toFixed(2)}` : '--';
-}
-
-function compactTime(value) {
-  if (!value) return '尚未抓取';
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '时间未知';
-  return new Intl.DateTimeFormat('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).format(date);
 }
 
 function cardImportVerificationPatch(result) {
@@ -247,34 +259,42 @@ function cardImportVerificationPatch(result) {
   };
 }
 
-function intervalLabel(value) {
-  const seconds = Number(value || 0);
-  const normalizedSeconds = Number.isFinite(seconds) ? seconds : 60;
-  return `${Math.max(1, Math.ceil(normalizedSeconds / 60))}分钟`;
-}
-
 function intervalOptionLabel(value) {
   const seconds = Number(value || 0);
   const normalizedSeconds = Number.isFinite(seconds) ? seconds : 60;
   return `每 ${Math.max(1, Math.ceil(normalizedSeconds / 60))} 分钟`;
 }
 
-function MonitorIntervalSelect({value, onChange, label, disabled = false, caption = ''}) {
-  const normalizedValue = Math.max(60, Number(value) || 60);
-  return <label className={`monitor-interval-control ${disabled ? 'disabled' : ''}`} onClick={event => event.stopPropagation()}>
-    {caption && <span>{caption}</span>}
-    <div><TimerReset size={13}/><select value={normalizedValue} onChange={event => onChange(Number(event.target.value))} aria-label={label} disabled={disabled}>
-      {MONITOR_INTERVAL_OPTIONS.map(seconds => <option value={seconds} key={seconds}>{intervalOptionLabel(seconds)}</option>)}
-    </select></div>
-  </label>;
+const INTERVAL_CHOICES = MONITOR_INTERVAL_OPTIONS.map(value => ({value, label:intervalOptionLabel(value)}));
+const PRODUCT_STATES = [
+  {value:'all', label:'全部商品'}, {value:'enabled', label:'监控中'}, {value:'paused', label:'已暂停'},
+  {value:'in_stock', label:'有货'}, {value:'out_of_stock', label:'缺货'}, {value:'changed', label:'价格变化'},
+  {value:'failed', label:'异常（不含未上架）'}, {value:'error', label:'全部抓取异常'},
+];
+
+function MonitorIntervalSelect({value, onChange, label, disabled}) {
+  const seconds = Math.max(60, Number(value) || 60);
+  // Display a previously saved custom interval without offering new nonstandard values.
+  const options = MONITOR_INTERVAL_OPTIONS.includes(seconds) ? INTERVAL_CHOICES
+    : [{value:seconds, label:intervalOptionLabel(seconds), disabled:true}, ...INTERVAL_CHOICES];
+  return <AtlasSelect className="ms-period" icon={<TimerReset size={14}/>} value={seconds} label={label}
+    options={options} onChange={onChange} disabled={disabled}/>;
 }
 
-function ProductImage({item, size = 'normal'}) {
-  const [failed, setFailed] = useState(false);
-  if (!item?.latest?.image || failed) {
-    return <div className={`product-image fallback ${size}`}><Package size={size === 'large' ? 30 : 19}/></div>;
-  }
-  return <img className={`product-image ${size}`} src={item.latest.image} alt="" onError={() => setFailed(true)}/>;
+function CategoryChoice({state, value, onChange, onRetry}) {
+  const fallback = state.loading ? '正在读取分类…' : state.error ? '全部分类（读取失败，可重试）'
+    : state.token && !state.categories.length ? '全部分类（暂无子分类）' : '全部分类';
+  const options = [{value:'', label:fallback}, ...state.categories.map(category => ({
+    value:String(category.id), label:`${category.name} · ID ${category.id}${category.goods_count ? ` · ${category.goods_count} 件` : ''}`,
+  }))];
+  return <div className="shop-category-field">
+    <label htmlFor="monitor-category"><span>商品分类{state.token && ` · ${state.token}`}</span></label>
+    <div className="shop-category-control">
+      <AtlasSelect id="monitor-category" label="选择店铺商品分类" value={value} onChange={onChange} options={options}
+        description={state.error || '按店铺公开分类选择同步范围'} icon={state.loading && <RefreshCw className="spin" size={14}/>}/>
+      {state.error && <IconButton type="button" label="重新读取店铺分类" onClick={onRetry}><RefreshCw size={15}/></IconButton>}
+    </div>
+  </div>;
 }
 
 function StatusPill({item}) {
@@ -287,36 +307,6 @@ function StatusPill({item}) {
   if (!item.latest) return <span className="pill neutral"><Clock3 size={12}/>等待数据</span>;
   if (item.latest.sale_status === 'on_sale') return <span className="pill live"><span className="dot"/>在售</span>;
   return <span className="pill neutral"><Clock3 size={12}/>状态未知</span>;
-}
-
-function historyStockMeta(point) {
-  const raw = point?.stock;
-  if (raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw))) {
-    return {key: 'unknown', label: point?.stock_label || '库存未知', value: null};
-  }
-  const value = Number(raw);
-  return value > 0
-    ? {key: 'in', label: '有货', value}
-    : {key: 'out', label: '缺货', value: 0};
-}
-
-function historyStatusLabel(point) {
-  return point?.status === 'success' ? '抓取成功' : point?.error || '抓取失败';
-}
-
-function signedMoney(value) {
-  if (value === null || value === undefined || value === '') return '--';
-  const number = Number(value);
-  if (!Number.isFinite(number)) return '--';
-  if (number === 0) return '持平';
-  return `${number > 0 ? '+' : '-'}${money(Math.abs(number))}`;
-}
-
-function signedPercent(value) {
-  if (value === null || value === undefined || value === '') return '--';
-  const number = Number(value);
-  if (!Number.isFinite(number)) return '--';
-  return `${number > 0 ? '+' : ''}${number.toFixed(2)}%`;
 }
 
 function Tooltip({label, children, placement = 'top'}) {
@@ -337,30 +327,6 @@ function IconButton({label, children, tone = '', ...props}) {
   </Tooltip>;
 }
 
-function FeatureLoadingState({feature, state, onRetry}) {
-  const failed = state?.status === 'error';
-  return <section className={`feature-loading-state ${failed ? 'error' : ''}`} role={failed ? 'alert' : 'status'} aria-live="polite">
-    <span className="feature-loading-icon">{failed ? <AlertCircle size={24}/> : <LoaderCircle size={24} className="spin"/>}</span>
-    <div><strong>{failed ? `${feature}加载失败` : `正在加载${feature}`}</strong><small>{failed ? state.error || '请稍后重试' : '仅在进入此功能时读取所需数据'}</small></div>
-    {failed && <button className="button secondary" onClick={onRetry}><RefreshCw size={15}/>重新加载</button>}
-  </section>;
-}
-
-function itemSpecValue(item, matcher) {
-  const specs = item?.latest?.specs;
-  if (!specs || typeof specs !== 'object') return '';
-  const key = Object.keys(specs).find(value => matcher.test(value));
-  return key ? String(specs[key] ?? '') : '';
-}
-
-function itemCategory(item) {
-  return itemSpecValue(item, /分类|category/i) || '未分类';
-}
-
-function itemShopName(item) {
-  return item?.shops?.[0]?.name || item?.shops?.[0]?.token || itemSpecValue(item, /店铺|seller|shop/i) || '独立商品';
-}
-
 function shopGoodsTypeLabel(value) {
   return SHOP_GOODS_TYPES.find(option => option.value === value)?.label || value || '卡密商品';
 }
@@ -368,45 +334,6 @@ function shopGoodsTypeLabel(value) {
 function shopCategoryLabel(shop) {
   if (!shop?.category_id) return '全部分类';
   return shop.category_name ? `${shop.category_name} · ID ${shop.category_id}` : `ID ${shop.category_id}`;
-}
-
-function itemPrice(item) {
-  const raw = item?.latest?.price;
-  if (raw === null || raw === undefined || raw === '') return null;
-  const value = Number(raw);
-  return Number.isFinite(value) ? value : null;
-}
-
-const UNLISTED_ERROR_MARKERS = ['商品未上架', '商品不存在', '已下架', '已不在店铺列表'];
-
-function itemIsUnlisted(item) {
-  if (item?.latest?.sale_status === 'off_sale') return true;
-  const error = String(item?.last_attempt?.error || '');
-  return item?.last_attempt?.status === 'error' && UNLISTED_ERROR_MARKERS.some(marker => error.includes(marker));
-}
-
-function itemStock(item) {
-  if (itemIsUnlisted(item)) return {key: 'off', label: '未上架', value: null};
-  const raw = item?.latest?.stock;
-  if (raw === null || raw === undefined || raw === '') return {key: 'unknown', label: '库存未知', value: null};
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return {key: 'unknown', label: item?.latest?.stock_label || '库存未知', value: null};
-  return value > 0 ? {key: 'in', label: '有货', value} : {key: 'out', label: '缺货', value: 0};
-}
-
-function itemPurchasable(item) {
-  const stock = itemStock(item);
-  return !itemIsUnlisted(item) && item?.latest?.sale_status === 'on_sale' && stock.key !== 'out';
-}
-
-function itemStockLabel(item) {
-  const stock = itemStock(item);
-  return `${stock.label}${stock.value !== null ? ` · ${stock.value}` : ''}`;
-}
-
-function RadarStockPill({item}) {
-  const stock = itemStock(item);
-  return <span className={`radar-stock ${stock.key}`}><span className="radar-stock-dot"/>{itemStockLabel(item)}</span>;
 }
 
 // Keep the catalog order independent from mutable sync timestamps.
@@ -425,612 +352,6 @@ function useStableItemOrder(items) {
     orderRef.current = next;
     return new Map(next.map((id, index) => [id, index]));
   }, [items]);
-}
-
-function ProductPagination({page, pageCount, pageSize, total, onPageChange, onPageSizeChange, compact = false}) {
-  if (!total) return null;
-  return <nav className={`product-pagination ${compact ? 'compact' : ''}`} aria-label="商品目录分页">
-    <span className="product-pagination-summary">第 {page} / {pageCount} 页 · 共 {total} 项</span>
-    <div className="product-pagination-actions">
-      <label className="product-page-size"><span>每页</span><select value={pageSize} onChange={event => onPageSizeChange(Number(event.target.value))} aria-label="每页商品数量">
-        {PRODUCT_PAGE_SIZE_OPTIONS.map(size => <option value={size} key={size}>{size}</option>)}
-      </select></label>
-      <button type="button" className="product-pagination-button" onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1} aria-label="上一页" title="上一页"><ChevronLeft size={15}/></button>
-      <button type="button" className="product-pagination-button" onClick={() => onPageChange(Math.min(pageCount, page + 1))} disabled={page >= pageCount} aria-label="下一页" title="下一页"><ChevronRight size={15}/></button>
-    </div>
-  </nav>;
-}
-
-function ProductOverviewView({items, shops, stableOrder, busy = {}, selectedId, onSelect, onOpenDetail, onBuy, onAdd, onDirect, onRefresh}) {
-  const [query, setQuery] = useState('');
-  const [stockFilter, setStockFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [shopChoice, setShopChoice] = useState('all');
-  const [priceFilter, setPriceFilter] = useState('all');
-  const [sort, setSort] = useState('stable');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PRODUCT_PAGE_SIZE);
-
-  const categories = useMemo(() => [...new Set(items.map(itemCategory))].sort((a, b) => a.localeCompare(b, 'zh-CN')), [items]);
-  const filteredItems = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const result = items.filter(item => {
-      const stock = itemStock(item);
-      const haystack = [item.latest?.title, item.name, item.url, itemShopName(item), itemCategory(item)].filter(Boolean).join(' ').toLowerCase();
-      if (needle && !haystack.includes(needle)) return false;
-      if (stockFilter !== 'all' && stock.key !== stockFilter) return false;
-      if (categoryFilter !== 'all' && itemCategory(item) !== categoryFilter) return false;
-      if (shopChoice === 'standalone' && item.shops?.length) return false;
-      if (shopChoice !== 'all' && shopChoice !== 'standalone' && !item.shops?.some(shop => String(shop.id) === shopChoice)) return false;
-      if (priceFilter === 'quoted' && itemPrice(item) === null) return false;
-      if (priceFilter === 'unquoted' && itemPrice(item) !== null) return false;
-      return true;
-    });
-    return result.sort((left, right) => {
-      if (sort === 'stable') return (stableOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (stableOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER);
-      if (sort === 'price-asc' || sort === 'price-desc') {
-        const a = itemPrice(left); const b = itemPrice(right);
-        if (a === null && b === null) return 0;
-        if (a === null) return 1;
-        if (b === null) return -1;
-        return sort === 'price-asc' ? a - b : b - a;
-      }
-      if (sort === 'name') return (left.latest?.title || left.name || '').localeCompare(right.latest?.title || right.name || '', 'zh-CN');
-      return new Date(right.last_attempt?.fetched_at || right.last_run || 0).getTime() - new Date(left.last_attempt?.fetched_at || left.last_run || 0).getTime();
-    });
-  }, [categoryFilter, items, priceFilter, query, shopChoice, sort, stableOrder, stockFilter]);
-  const pageCount = productPageCount(filteredItems.length, pageSize);
-  const visibleItems = useMemo(() => paginateProducts(filteredItems, page, pageSize), [filteredItems, page, pageSize]);
-  useEffect(() => {
-    setPage(1);
-  }, [categoryFilter, priceFilter, query, shopChoice, sort, stockFilter]);
-  useEffect(() => {
-    setPage(current => clampProductPage(current, filteredItems.length, pageSize));
-  }, [filteredItems.length, pageSize]);
-  const categoryMinimums = useMemo(() => {
-    const result = new Map();
-    items.forEach(item => {
-      const price = itemPrice(item);
-      const category = itemCategory(item);
-      if (price !== null && itemStock(item).key !== 'off' && (!result.has(category) || price < result.get(category))) result.set(category, price);
-    });
-    return result;
-  }, [items]);
-  const quotedItems = filteredItems.filter(item => itemPrice(item) !== null);
-  const lowestPriceItems = quotedItems.filter(item => itemStock(item).key !== 'off');
-  const lowestPrice = lowestPriceItems.length ? Math.min(...lowestPriceItems.map(itemPrice)) : null;
-  const inStock = filteredItems.filter(item => itemStock(item).key === 'in').length;
-  const outOfStock = filteredItems.filter(item => itemStock(item).key === 'out').length;
-  const clearFilters = () => {
-    setQuery('');
-    setStockFilter('all');
-    setCategoryFilter('all');
-    setShopChoice('all');
-    setPriceFilter('all');
-    setSort('stable');
-    setPage(1);
-  };
-  const hasFilters = query || stockFilter !== 'all' || categoryFilter !== 'all' || shopChoice !== 'all' || priceFilter !== 'all' || sort !== 'stable';
-
-  return <section className="product-overview-page" aria-label="商品总览">
-    <div className="overview-stat-strip">
-      <div><span>监控商品</span><strong>{filteredItems.length}</strong><small>全部 {items.length} 项</small></div>
-      <div><span>有效报价</span><strong>{quotedItems.length}</strong><small>覆盖 {categories.length} 个分类</small></div>
-      <div><span>当前有货</span><strong className="positive">{inStock}</strong><small>可直接进入购买流程</small></div>
-      <div><span>缺货 / 未上架</span><strong className="negative">{outOfStock + filteredItems.filter(item => itemStock(item).key === 'off').length}</strong><small>持续监控库存变化</small></div>
-      <div><span>全局最低报价</span><strong>{money(lowestPrice)}</strong><small>按当前筛选结果</small></div>
-    </div>
-
-    <div className="overview-category-bar" aria-label="商品分类">
-      <button className={categoryFilter === 'all' ? 'active' : ''} onClick={() => setCategoryFilter('all')}><Package size={16}/>全部分类<span>{items.length}</span></button>
-      {categories.map(category => {
-        const count = items.filter(item => itemCategory(item) === category).length;
-        return <button className={categoryFilter === category ? 'active' : ''} key={category} onClick={() => setCategoryFilter(category)}><Tag size={15}/>{category}<span>{count}</span></button>;
-      })}
-    </div>
-
-    <div className="overview-layout">
-      <aside className="overview-facets">
-        <div className="overview-panel-heading"><div><span>MONITORED SHOPS</span><h2>监控店铺</h2></div><strong>{shops.length}</strong></div>
-        <div className="overview-shop-list">
-          <button className={shopChoice === 'all' ? 'active' : ''} onClick={() => setShopChoice('all')}>
-            <span className="overview-shop-icon"><Store size={17}/></span>
-            <span><strong>全部来源</strong><small>全部监控商品</small></span>
-            <em>{items.length}</em>
-          </button>
-          {shops.map(shop => {
-            const shopItems = items.filter(item => item.shops?.some(link => link.id === shop.id));
-            const shopStock = shopItems.filter(item => itemStock(item).key === 'in').length;
-            return <button className={shopChoice === String(shop.id) ? 'active' : ''} key={shop.id} onClick={() => setShopChoice(String(shop.id))}>
-              <span className="overview-shop-icon"><Store size={17}/></span>
-              <span><strong>{shop.name || shop.token}</strong><small>{shopStock} 项有货 · {shop.token}</small></span>
-              <em>{shopItems.length}</em>
-            </button>;
-          })}
-          {items.some(item => !item.shops?.length) && <button className={shopChoice === 'standalone' ? 'active' : ''} onClick={() => setShopChoice('standalone')}>
-            <span className="overview-shop-icon"><Package size={17}/></span>
-            <span><strong>独立监控</strong><small>未通过整店同步关联</small></span>
-            <em>{items.filter(item => !item.shops?.length).length}</em>
-          </button>}
-        </div>
-        <div className="overview-facet-note"><CircleDollarSign size={17}/><div><strong>报价口径</strong><span>价格取自最近一次本地监控快照，同类最低价按商品分类计算。</span></div></div>
-      </aside>
-
-      <section className="overview-board">
-        <div className="overview-board-head">
-          <div><span>PRICE RADAR</span><h2>一体化价格雷达</h2><p>集中比较店铺报价、同类最低价、库存与最近同步状态</p></div>
-          <span className="overview-result-count">{filteredItems.length} 项结果</span>
-        </div>
-        <div className="overview-toolbar">
-          <label className="overview-search"><Search size={17}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索商品、店铺、分类或链接"/></label>
-          <label><span>库存状态</span><select aria-label="库存状态" value={stockFilter} onChange={event => setStockFilter(event.target.value)}><option value="all">全部库存</option><option value="in">仅看有货</option><option value="out">仅看缺货</option><option value="unknown">库存未知</option><option value="off">未上架</option></select></label>
-          <label><span>报价状态</span><select aria-label="报价状态" value={priceFilter} onChange={event => setPriceFilter(event.target.value)}><option value="all">全部报价</option><option value="quoted">仅看有报价</option><option value="unquoted">暂无报价</option></select></label>
-          <label><span>排序方式</span><select aria-label="排序方式" value={sort} onChange={event => setSort(event.target.value)}><option value="stable">当前顺序</option><option value="updated">最近同步</option><option value="price-asc">价格从低到高</option><option value="price-desc">价格从高到低</option><option value="name">商品名称</option></select></label>
-          <button className="overview-reset" onClick={clearFilters} disabled={!hasFilters}><X size={15}/>重置</button>
-        </div>
-
-        <div className="overview-table" role="table" aria-label="商品报价列表">
-          <div className="overview-table-head" role="row">
-            <span>商品 / 分类</span><span>店铺</span><span>当前报价</span><span>同类最低</span><span>库存</span><span>最近同步</span><span>操作</span>
-          </div>
-          <div className="overview-table-body">
-            {!filteredItems.length ? <div className="overview-empty"><CircleDollarSign size={28}/><strong>暂无匹配商品</strong><span>调整筛选条件后重试</span><button className="button secondary" onClick={clearFilters}>清除筛选</button></div> : visibleItems.map(item => {
-              const price = itemPrice(item);
-              const floor = categoryMinimums.get(itemCategory(item));
-              const unlisted = itemStock(item).key === 'off';
-              const isLowest = price !== null && floor !== undefined && price === floor && !unlisted;
-              return <article className={`overview-product-row ${selectedId === item.id ? 'selected' : ''}`} key={item.id} role="row">
-                <button type="button" className="overview-product-main" onClick={() => { onSelect(item.id); onOpenDetail(item.id); }} aria-label={`查看商品详情：${item.latest?.title || item.name || '等待商品数据'}`}>
-                  <ProductImage item={item}/>
-                  <span><strong>{item.latest?.title || item.name || '等待商品数据'}</strong><small><Tag size={12}/>{itemCategory(item)}{item.price_changed && <em>价格变化</em>}</small></span>
-                </button>
-                <div className="overview-shop-cell"><strong>{itemShopName(item)}</strong><small>{item.latest?.goods_key || '独立监控'}</small></div>
-                <div className="overview-price-cell"><strong>{money(price)}</strong><small>{Number(item.latest?.market_price) > 0 ? `参考 ${money(item.latest.market_price)}` : '实时监控价'}</small></div>
-                <div className="overview-floor-cell"><strong>{!unlisted && floor !== undefined ? money(floor) : '--'}</strong>{isLowest ? <span>当前最低</span> : <small>{unlisted ? '未上架' : price !== null && floor !== undefined ? `高 ${money(price - floor)}` : '暂无比较'}</small>}</div>
-                <div><RadarStockPill item={item}/></div>
-                <div className="overview-time-cell"><strong>{compactTime(item.last_attempt?.fetched_at)}</strong><small>{itemIsUnlisted(item) ? '未上架' : item.last_attempt?.status === 'error' ? '抓取异常' : intervalLabel(item.interval_seconds)}</small></div>
-                <div className="overview-row-actions">
-                  {onRefresh && <IconButton label="刷新商品" onClick={() => onRefresh(item.id)} disabled={busy.syncLocked || busy[`fetch-${item.id}`]}><RefreshCw size={15} className={busy[`fetch-${item.id}`] ? 'spin' : ''}/></IconButton>}
-                  <IconButton label="直达商品页" onClick={() => onDirect(item)}><ArrowUpRight size={15}/></IconButton>
-                  <button className="overview-buy-button" onClick={() => onBuy(item)} disabled={!itemPurchasable(item) || busy[`buy-${item.id}`]}><Zap size={15}/>{busy[`buy-${item.id}`] ? '准备中' : '购买'}</button>
-                  <IconButton label="加入购买清单" onClick={() => onAdd(item)} disabled={!itemPurchasable(item)}><ShoppingBag size={15}/></IconButton>
-                </div>
-              </article>;
-            })}
-          </div>
-        </div>
-        <ProductPagination page={page} pageCount={pageCount} pageSize={pageSize} total={filteredItems.length} onPageChange={setPage} onPageSizeChange={value => { setPageSize(value); setPage(1); }}/>
-      </section>
-    </div>
-  </section>;
-}
-
-function ProductOverviewDrawer({id, open, items, shops, stableOrder, busy = {}, selectedId, shopFilter, onClose, onSelect, onOpenDetail, onBuy, onAdd, onDirect, onRefresh, onShopFilter}) {
-  const [query, setQuery] = useState('');
-  const [stockFilter, setStockFilter] = useState('all');
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [shopChoice, setShopChoice] = useState('all');
-  const [priceFilter, setPriceFilter] = useState('all');
-  const [sort, setSort] = useState('stable');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PRODUCT_PAGE_SIZE);
-
-  const categories = useMemo(() => [...new Set(items.map(itemCategory))].sort((a, b) => a.localeCompare(b, 'zh-CN')), [items]);
-  const filteredItems = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    const result = items.filter(item => {
-      const stock = itemStock(item);
-      const haystack = [item.latest?.title, item.name, item.url, itemShopName(item), itemCategory(item)].filter(Boolean).join(' ').toLowerCase();
-      if (needle && !haystack.includes(needle)) return false;
-      if (stockFilter !== 'all' && stock.key !== stockFilter) return false;
-      if (categoryFilter !== 'all' && itemCategory(item) !== categoryFilter) return false;
-      if (shopChoice === 'standalone' && item.shops?.length) return false;
-      if (shopChoice !== 'all' && shopChoice !== 'standalone' && !item.shops?.some(shop => String(shop.id) === shopChoice)) return false;
-      if (priceFilter === 'quoted' && itemPrice(item) === null) return false;
-      if (priceFilter === 'unquoted' && itemPrice(item) !== null) return false;
-      return true;
-    });
-    return result.sort((left, right) => {
-      if (sort === 'stable') return (stableOrder.get(left.id) ?? Number.MAX_SAFE_INTEGER) - (stableOrder.get(right.id) ?? Number.MAX_SAFE_INTEGER);
-      if (sort === 'price-asc' || sort === 'price-desc') {
-        const a = itemPrice(left); const b = itemPrice(right);
-        if (a === null && b === null) return 0;
-        if (a === null) return 1;
-        if (b === null) return -1;
-        return sort === 'price-asc' ? a - b : b - a;
-      }
-      if (sort === 'name') return (left.latest?.title || left.name || '').localeCompare(right.latest?.title || right.name || '', 'zh-CN');
-      return new Date(right.last_attempt?.fetched_at || right.last_run || 0).getTime() - new Date(left.last_attempt?.fetched_at || left.last_run || 0).getTime();
-    });
-  }, [categoryFilter, items, priceFilter, query, shopChoice, sort, stableOrder, stockFilter]);
-  const pageCount = productPageCount(filteredItems.length, pageSize);
-  const visibleItems = useMemo(() => paginateProducts(filteredItems, page, pageSize), [filteredItems, page, pageSize]);
-  useEffect(() => {
-    setPage(1);
-  }, [categoryFilter, priceFilter, query, shopChoice, sort, stockFilter, shopFilter]);
-  useEffect(() => {
-    setPage(current => clampProductPage(current, filteredItems.length, pageSize));
-  }, [filteredItems.length, pageSize]);
-  const quotedItems = filteredItems.filter(item => itemPrice(item) !== null);
-  const inStock = filteredItems.filter(item => itemStock(item).key === 'in').length;
-  const outOfStock = filteredItems.filter(item => itemStock(item).key === 'out').length;
-  const lowestPriceItems = quotedItems.filter(item => itemStock(item).key !== 'off');
-  const lowestPrice = lowestPriceItems.length ? Math.min(...lowestPriceItems.map(itemPrice)) : null;
-  const categoryMinimums = useMemo(() => {
-    const result = new Map();
-    items.forEach(item => {
-      const price = itemPrice(item);
-      const category = itemCategory(item);
-      if (price !== null && itemStock(item).key !== 'off' && (!result.has(category) || price < result.get(category))) result.set(category, price);
-    });
-    return result;
-  }, [items]);
-
-  useEffect(() => {
-    setShopChoice(shopFilter === null ? 'all' : String(shopFilter));
-  }, [shopFilter]);
-
-  const chooseShop = value => {
-    setShopChoice(value === null ? 'all' : String(value));
-    onShopFilter(value === null ? null : Number(value));
-  };
-
-  return <>
-    <div className={`drawer-backdrop ${open ? 'open' : ''}`} onClick={onClose} aria-hidden="true" />
-    <aside id={id} className={`product-overview-drawer ${open ? 'open' : ''}`} aria-label="商品总览" aria-hidden={!open} inert={!open ? true : undefined}>
-      <div className="drawer-header">
-        <div><span className="drawer-kicker">PRICE RADAR</span><h2>商品总览</h2><p>报价、库存和店铺状态</p></div>
-        <IconButton label="关闭商品总览" onClick={onClose}><X size={17}/></IconButton>
-      </div>
-      <div className="radar-summary">
-        <div><span>监控商品</span><strong>{filteredItems.length}</strong></div>
-        <div><span>有货</span><strong className="positive">{inStock}</strong></div>
-        <div><span>缺货 / 未上架</span><strong className="negative">{outOfStock + filteredItems.filter(item => itemStock(item).key === 'off').length}</strong></div>
-        <div><span>最低报价</span><strong>{money(lowestPrice)}</strong></div>
-      </div>
-      <div className="drawer-section shop-radar-section">
-        <div className="drawer-section-head"><div><span className="drawer-kicker">MONITORED SHOPS</span><h3>监控店铺</h3></div><span className="drawer-count">{shops.length}</span></div>
-        <div className="radar-shop-list">
-          <button className={`radar-shop-chip ${shopChoice === 'all' && shopFilter === null ? 'active' : ''}`} onClick={() => chooseShop(null)}><Store size={14}/><span>全部店铺</span><strong>{items.length}</strong></button>
-          {shops.map(shop => {
-            const count = items.filter(item => item.shops?.some(link => link.id === shop.id)).length;
-            return <button className={`radar-shop-chip ${String(shop.id) === shopChoice ? 'active' : ''}`} key={shop.id} onClick={() => chooseShop(shop.id)}><Store size={14}/><span>{shop.name || shop.token}</span><strong>{count}</strong></button>;
-          })}
-          {items.some(item => !item.shops?.length) && <button className={`radar-shop-chip ${shopChoice === 'standalone' ? 'active' : ''}`} onClick={() => { setShopChoice('standalone'); onShopFilter(null); }}><Package size={14}/><span>独立监控</span><strong>{items.filter(item => !item.shops?.length).length}</strong></button>}
-        </div>
-      </div>
-      <div className="drawer-section radar-filter-section">
-        <div className="drawer-section-head"><div><span className="drawer-kicker">FILTERS</span><h3>筛选与排序</h3></div><Filter size={16}/></div>
-        <label className="radar-search"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索商品、店铺或分类"/></label>
-        <div className="radar-filter-grid">
-          <label><span>库存</span><select value={stockFilter} onChange={event => setStockFilter(event.target.value)}><option value="all">全部库存</option><option value="in">仅看有货</option><option value="out">仅看缺货</option><option value="unknown">库存未知</option><option value="off">未上架</option></select></label>
-          <label><span>分类</span><select value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="all">全部分类</option>{categories.map(category => <option value={category} key={category}>{category}</option>)}</select></label>
-          <label><span>店铺</span><select value={shopChoice} onChange={event => chooseShop(event.target.value === 'all' ? null : event.target.value)}><option value="all">全部店铺</option>{shops.map(shop => <option value={shop.id} key={shop.id}>{shop.name || shop.token}</option>)}<option value="standalone">独立监控</option></select></label>
-          <label><span>报价</span><select value={priceFilter} onChange={event => setPriceFilter(event.target.value)}><option value="all">全部报价</option><option value="quoted">仅看有报价</option><option value="unquoted">暂无报价</option></select></label>
-          <label><span>排序</span><select value={sort} onChange={event => setSort(event.target.value)}><option value="stable">当前顺序</option><option value="updated">最近同步</option><option value="price-asc">报价从低到高</option><option value="price-desc">报价从高到低</option><option value="name">商品名称</option></select></label>
-        </div>
-      </div>
-      <div className="drawer-section radar-list-section">
-        <div className="drawer-section-head"><div><span className="drawer-kicker">QUOTE BOARD</span><h3>价格雷达</h3></div><span className="drawer-count">{quotedItems.length} 报价</span></div>
-        <div className="radar-list">
-          {!filteredItems.length ? <div className="radar-empty"><CircleDollarSign size={24}/><strong>暂无匹配商品</strong><span>调整筛选条件后重试</span></div> : visibleItems.map(item => {
-            const price = itemPrice(item);
-            const floor = categoryMinimums.get(itemCategory(item));
-            return <article className={`radar-item ${selectedId === item.id ? 'selected' : ''}`} key={item.id}>
-              <button type="button" className="radar-item-main" onClick={() => { onSelect(item.id); onOpenDetail(item.id); }} aria-label={`查看商品详情：${item.latest?.title || item.name || '等待商品数据'}`}>
-                <ProductImage item={item}/>
-                <div className="radar-copy"><strong title={item.latest?.title || item.name}>{item.latest?.title || item.name || '等待商品数据'}</strong><span>{itemShopName(item)} · {itemCategory(item)}</span><RadarStockPill item={item}/></div>
-                <div className="radar-quote"><strong>{money(price)}</strong><small>{floor !== undefined ? `最低 ${money(floor)}` : '暂无最低价'}</small>{item.price_changed && <em>变价</em>}</div>
-              </button>
-              <div className="radar-actions">{onRefresh && <IconButton label="刷新商品" onClick={() => onRefresh(item.id)} disabled={busy.syncLocked || busy[`fetch-${item.id}`]}><RefreshCw size={14} className={busy[`fetch-${item.id}`] ? 'spin' : ''}/></IconButton>}<IconButton label="直达商品页" onClick={() => onDirect(item)}><ArrowUpRight size={14}/></IconButton><IconButton label="一键购买" tone="buy" onClick={() => onBuy(item)} disabled={!itemPurchasable(item) || busy[`buy-${item.id}`]}><Zap size={14} className={busy[`buy-${item.id}`] ? 'spin' : ''}/></IconButton><IconButton label="加入购买清单" onClick={() => onAdd(item)} disabled={!itemPurchasable(item)}><ShoppingBag size={14}/></IconButton></div>
-            </article>;
-          })}
-        </div>
-        <ProductPagination page={page} pageCount={pageCount} pageSize={pageSize} total={filteredItems.length} compact onPageChange={setPage} onPageSizeChange={value => { setPageSize(value); setPage(1); }}/>
-      </div>
-      <div className="drawer-foot"><Tag size={14}/><span>报价为本地监控快照，最低价按全部监控商品分类计算</span></div>
-    </aside>
-  </>;
-}
-
-
-function ProductDetailDrawer({open, item, history, trend, historyTotal, priceDelta, lowestPrice, historyBusy = false, busy = {}, onClose, onBuy, onAdd, onRefresh, onDirect}) {
-  const latest = item?.latest;
-  const stock = itemStock(item);
-  const specs = latest?.specs && typeof latest.specs === 'object' ? Object.entries(latest.specs) : [];
-  const commerceTags = Array.isArray(latest?.commerce_tags) ? latest.commerce_tags : [];
-  const sourceUrl = latest?.source_url || item?.url;
-  const currentPrice = itemPrice(item);
-  const marketPriceValue = Number(latest?.market_price);
-  const marketPrice = Number.isFinite(marketPriceValue) && marketPriceValue > 0 ? marketPriceValue : null;
-  const successfulHistory = history.filter(point => point.status === 'success');
-  const successfulTrend = (trend || []).filter(point => point.status === 'success');
-  const priceValues = successfulTrend
-    .map(point => Number(point.price))
-    .filter(Number.isFinite);
-  const priceMinimum = priceValues.length ? Math.min(...priceValues) : currentPrice;
-  const priceMaximum = priceValues.length ? Math.max(...priceValues) : currentPrice;
-  const priceAverage = priceValues.length ? priceValues.reduce((sum, value) => sum + value, 0) / priceValues.length : currentPrice;
-  const syncRate = history.length ? Math.round((successfulHistory.length / history.length) * 100) : null;
-  const discountRate = currentPrice !== null && marketPrice !== null ? ((marketPrice - currentPrice) / marketPrice) * 100 : null;
-  const lowestGap = currentPrice !== null && lowestPrice !== null && lowestPrice !== undefined ? currentPrice - Number(lowestPrice) : null;
-  const recentHistory = [...history]
-    .sort((left, right) => new Date(left.fetched_at).getTime() - new Date(right.fetched_at).getTime())
-    .slice(-24);
-  const recentSlots = Array.from({length: 24}, (_, index) => recentHistory[index - (24 - recentHistory.length)] || null);
-  const saleStatus = itemIsUnlisted(item) ? '未上架' : latest?.sale_status === 'on_sale' ? '在售' : '状态未知';
-  const priceChangeLabel = priceDelta === null || priceDelta === undefined
-    ? '暂无对比'
-    : priceDelta === 0 ? '价格稳定' : `${priceDelta > 0 ? '+' : '-'}${money(Math.abs(priceDelta))}`;
-
-  return <>
-    <div className={`drawer-backdrop detail-backdrop ${open ? 'open' : ''}`} onClick={onClose} aria-hidden="true"/>
-    <aside className={`product-detail-drawer ${open ? 'open' : ''}`} aria-label="商品详情" aria-hidden={!open} inert={!open ? true : undefined}>
-      <div className="drawer-header">
-        <div><span className="drawer-kicker">PRODUCT DETAIL</span><h2>商品详情</h2><p>{item ? itemShopName(item) : '未选择商品'}</p></div>
-        <IconButton label="关闭商品详情" onClick={onClose}><X size={17}/></IconButton>
-      </div>
-      {item && <nav className="detail-drawer-tabs" aria-label="商品详情分区">
-        <a href="#detail-overview">概览</a>
-        <a href="#detail-quality">监控质量</a>
-        <a href="#detail-price-history">价格走势</a>
-        <a href="#detail-product-info">商品信息</a>
-      </nav>}
-      {!item ? <div className="drawer-empty"><Package size={30}/><strong>请选择商品</strong><span>从价格雷达或商品目录打开详情</span></div> : <>
-        <div className="detail-drawer-body">
-          <section className="detail-section-anchor" id="detail-overview">
-            <div className="detail-drawer-hero">
-              <ProductImage item={item} size="large"/>
-              <div className="detail-hero-copy">
-                <span className="detail-kicker">{itemCategory(item)}</span>
-                <h3>{latest?.title || item.name || '等待商品数据'}</h3>
-                {!!commerceTags.length && <div className="detail-commerce-tags" aria-label="商品交易标签">
-                  {commerceTags.map(tag => <span className={`detail-commerce-tag ${tag.tone || 'neutral'}`} title={tag.detail || tag.label} key={tag.key}>{tag.label}</span>)}
-                </div>}
-                <div className="detail-hero-meta"><RadarStockPill item={item}/><span><Store size={13}/>{itemShopName(item)}</span><span><Package size={13}/>{latest?.goods_key || `商品 #${item.id}`}</span></div>
-              </div>
-              <div className="detail-hero-price"><span>当前报价</span><strong>{money(currentPrice)}</strong><small className={priceDelta > 0 ? 'negative' : priceDelta < 0 ? 'positive' : ''}>{priceChangeLabel}</small></div>
-            </div>
-
-            {!!commerceTags.length && <section className="detail-commerce-summary" aria-label="交易权益">
-              <div className="detail-commerce-heading"><span><BadgePercent size={16}/></span><div><strong>交易权益</strong><small>链动小铺接口实时同步</small></div></div>
-              <div className="detail-commerce-list">
-                {commerceTags.map(tag => <div className="detail-commerce-item" key={tag.key}>
-                  <span className={`detail-commerce-tag ${tag.tone || 'neutral'}`}>{tag.label}</span>
-                  <small>{tag.detail || '以结算页面为准'}</small>
-                </div>)}
-              </div>
-            </section>}
-
-            <div className="detail-price-board" aria-label="价格指标">
-              <div><span><CircleDollarSign size={14}/>当前报价</span><strong>{money(currentPrice)}</strong><small>{lowestGap === null || !Number.isFinite(lowestGap) ? '暂无同类比较' : lowestGap <= 0 ? '当前同类最低' : `高于最低 ${money(lowestGap)}`}</small></div>
-              <div><span><Tag size={14}/>同类最低</span><strong>{money(lowestPrice)}</strong><small>{itemCategory(item)} 分类</small></div>
-              <div><span><Activity size={14}/>参考价格</span><strong>{money(marketPrice)}</strong><small>{discountRate === null ? '未提供参考价' : discountRate >= 0 ? `较参考价低 ${Math.abs(discountRate).toFixed(1)}%` : `较参考价高 ${Math.abs(discountRate).toFixed(1)}%`}</small></div>
-              <div><span><History size={14}/>历史均价</span><strong>{money(priceAverage)}</strong><small>{priceValues.length} 个有效价格样本</small></div>
-            </div>
-
-            <div className="detail-state-grid" aria-label="库存与销售状态">
-              <div><span>库存状态</span><strong className={`state-text ${stock.key}`}>{itemStockLabel(item)}</strong></div>
-              <div><span>销售状态</span><strong>{saleStatus}</strong></div>
-              <div><span>最低起购</span><strong>{latest?.limit_count || 1} 件</strong></div>
-              <div><span>查询密码</span><strong>{latest?.query_password_required ? '下单时需要' : '无需密码'}</strong></div>
-              <div><span>自动监控</span><strong>{item.enabled ? `运行中 · ${intervalLabel(item.interval_seconds)}` : '已暂停'}</strong></div>
-              <div><span>最近同步</span><strong>{compactTime(item.last_attempt?.fetched_at)}</strong></div>
-            </div>
-          </section>
-
-          <div className="detail-information-grid detail-section-anchor" id="detail-quality">
-            <section className="detail-information-panel detail-quality-panel">
-              <div className="detail-panel-heading"><div><span className="drawer-kicker">MONITOR QUALITY</span><h3>监控质量</h3></div><ShieldCheck size={18}/></div>
-              <div className="detail-quality-overview">
-                <div className={`detail-quality-score ${syncRate !== null && syncRate < 80 ? 'warning' : ''}`}><strong>{syncRate === null ? '--' : `${syncRate}%`}</strong><span>抓取成功率</span></div>
-                <dl><div><dt>成功记录</dt><dd>{successfulHistory.length}</dd></div><div><dt>异常记录</dt><dd>{history.length - successfulHistory.length}</dd></div><div><dt>监控样本</dt><dd>{history.length}</dd></div><div><dt>首次记录</dt><dd>{compactTime(history[0]?.fetched_at)}</dd></div></dl>
-              </div>
-              <div className="detail-sync-header"><span>最近 24 次同步</span><small>由早到晚</small></div>
-              <div className="detail-sync-strip" aria-label="最近 24 次同步结果">
-                {recentSlots.map((point, index) => <span className={point ? point.status === 'success' ? 'success' : 'error' : 'empty'} title={point ? `${compactTime(point.fetched_at)} · ${point.status === 'success' ? '成功' : point.error || '失败'}` : '暂无记录'} key={`${point?.id || 'empty'}-${index}`}/>) }
-              </div>
-              <div className="detail-sync-legend"><span><i className="success"/>成功</span><span><i className="error"/>异常</span><span><i className="empty"/>无记录</span></div>
-            </section>
-
-            <section className="detail-information-panel">
-              <div className="detail-panel-heading"><div><span className="drawer-kicker">SOURCE & RULES</span><h3>来源与规则</h3></div><Store size={18}/></div>
-              <div className="detail-source-list">
-                <dl><dt>所属店铺</dt><dd>{itemShopName(item)}</dd></dl>
-                <dl><dt>商品标识</dt><dd>{latest?.goods_key || '--'}</dd></dl>
-                <dl><dt>商品分类</dt><dd>{itemCategory(item)}</dd></dl>
-                <dl><dt>数据来源</dt><dd>{item.shops?.length ? '店铺同步' : '独立监控'}</dd></dl>
-                <dl><dt>抓取状态</dt><dd className={item.last_attempt?.status === 'error' ? 'negative' : 'positive'}>{item.last_attempt?.status === 'error' ? '最近一次异常' : '最近一次成功'}</dd></dl>
-                <dl><dt>监控编号</dt><dd>#{item.id}</dd></dl>
-              </div>
-              <a className="detail-source-link" href={sourceUrl} target="_blank" rel="noreferrer"><Link2 size={14}/><span>{sourceUrl}</span><ArrowUpRight size={14}/></a>
-            </section>
-          </div>
-
-          <section className="detail-information-panel detail-price-history detail-section-anchor" id="detail-price-history">
-            <div className="detail-panel-heading"><div><span className="drawer-kicker">PRICE HISTORY</span><h3>价格走势</h3></div><span>{Number(historyTotal || trend?.length || history.length).toLocaleString('zh-CN')} 次监控记录</span></div>
-            <div className="detail-history-summary"><div><span>历史最低</span><strong>{money(priceMinimum)}</strong></div><div><span>历史最高</span><strong>{money(priceMaximum)}</strong></div><div><span>历史均价</span><strong>{money(priceAverage)}</strong></div><div><span>最近变动</span><strong className={priceDelta > 0 ? 'negative' : priceDelta < 0 ? 'positive' : ''}>{priceChangeLabel}</strong></div></div>
-            {historyBusy ? <div className="detail-price-chart-loading"><RefreshCw size={17} className="spin"/><span>正在读取该商品的价格记录…</span></div> : <React.Suspense fallback={<div className="detail-price-chart-loading"><RefreshCw size={17} className="spin"/><span>正在加载价格走势组件…</span></div>}>
-              <ProductDetailPriceChart points={trend}/>
-            </React.Suspense>}
-          </section>
-
-          <section className="detail-product-information detail-section-anchor" id="detail-product-info">
-            <div className="detail-description"><span className="drawer-kicker">DESCRIPTION</span><h3>商品说明</h3><p>{latest?.description || '暂无商品描述'}</p></div>
-            <div className="detail-drawer-specs"><span className="drawer-kicker">SPECIFICATIONS</span><h3>规格参数</h3>{specs.length ? <div>{specs.map(([key, value]) => <dl key={key}><dt>{key}</dt><dd>{String(value)}</dd></dl>)}</div> : <p>暂无规格参数</p>}</div>
-          </section>
-
-          {item.last_attempt?.status === 'error' && <div className="inline-error detail-error"><AlertCircle size={16}/><span>{item.last_attempt.error}</span></div>}
-        </div>
-
-        <div className="detail-action-bar">
-          <div><span>当前商品</span><strong>{itemShopName(item)}</strong></div>
-          {onRefresh && <button className="button secondary" onClick={() => onRefresh(item.id)} disabled={busy.syncLocked || busy[`fetch-${item.id}`]}><RefreshCw size={15} className={busy[`fetch-${item.id}`] ? 'spin' : ''}/>刷新</button>}
-          <button className="button secondary" onClick={() => onDirect(item)}><ArrowUpRight size={15}/>商品页</button>
-          <button className="button secondary" onClick={() => onAdd(item)} disabled={!itemPurchasable(item)}><ShoppingBag size={15}/>加入清单</button>
-          <button className="button primary" onClick={() => onBuy(item)} disabled={!itemPurchasable(item) || busy[`buy-${item.id}`]}><Zap size={15}/>{busy[`buy-${item.id}`] ? '正在准备' : '立即购买'}</button>
-        </div>
-      </>}
-    </aside>
-  </>;
-}
-
-function HistoryView({
-  items,
-  selectedId,
-  onSelect,
-  history,
-  trend,
-  meta,
-  filters,
-  onFiltersChange,
-  onResetFilters,
-  page,
-  pageSize,
-  onPageChange,
-  onPageSizeChange,
-  busy,
-}) {
-  const [itemQuery, setItemQuery] = useState('');
-  const [chartMode, setChartMode] = useState('combined');
-  const [comparison, setComparison] = useState('average');
-  const [rangePreset, setRangePreset] = useState('all');
-  const selected = items.find(item => item.id === selectedId) || null;
-  const stats = meta?.stats || {};
-  const total = Number(meta?.total || 0);
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const pageStart = total ? (page - 1) * pageSize + 1 : 0;
-  const pageEnd = Math.min(page * pageSize, total);
-  const visibleItems = useMemo(() => {
-    const needle = itemQuery.trim().toLowerCase();
-    if (!needle) return items;
-    return items.filter(item => [item.latest?.title, item.name, item.url, item.latest?.goods_key].filter(Boolean).join(' ').toLowerCase().includes(needle));
-  }, [itemQuery, items]);
-  const updateFilter = (key, value) => {
-    if (key === 'startDate' || key === 'endDate') setRangePreset('custom');
-    onFiltersChange({...filters, [key]: value});
-    onPageChange(1);
-  };
-  const clearFilters = () => {
-    setRangePreset('all');
-    onResetFilters();
-    onPageChange(1);
-  };
-  const applyRangePreset = preset => {
-    setRangePreset(preset);
-    if (preset === 'all') {
-      onFiltersChange({...filters, startDate: '', endDate: ''});
-    } else {
-      const days = {day: 1, week: 7, month: 30, quarter: 90}[preset];
-      const end = new Date();
-      const start = new Date(end);
-      start.setDate(start.getDate() - days);
-      const dateValue = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-      onFiltersChange({...filters, startDate: dateValue(start), endDate: dateValue(end)});
-    }
-    onPageChange(1);
-  };
-  const successRate = total ? `${Math.round((Number(stats.success_count || 0) / total) * 100)}%` : '--';
-  const rows = history || [];
-  const rowDelta = index => {
-    const currentRaw = rows[index]?.price;
-    const previousRow = rows.slice(index + 1).find(row => row.status === 'success' && row.price !== null && row.price !== undefined && row.price !== '');
-    const previousRaw = previousRow?.price;
-    if (currentRaw === null || currentRaw === undefined || currentRaw === '' || previousRaw === null || previousRaw === undefined || previousRaw === '') return null;
-    const current = Number(currentRaw);
-    const previous = Number(previousRaw);
-    if (!Number.isFinite(current) || !Number.isFinite(previous)) return null;
-    return current - previous;
-  };
-  const numericStat = value => value === null || value === undefined || value === '' ? Number.NaN : Number(value);
-  const latestChange = numericStat(stats.latest_change);
-  const intervalChange = numericStat(stats.price_change);
-  const availabilityRate = numericStat(stats.availability_rate);
-  const volatility = numericStat(stats.volatility_percent);
-
-  return <section className="history-view history-view-enhanced">
-    <aside className="history-sidebar">
-      <div className="history-sidebar-head">
-        <div><span className="history-kicker">MONITORED PRODUCTS</span><h2>商品记录</h2></div>
-        <strong>{items.length}</strong>
-      </div>
-      <label className="history-product-search"><Search size={15}/><input value={itemQuery} onChange={event => setItemQuery(event.target.value)} placeholder="搜索商品" aria-label="搜索商品"/></label>
-      <div className="history-product-list">
-        {!visibleItems.length ? <div className="history-sidebar-empty"><Database size={19}/><span>没有匹配商品</span></div> : visibleItems.map(item => <button className={item.id === selectedId ? 'active' : ''} key={item.id} onClick={() => { onSelect(item.id); onPageChange(1); }}>
-          <ProductImage item={item}/>
-          <span><strong>{item.latest?.title || item.name || '等待商品数据'}</strong><small>{money(item.latest?.price)} · {item.latest?.stock_label || '库存未知'}</small></span>
-          <ChevronRight size={15}/>
-        </button>)}
-      </div>
-    </aside>
-
-    <div className="history-main history-main-enhanced">
-      <div className="history-top history-top-enhanced">
-        <div><span className="history-kicker">PRICE HISTORY / DATA EXPLORER</span><h2>{selected?.latest?.title || '请选择商品'}</h2><p>{selected ? `${total.toLocaleString('zh-CN')} 条历史记录 · 服务端分页加载` : '从左侧选择商品查看价格、库存和抓取结果'}</p></div>
-        <div className="history-current-price"><span>当前价格</span><strong>{money(stats.latest_price ?? selected?.latest?.price)}</strong><small className={latestChange > 0 ? 'negative' : latestChange < 0 ? 'positive' : ''}>{Number.isFinite(latestChange) ? `较上次 ${signedMoney(latestChange)} · ${signedPercent(stats.latest_change_percent)}` : selected?.last_attempt?.fetched_at ? `同步于 ${compactTime(selected.last_attempt.fetched_at)}` : '尚未同步'}</small></div>
-      </div>
-
-      <div className="history-filter-panel">
-        <div className="history-filter-title"><SlidersHorizontal size={16}/><span>精细筛选</span><small>按日期、结果和库存缩小数据范围</small></div>
-        <div className="history-filter-fields">
-          <label className="history-filter-search"><span>记录关键词</span><div><Search size={15}/><input value={filters.query} onChange={event => updateFilter('query', event.target.value)} placeholder="价格、库存、错误信息"/></div></label>
-          <label><span>开始日期</span><div className="history-date-input"><CalendarDays size={15}/><input type="date" value={filters.startDate} onChange={event => updateFilter('startDate', event.target.value)}/></div></label>
-          <label><span>结束日期</span><div className="history-date-input"><CalendarDays size={15}/><input type="date" value={filters.endDate} onChange={event => updateFilter('endDate', event.target.value)}/></div></label>
-          <label><span>抓取结果</span><select value={filters.status} onChange={event => updateFilter('status', event.target.value)}><option value="all">全部结果</option><option value="success">仅成功</option><option value="error">仅失败</option></select></label>
-          <label><span>库存状态</span><select value={filters.stock} onChange={event => updateFilter('stock', event.target.value)}><option value="all">全部库存</option><option value="in">有货</option><option value="out">缺货</option><option value="unknown">库存未知</option></select></label>
-          <button className="history-filter-reset" onClick={clearFilters} disabled={!filters.query && !filters.startDate && !filters.endDate && filters.status === 'all' && filters.stock === 'all'}><X size={15}/>清除筛选</button>
-        </div>
-      </div>
-
-      <div className="history-summary-grid">
-        <Tooltip label="筛选区间内最后一笔有效报价，相对该区间第一笔报价的变化"><div tabIndex={0}><span>区间变化</span><strong className={intervalChange > 0 ? 'negative' : intervalChange < 0 ? 'positive' : ''}>{Number.isFinite(intervalChange) ? signedMoney(intervalChange) : '--'}</strong><small>{signedPercent(stats.price_change_percent)} · 首价 {money(stats.first_price)}</small></div></Tooltip>
-        <Tooltip label="筛选区间内的最低价、最高价与算术平均价"><div tabIndex={0}><span>价格区间</span><strong>{money(stats.min_price)} <em>至</em> {money(stats.max_price)}</strong><small>均价 {money(stats.average_price)}</small></div></Tooltip>
-        <Tooltip label="有货率只统计返回了明确库存数量的成功快照"><div tabIndex={0}><span>库存可用率</span><strong className={Number.isFinite(availabilityRate) && availabilityRate < 50 ? 'negative' : 'positive'}>{Number.isFinite(availabilityRate) ? `${availabilityRate.toFixed(1)}%` : '--'}</strong><small>{Number(stats.in_stock_count || 0)} 有货 · {Number(stats.out_stock_count || 0)} 缺货</small></div></Tooltip>
-        <Tooltip label="价格波动率为区间价格标准差占平均价格的比例"><div tabIndex={0}><span>价格波动率</span><strong>{Number.isFinite(volatility) ? `${volatility.toFixed(2)}%` : '--'}</strong><small>{Number(stats.price_change_count || 0)} 次价格变化</small></div></Tooltip>
-        <Tooltip label="库存从无货变为有货记为补货，从有货变为无货记为缺货"><div tabIndex={0}><span>库存事件</span><strong>{Number(stats.restock_count || 0)} <em>补货</em> / {Number(stats.sold_out_count || 0)} <em>缺货</em></strong><small>{Number(stats.unknown_stock_count || 0)} 条库存未知</small></div></Tooltip>
-        <Tooltip label="筛选后的抓取覆盖情况与失败数量"><div tabIndex={0}><span>数据质量</span><strong>{Number(stats.quoted_count || 0).toLocaleString('zh-CN')}</strong><small>成功率 {successRate} · <span className={Number(stats.error_count || 0) ? 'negative' : ''}>{Number(stats.error_count || 0)} 异常</span></small></div></Tooltip>
-      </div>
-
-      <section className="history-chart-card">
-        <div className="history-card-head"><div><span className="history-kicker">TREND ANALYSIS</span><h3>价格与库存走势</h3></div><span className="history-record-total">按真实抓取时间绘制 · 最多 720 个节点</span></div>
-        <div className="history-chart-toolbar">
-          <div className="history-chart-control"><span>时间范围</span><div className="history-segmented history-range-segmented" role="group" aria-label="趋势时间范围">{[
-            ['day', '24小时'], ['week', '7天'], ['month', '30天'], ['quarter', '90天'], ['all', '全部'],
-          ].map(([value, label]) => <button key={value} className={rangePreset === value ? 'active' : ''} aria-pressed={rangePreset === value} onClick={() => applyRangePreset(value)}>{label}</button>)}</div></div>
-          <div className="history-chart-control"><span>图表模式</span><div className="history-segmented" role="group" aria-label="图表显示模式">{[
-            ['combined', '价格 + 库存'], ['price', '仅价格'], ['inventory', '仅库存'],
-          ].map(([value, label]) => <button key={value} className={chartMode === value ? 'active' : ''} aria-pressed={chartMode === value} onClick={() => setChartMode(value)}>{label}</button>)}</div></div>
-          <label className="history-comparison-select"><span>价格对比</span><select value={comparison} onChange={event => setComparison(event.target.value)} disabled={chartMode === 'inventory'}><option value="none">无基准</option><option value="previous">上次价格</option><option value="average">区间均价</option><option value="lowest">区间最低</option><option value="highest">区间最高</option></select></label>
-        </div>
-        {busy ? <div className="history-loading"><RefreshCw size={18} className="spin"/><span>正在读取趋势数据…</span></div> : <React.Suspense fallback={<div className="history-loading"><RefreshCw size={18} className="spin"/><span>正在加载趋势图组件…</span></div>}>
-          <PriceHistoryChart points={trend} stats={stats} mode={chartMode} comparison={comparison}/>
-        </React.Suspense>}
-      </section>
-
-      <section className="history-record-card">
-        <div className="history-card-head"><div><span className="history-kicker">AUDIT LOG</span><h3>抓取明细</h3></div><span className="history-record-total">{total ? `${pageStart.toLocaleString('zh-CN')}-${pageEnd.toLocaleString('zh-CN')} / ${total.toLocaleString('zh-CN')}` : '暂无记录'}</span></div>
-        <div className="history-table-scroll">
-          <div className="history-row history-row-enhanced head"><span>抓取时间</span><span>价格</span><span>变化</span><span>库存</span><span>销售状态</span><span>抓取结果</span></div>
-          {busy ? <div className="history-loading"><RefreshCw size={18} className="spin"/><span>正在加载历史记录…</span></div> : !rows.length ? <div className="history-loading"><Database size={22}/><span>当前筛选条件下没有记录</span><button className="button secondary" onClick={clearFilters}>清除筛选</button></div> : rows.map((point, index) => {
-            const stockMeta = historyStockMeta(point);
-            const delta = rowDelta(index);
-            return <div className="history-row history-row-enhanced" key={`${point.id}-${index}`}>
-              <span className="history-time-cell"><time dateTime={point.fetched_at}>{compactTime(point.fetched_at)}</time><small>{point.id ? `记录 #${point.id}` : '本地快照'}</small></span>
-              <strong className="history-price-cell">{money(point.price)}</strong>
-              <span className={delta > 0 ? 'negative history-delta' : delta < 0 ? 'positive history-delta' : 'history-delta'}>{delta === null ? '--' : delta === 0 ? '持平' : `${delta > 0 ? '+' : '-'}${money(Math.abs(delta))}`}</span>
-              <span className={`history-stock-pill ${stockMeta.key}`}><i/>{stockMeta.label}{stockMeta.value !== null ? ` · ${stockMeta.value}` : ''}</span>
-              <span className={point.sale_status === 'on_sale' ? 'positive' : point.sale_status === 'off_sale' ? 'negative' : ''}>{point.sale_status === 'on_sale' ? '在售' : point.sale_status === 'off_sale' ? '已下架' : '未知'}</span>
-              <span className={`history-result ${point.status === 'success' ? 'positive' : 'negative'}`} title={historyStatusLabel(point)}>{historyStatusLabel(point)}</span>
-            </div>;
-          })}
-        </div>
-        <div className="history-pagination">
-          <span>每页 <select value={pageSize} onChange={event => onPageSizeChange(Number(event.target.value))}><option value={15}>15 条</option><option value={25}>25 条</option><option value={50}>50 条</option><option value={100}>100 条</option></select></span>
-          <div><button aria-label="上一页" title="上一页" onClick={() => onPageChange(Math.max(1, page - 1))} disabled={page <= 1 || busy}><ChevronLeft size={15}/></button><strong>第 {page} / {totalPages} 页</strong><button aria-label="下一页" title="下一页" onClick={() => onPageChange(Math.min(totalPages, page + 1))} disabled={page >= totalPages || busy}><ChevronRight size={15}/></button></div>
-        </div>
-      </section>
-    </div>
-  </section>;
 }
 
 function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, accessPolicy = {}, onLogout, onLogin, onModeChange}) {
@@ -1060,19 +381,20 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   const [productPageSize, setProductPageSize] = useState(DEFAULT_PRODUCT_PAGE_SIZE);
   const [checkedIds, setCheckedIds] = useState([]);
   const [checkedShopIds, setCheckedShopIds] = useState([]);
+  const [shopDeleteConfirm, setShopDeleteConfirm] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
-  const [theme, setTheme] = useState(() => window.localStorage.getItem('ldxp-theme') === 'dark' ? 'dark' : 'light');
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [history, setHistory] = useState([]);
   const [historyTrend, setHistoryTrend] = useState([]);
-  const [historyMeta, setHistoryMeta] = useState({total: 0, page: 1, page_size: 25, stats: {}});
+  const [historyMeta, setHistoryMeta] = useState({total: 0, page: 1, page_size: 10, stats: {}});
   const [historyFilters, setHistoryFilters] = useState({query: '', startDate: '', endDate: '', status: 'all', stock: 'all'});
   const [historyRequestFilters, setHistoryRequestFilters] = useState(historyFilters);
   const [historyPage, setHistoryPage] = useState(1);
-  const [historyPageSize, setHistoryPageSize] = useState(25);
+  const [historyPageSize, setHistoryPageSize] = useState(10);
   const [historyBusy, setHistoryBusy] = useState(false);
   const historyRequestVersion = useRef(0);
+  const [historyRefresh, setHistoryRefresh] = useState(0);
   const [cart, setCart] = useState([]);
   const [contact, setContact] = useState({contact: '', note: ''});
   const [queryPassword, setQueryPassword] = useState('');
@@ -1080,24 +402,46 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   const [couponCode, setCouponCode] = useState('');
   const [checkoutStorageMode, setCheckoutStorageMode] = useState('local');
   const [checkoutPrompt, setCheckoutPrompt] = useState(null);
-  const [passwordVisible, setPasswordVisible] = useState(false);
   const [review, setReview] = useState(null);
-  const [officialOrder, setOfficialOrder] = useState(null);
+  const checkoutLock = useRef(false);
+  const [chosenId, chooseItem] = useState(null);
   const [paymentChannel, setPaymentChannel] = useState(1);
-  const [paymentChannels, setPaymentChannels] = useState([{id: 1, name: '支付宝'}]);
-  const paymentWindow = useRef(null);
+  const shopPanel = useRef(null);
+  const productPanel = useRef(null);
   const [activeView, setActiveView] = useState('products');
+  const marketMemory = useRef(null);
+  const marketObservations = useRef(new Map());
   const [settingsTab, setSettingsTab] = useState('basic');
   const [sub2apiSection, setSub2apiSection] = useState(DEFAULT_SUB2API_SECTION);
-  const [redeemConfig, setRedeemConfig] = useState({base_url: 'https://30d.team'});
+  React.useLayoutEffect(() => {
+    window.scrollTo({top: 0, behavior: 'instant'});
+  }, [activeView, sub2apiSection]);
+  const [redeemConfig, setRedeemConfig] = useState({base_url: ''});
   const [cardCodes, setCardCodes] = useState('');
   const [reclaimResult, setReclaimResult] = useState(null);
   const [reclaimBusy, setReclaimBusy] = useState(false);
   const [reclaimPayload, setReclaimPayload] = useState(null);
-  const [sub2apiConfig, setSub2apiConfig] = useState({base_url: 'http://127.0.0.1:8080'});
+  // 2026-12-22 · 401 一键复活工作台状态（旧卡密状态保留供存量分区使用）
+  const [reviveAccounts, setReviveAccounts] = useState([]);
+  const [reviveSummary, setReviveSummary] = useState({});
+  const [reviveLoading, setReviveLoading] = useState(false);
+  const [reviveBusy, setReviveBusy] = useState(false);
+  const [reviveResult, setReviveResult] = useState(null);
+  const [reviveOnlyError, setReviveOnlyError] = useState(true);
+  const [reviveSelected, setReviveSelected] = useState([]);
+  const [sub2apiConfig, setSub2apiConfig] = useState({base_url: ''});
   const [sub2apiAdminKey, setSub2apiAdminKey] = useState('');
   const [sub2apiPayload, setSub2apiPayload] = useState(null);
   const [sub2apiFileName, setSub2apiFileName] = useState('');
+  const sub2apiJsonSources = useRef(new WeakMap());
+  const sub2apiJsonReadVersion = useRef(0);
+  const sub2apiJsonReadPending = useRef(0);
+  const [sub2apiJsonReading, setSub2apiJsonReading] = useState(false);
+  const sub2apiImportLock = useRef(false);
+  const [jsonImportHistory, setJsonImportHistory] = useState(readJsonImportHistory);
+  const [jsonHistoryStored, setJsonHistoryStored] = useState(true);
+  const [jsonHandoffTick, setJsonHandoffTick] = useState(0);
+  useEffect(() => { setJsonHistoryStored(saveJsonImportHistory(jsonImportHistory)); }, [jsonImportHistory]);
   const [sub2apiResult, setSub2apiResult] = useState(null);
   const [sub2apiBusy, setSub2apiBusy] = useState(false);
   const [sub2apiOptionsBusy, setSub2apiOptionsBusy] = useState(false);
@@ -1121,16 +465,24 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   const [sub2apiCardHistoryPageSize, setSub2apiCardHistoryPageSize] = useState(10);
   const [sub2apiCardHistoryBusy, setSub2apiCardHistoryBusy] = useState(false);
   const [sub2apiCardHistoryActions, setSub2apiCardHistoryActions] = useState({});
+  const cardHistoryVersion = useRef(0);
+  const accountsVersion = useRef(0);
   const sub2apiCardHistoryFilterRef = useRef('all');
   const sub2apiCardHistoryPageRef = useRef(1);
   const sub2apiCardHistoryPageSizeRef = useRef(10);
-  const [sub2apiAccounts, setSub2apiAccounts] = useState({items: [], total: 0, page: 1, page_size: 12, pages: 1, usage: {}, usage_errors: {}});
+  const [sub2apiAccounts, setSub2apiAccounts] = useState({items: [], total: 0, page: 1, page_size: 10, pages: 1, usage: {}, usage_errors: {}});
   const [sub2apiAccountFilters, setSub2apiAccountFilters] = useState({search: '', status: '', platform: ''});
-  const [sub2apiAccountBusy, setSub2apiAccountBusy] = useState(false);
+  const accountTarget = useRef({page: 1, pageSize: 10, filters: sub2apiAccountFilters});
+  const [sub2apiAccountReading, setSub2apiAccountReading] = useState(false);
   const [sub2apiAccountError, setSub2apiAccountError] = useState('');
   const [sub2apiAccountActions, setSub2apiAccountActions] = useState({});
+  const [sub2apiAccountDeleteConfirm, setSub2apiAccountDeleteConfirm] = useState(null);
+  const sub2apiAccountDeleteLock = useRef(false);
   const [sub2apiTestedAccounts, setSub2apiTestedAccounts] = useState({});
   const [sub2apiAccountRefresh, setSub2apiAccountRefresh] = useState({running: false, phase: 'idle', completed: 0, total: 0, failed: 0});
+  const [savingConnection, setSavingConnection] = useState(false);
+  const sub2apiAccountBusy = sub2apiAccountReading || sub2apiAccountRefresh.running || savingConnection;
+  const accountActionRunning = sub2apiAccountRefresh.running || Object.values(sub2apiAccountActions).some(Boolean);
   const sub2apiAccountRefreshRef = useRef(false);
   const [sub2apiAutomation, setSub2apiAutomation] = useState(DEFAULT_SUB2API_AUTOMATION);
   const [sub2apiAutomationState, setSub2apiAutomationState] = useState(null);
@@ -1152,6 +504,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   const [featureLoadAttempt, setFeatureLoadAttempt] = useState({monitor: 0, reclaim: 0, sub2api: 0});
   const [toast, setToast] = useState(null);
   const toastTimer = useRef(null);
+  const toastLayer = useRef(null);
   const preorderLoaded = useRef(false);
   const knownTriggeredPreorders = useRef(new Set());
   const monitorLastLoadedAt = useRef(0);
@@ -1164,11 +517,6 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       setActiveView(defaultViewFor(sessionUser, authMode));
     }
   }, [activeView, authMode, sessionUser, accessPolicy]);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    window.localStorage.setItem('ldxp-theme', theme);
-  }, [theme]);
 
   useEffect(() => {
     try {
@@ -1209,6 +557,13 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   }, [goodsType, shopCategoryRetry, sourceMode, url]);
 
   useEffect(() => () => window.clearTimeout(toastTimer.current), []);
+  // 让「操作提示」位于浏览器顶层（高于原生 dialog 弹窗），每次新提示都重新置顶。
+  React.useLayoutEffect(() => {
+    const host = toastLayer.current;
+    if (!host || !toast) return;
+    if (host.matches?.(':popover-open')) host.hidePopover();
+    host.showPopover?.();
+  }, [toast?.id]);
 
   useEffect(() => {
     const syncTooltips = () => {
@@ -1245,16 +600,24 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     const drawerOpen = overviewOpen || detailOpen;
     document.body.classList.toggle('drawer-open', drawerOpen);
     const closeOnEscape = event => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || event.repeat || event.isComposing || event.defaultPrevented) return;
+      if (review || document.querySelector('dialog[open]')) return;
+      if (checkoutPrompt) {
+        if (!checkoutLock.current) {
+          setCheckoutPrompt(null);
+          checkoutPrompt.returnTo?.focus({preventScroll:true});
+        }
+        return;
+      }
       if (detailOpen) setDetailOpen(false);
       else if (overviewOpen) setOverviewOpen(false);
     };
-    if (drawerOpen) window.addEventListener('keydown', closeOnEscape);
+    if (drawerOpen || checkoutPrompt) window.addEventListener('keydown', closeOnEscape);
     return () => {
       document.body.classList.remove('drawer-open');
       window.removeEventListener('keydown', closeOnEscape);
     };
-  }, [detailOpen, overviewOpen]);
+  }, [detailOpen, overviewOpen, review, checkoutPrompt]);
 
   const notify = (content, type = 'info') => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -1262,14 +625,24 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       ? content.replace(/娴嬭瘯/g, '刷新状态').replace(/閫氳繃/g, '成功').replace(/澶辫触/g, '失败')
       : content;
     const notice = typeof normalizedContent === 'string'
-      ? {message: normalizedContent, type, duration: 3200}
-      : {...normalizedContent, type: normalizedContent?.type || type, duration: normalizedContent?.duration || 6000};
+      ? {message: normalizedContent, type, duration: type === 'error' ? 6000 : 5000}
+      : {
+          ...normalizedContent,
+          type: normalizedContent?.type || type,
+          duration: (normalizedContent?.type || type) === 'error'
+            ? Math.max(normalizedContent?.duration || 6000, 6000)
+            : (normalizedContent?.duration || 6000)
+        };
     setToast({id, ...notice});
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => {
       setToast(current => current?.id === id ? null : current);
     }, notice.duration);
   };
+
+  const appearance = useAppearance(notify);
+  const workspace = useRef(null);
+  useWorkspaceMotion(workspace, activeView === 'sub2api' ? `${activeView}:${sub2apiSection}` : activeView);
 
   const dismissToast = () => {
     window.clearTimeout(toastTimer.current);
@@ -1313,6 +686,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
         request('/shops'),
         canManageMonitor ? request('/preorders') : Promise.resolve([]),
       ]);
+      collectLatest(marketObservations.current, data);
       setItems(data);
       setShops(shopData);
       setCheckedShopIds(current => current.filter(id => shopData.some(shop => shop.id === id)));
@@ -1348,37 +722,45 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
 
   const loadHistory = async id => {
     const requestVersion = ++historyRequestVersion.current;
+    // The drawer samples the latest 25 captures, never a filtered journal page.
+    const scope = detailOpen ? 'detail' : 'journal';
+    const page = detailOpen ? 1 : historyPage;
+    const pageSize = detailOpen ? 25 : historyPageSize;
+    const filters = detailOpen ? {status:'all', stock:'all', query:''} : historyRequestFilters;
     if (!id) {
       setHistory([]);
       setHistoryTrend([]);
-      setHistoryMeta({total: 0, page: 1, page_size: historyPageSize, stats: {}});
+      setHistoryMeta({scope, total: 0, page: 1, page_size: pageSize, stats: {}});
       setHistoryBusy(false);
       return;
     }
     setHistoryBusy(true);
     try {
       const params = new URLSearchParams({
-        limit: String(historyPageSize),
-        offset: String((historyPage - 1) * historyPageSize),
-        status: historyRequestFilters.status,
-        stock: historyRequestFilters.stock,
+        limit: String(pageSize),
+        offset: String((page - 1) * pageSize),
+        status: filters.status,
+        stock: filters.stock,
       });
-      if (historyRequestFilters.query.trim()) params.set('query', historyRequestFilters.query.trim());
-      if (historyRequestFilters.startDate) params.set('start_date', historyRequestFilters.startDate);
-      if (historyRequestFilters.endDate) params.set('end_date', historyRequestFilters.endDate);
+      if (filters.query.trim()) params.set('query', filters.query.trim());
+      if (filters.startDate) params.set('start_date', filters.startDate);
+      if (filters.endDate) params.set('end_date', filters.endDate);
       const payload = await request(`/watches/${id}/history?${params.toString()}`);
       if (requestVersion !== historyRequestVersion.current) return;
       const result = Array.isArray(payload)
-        ? {items: payload, trend: payload, total: payload.length, page: 1, page_size: payload.length || historyPageSize, stats: {}}
+        ? {items: payload, trend: payload, total: payload.length, page: 1, page_size: payload.length || pageSize, stats: {}}
         : payload;
+      if (!filters.query.trim() && filters.stock === 'all' && filters.status === 'all') {
+        collectHistory(marketObservations.current, id, result.trend || result.items);
+      }
       setHistory(result.items || []);
       setHistoryTrend(result.trend || result.items || []);
-      setHistoryMeta({total: Number(result.total || 0), page: Number(result.page || historyPage), page_size: Number(result.page_size || historyPageSize), stats: result.stats || {}});
+      setHistoryMeta({watchId: id, scope, total: Number(result.total || 0), page: Number(result.page || page), page_size: Number(result.page_size || pageSize), stats: result.stats || {}});
     } catch {
       if (requestVersion !== historyRequestVersion.current) return;
       setHistory([]);
       setHistoryTrend([]);
-      setHistoryMeta({total: 0, page: historyPage, page_size: historyPageSize, stats: {}});
+      setHistoryMeta({watchId: id, scope, failed:true, total: 0, page, page_size: pageSize, stats: {}});
     } finally {
       if (requestVersion === historyRequestVersion.current) setHistoryBusy(false);
     }
@@ -1437,11 +819,15 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     const loadFeatureData = async () => {
       try {
         if (feature === 'reclaim') {
-          if (!redeemConfigLoaded.current) {
-            const config = await request('/redeem/config');
-            setRedeemConfig(config);
-            redeemConfigLoaded.current = true;
-          }
+          // 复活页也读取连接状态：不加载配置会把「已配置密钥」误报成「未配置」。
+          const [data, config] = await Promise.all([
+            request('/sub2api/revive/accounts'),
+            canManageMonitor ? request('/sub2api/config') : Promise.resolve(null),
+          ]);
+          if (config) setSub2apiConfig(config);
+          setReviveAccounts(Array.isArray(data.accounts) ? data.accounts : []);
+          setReviveSummary(data.summary || {});
+          if (data.ok === false) setReviveResult({ok: false, error: data.error || '读取复活账号失败'});
         } else {
           const [redeem, config, automationResult] = await Promise.all([
             canUseReclaim && !redeemConfigLoaded.current ? request('/redeem/config') : Promise.resolve(null),
@@ -1490,29 +876,47 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     if (activeView !== 'sub2api' || featureLoadState.sub2api.status !== 'ready') return undefined;
     if (sub2apiConfig.admin_key_set) loadSub2ApiOptions({quiet: true});
     const stateTimer = canManageMonitor && sub2apiSection === 'automation' ? window.setInterval(() => loadSub2ApiAutomation(), 5000) : null;
+    return () => { if (stateTimer) window.clearInterval(stateTimer); };
+  }, [activeView, sub2apiSection, featureLoadState.sub2api.status, sub2apiConfig.base_url, sub2apiConfig.admin_key_set, canManageMonitor]);
+
+  // A background refresh must not reset pagination or replay filters from an old render.
+  useEffect(() => {
+    if (activeView !== 'sub2api' || featureLoadState.sub2api.status !== 'ready') return;
     const monitorTimer = window.setInterval(() => {
       if (canManageMonitor && sub2apiConfig.admin_key_set) {
         loadSub2ApiOptions({quiet: true});
-        if (sub2apiSection === 'accounts') loadSub2ApiAccounts({quiet: true});
+        if (sub2apiSection === 'accounts' && !sub2apiAccountBusy) loadSub2ApiAccounts({quiet: true});
       }
     }, 60000);
-    return () => {
-      if (stateTimer) window.clearInterval(stateTimer);
-      window.clearInterval(monitorTimer);
-    };
-  }, [activeView, sub2apiSection, featureLoadState.sub2api.status, sub2apiConfig.base_url, sub2apiConfig.admin_key_set, canManageMonitor]);
+    return () => window.clearInterval(monitorTimer);
+  }, [activeView, sub2apiSection, featureLoadState.sub2api.status, sub2apiConfig.base_url, sub2apiConfig.admin_key_set,
+    canManageMonitor, sub2apiAccountBusy, sub2apiAccounts.page, sub2apiAccountFilters]);
 
   useEffect(() => {
-    if (canManageMonitor && activeView === 'sub2api' && sub2apiSection === 'accounts' && featureLoadState.sub2api.status === 'ready' && sub2apiConfig.admin_key_set) {
-      loadSub2ApiAccounts({page: 1, quiet: true});
+    if (!savingConnection && canManageMonitor && activeView === 'sub2api' && sub2apiSection === 'accounts' && featureLoadState.sub2api.status === 'ready' && sub2apiConfig.admin_key_set) {
+      const changedSearch = accountTarget.current.filters.search !== sub2apiAccountFilters.search;
+      accountTarget.current = {...accountTarget.current, page: 1, filters: sub2apiAccountFilters};
+      // Invalidate immediately, including during the debounce window. Never let an old request end the new loading state.
+      const version = ++accountsVersion.current;
+      setSub2apiAccountReading(true);
+      setSub2apiAccountError('');
+      const timer = window.setTimeout(() => {
+        if (version === accountsVersion.current) loadSub2ApiAccounts({quiet: true});
+      }, changedSearch && sub2apiAccountFilters.search ? 230 : 0);
+      return () => {
+        window.clearTimeout(timer);
+        accountsVersion.current++;
+        setSub2apiAccountReading(false);
+      };
     }
-  }, [canManageMonitor, activeView, sub2apiSection, featureLoadState.sub2api.status, sub2apiConfig.admin_key_set, sub2apiAccountFilters.search, sub2apiAccountFilters.status, sub2apiAccountFilters.platform]);
+  }, [savingConnection, canManageMonitor, activeView, sub2apiSection, featureLoadState.sub2api.status, sub2apiConfig.admin_key_set, sub2apiConfig.base_url, sub2apiAccountFilters.search, sub2apiAccountFilters.status, sub2apiAccountFilters.platform]);
 
   const fastestInterval = [...items, ...shops, ...preorders.filter(entry => entry.enabled)]
     .filter(item => item.enabled)
     .reduce((fastest, item) => Math.min(fastest, Number(item.interval_seconds || 60)), 60);
   const dashboardRefreshMs = fastestInterval <= 5 ? 1000 : fastestInterval <= 30 ? 3000 : 5000;
-  const monitorSurfaceActive = ['products', 'monitor', 'history'].includes(activeView) || detailOpen || overviewOpen;
+  const withMonitorTools = ['products', 'monitor', 'history', 'shopPrices'].includes(activeView);
+  const monitorSurfaceActive = withMonitorTools || detailOpen || overviewOpen;
 
   useEffect(() => {
     if (featureLoadState.monitor.status !== 'ready' || !monitorSurfaceActive) return undefined;
@@ -1534,22 +938,32 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       return;
     }
     loadHistory(selectedId);
-  }, [activeView, detailOpen, featureLoadState.monitor.status, selectedId, items.find(item => item.id === selectedId)?.last_run, historyRequestFilters, historyPage, historyPageSize]);
+  }, [activeView, detailOpen, featureLoadState.monitor.status, selectedId, items.find(item => item.id === selectedId)?.last_run, historyRequestFilters, historyPage, historyPageSize, historyRefresh]);
 
   const selected = items.find(item => item.id === selectedId) || null;
   const latest = selected?.latest;
-  const enabledShops = shops.filter(shop => shop.enabled);
-  const enabledShopIds = new Set(enabledShops.map(shop => shop.id));
-  const itemMonitoringEnabled = item => item.shops?.length
-    ? item.shops.some(shop => enabledShopIds.has(shop.id))
-    : item.enabled;
-  const monitored = items.filter(itemMonitoringEnabled).length;
-  const saleCount = items.filter(item => item.latest?.sale_status === 'on_sale').length;
-  const changes = items.filter(item => item.price_changed).length;
-  const failures = items.filter(item => item.last_attempt?.status === 'error' && !itemIsUnlisted(item)).length;
-  const shopFailures = shops.filter(shop => shop.last_attempt?.status === 'error').length;
+  // Keep the filter predicate stable when only the theme or a drawer changes.
+  const {enabledShops, itemMonitoringEnabled, shopFailures} = useMemo(() => {
+    const enabledShops = shops.filter(shop => shop.enabled);
+    const enabledShopIds = new Set(enabledShops.map(shop => shop.id));
+    const itemMonitoringEnabled = item => item.shops?.length
+      ? item.shops.some(shop => enabledShopIds.has(shop.id))
+      : item.enabled;
+    const shopFailures = shops.filter(shop => shop.last_attempt?.status === 'error').length;
+    return {enabledShops, itemMonitoringEnabled, shopFailures};
+  }, [shops]);
+  const {monitored, saleCount, changes, failures} = useMemo(() => {
+    let monitored = 0, saleCount = 0, changes = 0, failures = 0;
+    for (const item of items) {
+      if (itemMonitoringEnabled(item)) monitored++;
+      if (item.latest?.sale_status === 'on_sale') saleCount++;
+      if (item.price_changed) changes++;
+      if (item.last_attempt?.status === 'error' && !itemIsUnlisted(item)) failures++;
+    }
+    return {monitored, saleCount, changes, failures};
+  }, [items, itemMonitoringEnabled]);
   const normalizedShopQuery = shopQuery.trim().toLocaleLowerCase('zh-CN');
-  const filteredShops = shops.filter(shop => {
+  const filteredShops = useMemo(() => shops.filter(shop => {
     const matchesQuery = !normalizedShopQuery || [shop.name, shop.token, shop.category_id, shop.category_name, shop.goods_type, shopGoodsTypeLabel(shop.goods_type)]
       .some(value => String(value || '').toLocaleLowerCase('zh-CN').includes(normalizedShopQuery));
     const matchesStatus = shopStatusFilter === 'all'
@@ -1557,7 +971,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       || (shopStatusFilter === 'paused' && !shop.enabled)
       || (shopStatusFilter === 'error' && shop.last_attempt?.status === 'error');
     return matchesQuery && matchesStatus;
-  });
+  }), [shops, normalizedShopQuery, shopStatusFilter]);
   const normalizedProductQuery = productQuery.trim().toLocaleLowerCase('zh-CN');
   const shopScopedItems = useMemo(() => shopFilter
     ? items.filter(item => item.shops?.some(shop => shop.id === shopFilter))
@@ -1573,6 +987,8 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     const matchesStatus = productStatusFilter === 'all'
       || (productStatusFilter === 'enabled' && itemMonitoringEnabled(item))
       || (productStatusFilter === 'paused' && !itemMonitoringEnabled(item))
+      || (productStatusFilter === 'changed' && item.price_changed)
+      || (productStatusFilter === 'failed' && item.last_attempt?.status === 'error' && !itemIsUnlisted(item))
       || (productStatusFilter === 'error' && item.last_attempt?.status === 'error')
       || (productStatusFilter === 'in_stock' && stock.key === 'in')
       || (productStatusFilter === 'out_of_stock' && stock.key === 'out');
@@ -1586,12 +1002,16 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   useEffect(() => {
     setProductPage(current => clampProductPage(current, filteredProductItems.length, productPageSize));
   }, [filteredProductItems.length, productPageSize]);
+  const lines = useMemo(() => purchaseLines(items, cart), [items, cart]);
+  const line = lines.length === 1 && chosenId === null ? lines[0] : lines.find(row => row.watchId === chosenId);
+  useEffect(() => {
+    if (chosenId !== null && !cart.some(row => row.watch_id === chosenId)) {
+      // If a chosen item disappeared, require an explicit pick even when only one is left.
+      chooseItem(cart.length ? 'removed' : null);
+    }
+  }, [cart, chosenId]);
   const totalCart = cart.reduce((sum, entry) => sum + entry.quantity, 0);
-  const estimatedTotal = cart.reduce((sum, entry) => {
-    const item = items.find(candidate => candidate.id === entry.watch_id);
-    const unitPrice = Number(item?.latest?.price);
-    return sum + (Number.isFinite(unitPrice) ? unitPrice : 0) * entry.quantity;
-  }, 0);
+  const estimatedTotal = lines.reduce((sum, row) => sum + (row.price ?? 0) * row.quantity, 0);
   const visibleCheckedIds = visibleItems.filter(item => checkedIds.includes(item.id)).map(item => item.id);
   const allVisibleChecked = visibleItems.length > 0 && visibleCheckedIds.length === visibleItems.length;
   const validCheckedShopIds = shops.filter(shop => checkedShopIds.includes(shop.id)).map(shop => shop.id);
@@ -1717,9 +1137,13 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
-  const removeShop = async shop => {
-    if (shopBatchRequestRunning.current) return;
-    if (!window.confirm(`删除店铺“${shop.name || shop.token}”？该店铺独占的商品和价格记录也会删除，共享商品会保留。`)) return;
+  const removeShop = shop => {
+    if (shopBatchRequestRunning.current || !shop?.id) return;
+    setShopDeleteConfirm({kind: 'single', shop});
+  };
+
+  const executeRemoveShop = async shop => {
+    if (!shop?.id) return;
     try {
       await request(`/shops/${shop.id}`, {method: 'DELETE'});
       if (shopFilter === shop.id) setShopFilter(null);
@@ -1742,19 +1166,22 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       : [...new Set([...current, ...visibleIds])]);
   };
 
-  const removeCheckedShops = async () => {
-    if (shopBatchRequestRunning.current) return;
-    if (!validCheckedShopIds.length) return;
-    if (!window.confirm(`删除 ${validCheckedShopIds.length} 个店铺监控？独占商品和价格记录也会删除，共享商品会保留。`)) return;
+  const removeCheckedShops = () => {
+    if (shopBatchRequestRunning.current || !validCheckedShopIds.length) return;
+    setShopDeleteConfirm({kind: 'batch', ids: [...validCheckedShopIds]});
+  };
+
+  const executeRemoveCheckedShops = async ids => {
+    if (!ids?.length) return;
     setBusy(value => ({...value, shopBatchDelete: true}));
     try {
       const result = await request('/shops/batch-delete', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({ids: validCheckedShopIds}),
+        body: JSON.stringify({ids}),
       });
-      if (validCheckedShopIds.includes(shopFilter)) setShopFilter(null);
-      setCheckedShopIds([]);
+      if (ids.includes(shopFilter)) setShopFilter(null);
+      setCheckedShopIds(current => current.filter(id => !ids.includes(id)));
       await loadItems({quiet: true});
       notify(`已删除 ${result.deleted_count} 个店铺监控及其独占商品`);
     } catch (error) {
@@ -1764,6 +1191,14 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
+  const confirmShopDelete = async () => {
+    const pending = shopDeleteConfirm;
+    if (!pending) return;
+    setShopDeleteConfirm(null);
+    if (pending.kind === 'single') await executeRemoveShop(pending.shop);
+    else await executeRemoveCheckedShops(pending.ids);
+  };
+
   const fetchOne = async id => {
     if (shopBatchRequestRunning.current) return;
     shopBatchRequestRunning.current = true;
@@ -1771,7 +1206,8 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     try {
       const result = await request(`/watches/${id}/fetch`, {method: 'POST'});
       await loadItems({quiet: true});
-      await loadHistory(id);
+      // Re-read the current selection, not the ID captured before an asynchronous refresh.
+      setHistoryRefresh(value=>value+1);
       notify(result.price_changed
         ? `价格发生变化：${money(result.previous_price)} → ${money(result.price)}`
         : result.refresh_source === 'shop' ? `所属店铺已同步，当前库存 ${result.stock_label}` : '商品信息已更新');
@@ -2290,58 +1726,26 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
-  const requiresCheckoutPassword = target => {
-    if (target?.latest?.query_password_required) return true;
-    if (target?.items) return target.items.some(entry => entry.query_password_required);
-    return cart.some(entry => items.find(item => item.id === entry.watch_id)?.latest?.query_password_required);
-  };
-
-  const ensureCheckoutProfile = target => {
-    const profile = {
-      ...savedCheckout,
-      contact: contact.contact || savedCheckout.contact,
-      note: contact.note || savedCheckout.note,
-      query_password: queryPassword || savedCheckout.query_password,
-      channel_id: paymentChannel || savedCheckout.channel_id,
-      coupon_code: couponCode || savedCheckout.coupon_code,
-    };
-    if (!profile.contact || (requiresCheckoutPassword(target) && !profile.query_password)) {
-      setCheckoutPrompt({target, requiresPassword: requiresCheckoutPassword(target)});
-      return false;
+  // A single in-flight checkout for all surfaces. Keep shop channels local to its
+  // review, never write them back into the saved preference or another order.
+  const draftForCheckout = () => checkoutDraft({contact, queryPassword, couponCode, paymentChannel});
+  const prepareCheckout = async (target, returnTo, profile = draftForCheckout()) => {
+    if (checkoutLock.current || review) return;
+    if (!target?.valid) return notify('请检查商品、库存与起购数量', 'error');
+    const requiresPassword = !!target.item.latest?.query_password_required;
+    if (checkoutProblem(profile, requiresPassword)) {
+      setCheckoutPrompt({target, requiresPassword, returnTo});
+      return;
     }
-    return true;
-  };
-
-  const prepareCheckout = async (profileOverride = null) => {
-    if (!cart.length) return notify('请先加入商品', 'error');
-    if (!profileOverride && !ensureCheckoutProfile({items: cart.map(entry => ({...entry, query_password_required: items.find(item => item.id === entry.watch_id)?.latest?.query_password_required}))})) return;
+    checkoutLock.current = true;
     setBusy(value => ({...value, checkout: true}));
     try {
-      const result = await request('/checkout/prepare', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({items: cart}),
-      });
-      setOfficialOrder(null);
-      setReview(result);
-      const token = result.items?.[0]?.shop_token;
-      if (token) {
-        const sourceUrl = result.items?.[0]?.official_url || '';
-        request(`/pay/channels?token=${encodeURIComponent(token)}&source_url=${encodeURIComponent(sourceUrl)}`)
-          .then(channels => {
-            if (Array.isArray(channels) && channels.length) {
-              setPaymentChannels(channels);
-              const preferred = channels.some(channel => Number(channel.id) === Number(paymentChannel))
-                ? paymentChannel
-                : Number(channels[0].id);
-              setPaymentChannel(preferred);
-            }
-          })
-          .catch(() => {});
-      }
+      const result = await readCheckout(request, {watch_id:target.watchId, quantity:target.quantity}, profile);
+      setReview({...result, shop:target.shop, returnTo});
     } catch (error) {
       notify(error.message, 'error');
     } finally {
+      checkoutLock.current = false;
       setBusy(value => ({...value, checkout: false}));
     }
   };
@@ -2350,8 +1754,8 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     if (!checkout?.items?.length || checkout.items.length !== 1) throw new Error('官方支付一次仅支持一个商品');
     const item = checkout.items[0];
     if (!item.shop_token) throw new Error('未找到店铺 Token，请先从店铺同步商品');
-    if (!config.contact) throw new Error('请先填写并保存联系方式');
-    if (item.query_password_required && !config.query_password) throw new Error('该商品需要查询密码，请先填写并保存');
+    const problem = checkoutProblem(config, item.query_password_required);
+    if (problem) throw new Error(problem);
     const sourceUrl = item.official_url || '';
     const identity = await request(`/pay/juuid?token=${encodeURIComponent(item.shop_token)}&source_url=${encodeURIComponent(sourceUrl)}`);
     const result = await request('/pay/order', {
@@ -2368,7 +1772,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
         visitor_id: getVisitorId(),
       }),
     });
-    setOfficialOrder({...result, identity_source: identity.source});
+    setReview(current => current === checkout ? {...current, order:{...result, identity_source:identity.source}, error:''} : current);
     if (openedWindow && !openedWindow.closed) {
       openedWindow.location.href = result.payment_url;
       openedWindow.focus();
@@ -2379,99 +1783,78 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     return result;
   };
 
-  const createOfficialOrder = async () => {
-    if (!review?.items?.length) return;
-    paymentWindow.current = window.open('', '_blank');
-    if (paymentWindow.current) paymentWindow.current.opener = null;
-    setBusy(value => ({...value, officialOrder: true}));
+  const createOfficialOrder = async channelId => {
+    if (checkoutLock.current || !review || review.reason || review.order || !review.channels.some(option => option.value === channelId)) return;
+    checkoutLock.current = true;
+    setBusy(value => ({...value, officialOrder:true}));
+    let openedWindow;
     try {
-      await placeOfficialOrder(review, {
-        ...contact,
-        query_password: queryPassword,
-        coupon_code: couponCode,
-        channel_id: paymentChannel,
-      }, paymentWindow.current);
+      openedWindow = window.open('', '_blank');
+      if (openedWindow) openedWindow.opener = null;
+      await placeOfficialOrder(review, {...review.draft, channel_id:channelId}, openedWindow);
     } catch (error) {
-      if (paymentWindow.current && !paymentWindow.current.closed) paymentWindow.current.close();
-      notify(error.message, 'error');
+      if (openedWindow && !openedWindow.closed) openedWindow.close();
+      setReview(current => current === review ? {...current, error:error.message} : current);
     } finally {
-      setBusy(value => ({...value, officialOrder: false}));
+      checkoutLock.current = false;
+      setBusy(value => ({...value, officialOrder:false}));
     }
   };
 
-  const oneClickBuy = async (item, profileOverride = null) => {
-    if (!itemPurchasable(item)) return notify(itemStock(item).key === 'out' ? '该商品当前缺货，可设置自动预购' : '该商品当前不可购买', 'error');
-    if (!profileOverride && !ensureCheckoutProfile(item)) return;
-    const minimum = Math.max(1, Number(item.latest?.limit_count || 1));
-    const openedWindow = window.open('', '_blank');
-    if (openedWindow) openedWindow.opener = null;
-    setBusy(value => ({...value, [`buy-${item.id}`]: true}));
+  const oneClickBuy = async item => {
+    if (checkoutLock.current || review || checkoutPrompt) return;
+    const quantity = Math.max(1, Math.ceil(Number(item.latest?.limit_count) || 1));
+    const [target] = purchaseLines([item], [{watch_id:item.id, quantity}]);
+    if (!target.valid) return notify('请先检查报价、库存和商品起购量', 'error');
+    const profile = draftForCheckout();
+    const returnTo = document.activeElement;
+    const requiresPassword = !!item.latest?.query_password_required;
+    if (checkoutProblem(profile, requiresPassword)) {
+      setCheckoutPrompt({target, requiresPassword, returnTo});
+      return;
+    }
+    checkoutLock.current = true;
+    setBusy(value => ({...value, officialOrder:true, [`buy-${item.id}`]:true}));
+    let openedWindow;
     try {
-      const checkout = await request('/checkout/prepare', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({items: [{watch_id: item.id, quantity: minimum}]}),
-      });
-      const sourceUrl = checkout.items[0].official_url || '';
-      const channels = await request(`/pay/channels?token=${encodeURIComponent(checkout.items[0].shop_token)}&source_url=${encodeURIComponent(sourceUrl)}`);
-      const channelId = channels.some(channel => Number(channel.id) === Number(savedCheckout.channel_id))
-        ? Number(savedCheckout.channel_id)
-        : Number(channels[0]?.id || 1);
+      openedWindow = window.open('', '_blank');
+      if (openedWindow) openedWindow.opener = null;
+      const result = await readCheckout(request, {watch_id:item.id, quantity}, profile);
+      const checkout = {...result, shop:target.shop, returnTo};
       setReview(checkout);
-      setPaymentChannels(channels);
-      setPaymentChannel(channelId);
-      const profile = profileOverride || {...savedCheckout, contact: contact.contact || savedCheckout.contact, query_password: queryPassword || savedCheckout.query_password, coupon_code: couponCode || savedCheckout.coupon_code};
-      await placeOfficialOrder(checkout, {...profile, channel_id: channelId}, openedWindow);
+      if (checkout.channelId == null) {
+        openedWindow?.close();
+        return; // No automatic payment fallback to a different channel.
+      }
+      await placeOfficialOrder(checkout, profile, openedWindow);
     } catch (error) {
       if (openedWindow && !openedWindow.closed) openedWindow.close();
+      setReview(current => current ? {...current, error:error.message} : current);
       notify(error.message, 'error');
     } finally {
-      setBusy(value => ({...value, [`buy-${item.id}`]: false}));
+      checkoutLock.current = false;
+      setBusy(value => ({...value, officialOrder:false, [`buy-${item.id}`]:false}));
     }
   };
 
   const submitCheckoutPrompt = async () => {
+    if (!checkoutPrompt || checkoutLock.current) return;
+    const problem = checkoutProblem(draftForCheckout(), checkoutPrompt.requiresPassword);
+    if (problem) return notify(problem, 'error');
+    checkoutLock.current = true;
+    setBusy(value => ({...value, checkoutSaving:true}));
+    let profile;
     try {
-      const profile = await persistCheckout();
-      const target = checkoutPrompt?.target;
-      setCheckoutPrompt(null);
-      if (target?.id) {
-        await oneClickBuy(target, profile);
-      } else if (cart.length) {
-        await prepareCheckout(profile);
-      }
-      return profile;
+      profile = await persistCheckout();
     } catch (error) {
       notify(error.message, 'error');
-      return null;
+      return;
+    } finally {
+      checkoutLock.current = false;
+      setBusy(value => ({...value, checkoutSaving:false}));
     }
-  };
-
-  const openOfficial = async item => {
-    window.open(item.official_url, '_blank', 'noopener,noreferrer');
-    const lines = [
-      contact.contact && `联系方式：${contact.contact}`,
-      queryPassword && `查询密码：${queryPassword}`,
-      contact.note && `备注：${contact.note}`,
-      `购买数量：${item.quantity}`,
-    ].filter(Boolean);
-    if (lines.length) {
-      try {
-        await navigator.clipboard.writeText(lines.join('\n'));
-        notify('购买资料已复制，请在官方页面核对');
-      } catch {
-        notify('无法访问剪贴板，请手动填写购买资料', 'error');
-      }
-    }
-  };
-
-  const copyPaymentLink = async item => {
-    try {
-      await navigator.clipboard.writeText(item.official_url);
-      notify('官方支付链接已复制');
-    } catch {
-      notify('无法访问剪贴板，请手动复制链接', 'error');
-    }
+    setCheckoutPrompt(null);
+    await prepareCheckout(checkoutPrompt.target, checkoutPrompt.returnTo, profile);
   };
 
   const normalizedCardCodes = () => [...new Set(cardCodes.split(/[\s,，]+/).map(value => value.trim()).filter(Boolean))];
@@ -2506,6 +1889,89 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
+  // 2026-12-22 · 登录一键复活：列表读取与触发立即返回，进度走后台日志镜像。
+  const loadReviveAccounts = async ({silent = false} = {}) => {
+    if (!silent) setReviveLoading(true);
+    try {
+      const data = await request('/sub2api/revive/accounts');
+      const accounts = Array.isArray(data.accounts) ? data.accounts : [];
+      setReviveAccounts(accounts);
+      setReviveSummary(data.summary || {});
+      setReviveSelected(current => current.filter(email =>
+        accounts.some(item => item.email === email && item.reviveState === 'error' && item.canRevive)));
+      if (data.ok === false) {
+        if (!silent) setReviveResult({ok: false, error: data.error || '读取复活账号失败'});
+      } else if (!silent) {
+        setReviveResult(null);
+      }
+      return data;
+    } catch (error) {
+      if (!silent) {
+        setReviveResult({ok: false, error: error.message});
+        notify(error.message, 'error');
+      }
+      return {ok: false, error: error.message};
+    } finally {
+      if (!silent) setReviveLoading(false);
+    }
+  };
+
+  const reviveOne = async (account, smsLink = '') => {
+    setReviveBusy(true);
+    try {
+      const result = await request('/sub2api/revive/one', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({id: account.remote?.id, smsLink}),
+      });
+      setReviveResult(result);
+      if (result.ok) notify(result.via === 'refresh' ? `${account.email} 续期复活成功` : `${account.email} 已启动登录复活`);
+      else notify(result.error || '复活失败', 'error');
+      if (result.via === 'refresh') await loadReviveAccounts({silent: true});
+      return result;
+    } catch (error) {
+      const failed = {ok: false, error: error.message, email: account.email};
+      setReviveResult(failed);
+      notify(error.message, 'error');
+      return failed;
+    } finally {
+      setReviveBusy(false);
+    }
+  };
+
+  const reviveBatch = async (emails, smsLink = '') => {
+    setReviveBusy(true);
+    try {
+      const result = await request('/sub2api/revive/batch', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({emails, smsLink}),
+      });
+      setReviveResult(result);
+      setReviveSelected([]);
+      notify(result.ok ? `已提交 ${emails.length} 个账号复活` : (result.error || '复活提交失败'), result.ok ? 'info' : 'error');
+      return result;
+    } catch (error) {
+      const failed = {ok: false, error: error.message};
+      setReviveResult(failed);
+      notify(error.message, 'error');
+      return failed;
+    } finally {
+      setReviveBusy(false);
+    }
+  };
+
+  // 登录复活在引擎后台执行：受理后轻间隔静默刷新列表，不覆盖回执与用户选择。
+  useEffect(() => {
+    const watching = reviveResult && (
+      reviveResult.started || reviveResult.via === 'relogin'
+      || (reviveResult.ok === true && reviveResult.revive === true)
+    );
+    if (activeView !== 'reclaim' || featureLoadState.reclaim.status !== 'ready' || !watching) return undefined;
+    const timer = window.setInterval(() => loadReviveAccounts({silent: true}), 15000);
+    return () => window.clearInterval(timer);
+  }, [activeView, featureLoadState.reclaim.status, reviveResult]);
+
   const stageRecoveredPayloads = (payloads, {download = true} = {}) => {
     const usable = (payloads || []).filter(item => item?.data && Array.isArray(item.data.accounts) && item.data.accounts.length);
     if (!usable.length) return null;
@@ -2518,6 +1984,9 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     const filename = usable.length === 1
       ? (usable[0].filename || '找回结果.json')
       : `找回结果-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+    sub2apiJsonReadVersion.current++;
+    sub2apiJsonReadPending.current = 0;
+    setSub2apiJsonReading(false);
     setReclaimPayload(merged);
     setSub2apiPayload(merged);
     setSub2apiFileName(filename);
@@ -2568,15 +2037,21 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
-  const loadSub2ApiFiles = async fileList => {
+  const loadSub2ApiFiles = async (fileList, {origin = 'upload', signal} = {}) => {
+    if (sub2apiImportLock.current || sub2apiBusy || sub2apiCardBusy) { notify('正在处理账号，请等待当前任务完成', 'warning'); return false; }
+    const version = ++sub2apiJsonReadVersion.current;
     const files = Array.from(fileList || []);
-    if (!files.length) return;
-    if (files.length > 50) return notify('一次最多导入 50 个 JSON 文件', 'error');
-    if (files.some(file => file.size > 8 * 1024 * 1024)) return notify('单个 JSON 文件不能超过 8 MB', 'error');
-    if (files.reduce((total, file) => total + file.size, 0) > 24 * 1024 * 1024) return notify('JSON 文件总大小不能超过 24 MB', 'error');
+    if (!files.length) return false;
+    if (files.length > 50) { notify('一次最多导入 50 个 JSON 文件', 'error'); return false; }
+    if (files.some(file => file.size > 8 * 1024 * 1024)) { notify('单个 JSON 文件不能超过 8 MB', 'error'); return false; }
+    if (files.reduce((total, file) => total + file.size, 0) > 24 * 1024 * 1024) { notify('JSON 文件总大小不能超过 24 MB', 'error'); return false; }
+    sub2apiJsonReadPending.current = version;
+    setSub2apiJsonReading(true);
     try {
       const parsedFiles = await Promise.all(files.map(async file => {
-        const parsed = JSON.parse(await file.text());
+        let parsed;
+        try { parsed = JSON.parse(await file.text()); }
+        catch { throw new Error(`${file.name} 不是有效的 JSON 文件`); }
         if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.accounts)) throw new Error(`${file.name} 必须包含 accounts 数组`);
         if (!parsed.accounts.length) throw new Error(`${file.name} 的 accounts 不能为空`);
         if (parsed.proxies !== undefined && !Array.isArray(parsed.proxies)) throw new Error(`${file.name} 的 proxies 必须是数组`);
@@ -2589,15 +2064,26 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
         proxies: parsedFiles.flatMap(item => Array.isArray(item.proxies) ? item.proxies : []),
       };
       if (merged.accounts.length > 5000 || merged.proxies.length > 5000) throw new Error('合并后的账号或代理数量不能超过 5000 个');
+      signal?.throwIfAborted();
+      if (version !== sub2apiJsonReadVersion.current) return false;
+      sub2apiJsonSources.current.set(merged, {origin, files:files.map(file => file.name)});
       setSub2apiPayload(merged);
       setSub2apiFileName(files.length === 1 ? files[0].name : `${files.length} 个 JSON 文件`);
       setSub2apiResult(null);
       setSub2apiReclaimOrderNos([]);
-      notify(`已合并 ${files.length} 个文件、${merged.accounts.length} 个账号`);
+      notify(`已合并 ${files.length} 个文件、${merged.accounts.length} 个账号，等待确认导入`);
+      return true;
     } catch (error) {
+      if (signal?.aborted || version !== sub2apiJsonReadVersion.current) return false;
       setSub2apiPayload(null);
       setSub2apiFileName('');
       notify(error.message || 'JSON 文件解析失败', 'error');
+      return false;
+    } finally {
+      if (sub2apiJsonReadPending.current === version) {
+        sub2apiJsonReadPending.current = 0;
+        setSub2apiJsonReading(false);
+      }
     }
   };
 
@@ -2606,14 +2092,35 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     event.target.value = '';
   };
 
-  const saveSub2ApiConfig = async () => {
+  // Both settings surfaces share the same write and cache boundary. An in-flight test must
+  // finish on the connection on which it started, even when the user leaves the register.
+  const saveSub2ApiConnection = async payload => {
+    if (savingConnection || accountActionRunning || sub2apiAccountRefreshRef.current) throw new Error('请等待账号操作完成再保存连接');
+    setSavingConnection(true);
     try {
       const saved = await request('/sub2api/config', {
         method: 'PUT', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({base_url: sub2apiConfig.base_url, admin_key: sub2apiAdminKey}),
+        body: JSON.stringify(payload),
       });
+      if (!saved || typeof saved.admin_key_set !== 'boolean') throw new Error('未收到完整的连接设置，请重新读取');
       setSub2apiConfig(saved);
+      // IDs can repeat across connections. Never display or act on the old register after switching.
+      accountsVersion.current++;
+      setSub2apiAccountReading(false);
+      setSub2apiAccountError('');
+      setSub2apiTestedAccounts({});
+      setSub2apiAccountActions({});
+      setSub2apiAccountRefresh({running: false, phase: 'idle', completed: 0, total: 0, failed: 0});
+      accountTarget.current = {...accountTarget.current, page: 1};
+      setSub2apiAccounts({items: [], total: 0, page: 1, page_size: accountTarget.current.pageSize, pages: 1});
       setSub2apiAdminKey('');
+      return saved;
+    } finally { setSavingConnection(false); }
+  };
+
+  const saveSub2ApiConfig = async () => {
+    try {
+      await saveSub2ApiConnection({base_url: sub2apiConfig.base_url, admin_key: sub2apiAdminKey});
       notify('Sub2API 配置已保存');
       await loadSub2ApiOptions({quiet: true});
     } catch (error) {
@@ -2649,35 +2156,34 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
-  const loadSub2ApiAccounts = async ({page = 1, quiet = false} = {}) => {
+  const loadSub2ApiAccounts = async ({page, pageSize, quiet = false} = {}) => {
     if (!sub2apiConfig.admin_key_set) return null;
-    setSub2apiAccountBusy(true);
+    const version = ++accountsVersion.current;
+    const target = accountTarget.current;
+    accountTarget.current = {...target, page: page ?? target.page, pageSize: pageSize ?? target.pageSize};
+    setSub2apiAccountReading(true);
     setSub2apiAccountError('');
     try {
-      const params = new URLSearchParams({
-        page: String(page),
-        page_size: String(sub2apiAccounts.page_size || 12),
-        search: sub2apiAccountFilters.search.trim(),
-        status: sub2apiAccountFilters.status,
-        platform: sub2apiAccountFilters.platform,
-      });
-      const result = await request(`/sub2api/accounts?${params.toString()}`);
+      const result = await readAccountPage(request, accountTarget.current, () => version === accountsVersion.current);
+      if (!result || version !== accountsVersion.current) return null;
+      accountTarget.current = {...accountTarget.current, page: result.page};
       setSub2apiAccounts(result);
       return result;
     } catch (error) {
+      if (version !== accountsVersion.current) return null;
       const message = error.status === 404
-        ? '账号列表接口未加载，请重启 LDXP 服务后刷新页面'
-        : error.message;
+        ? '账号列表接口未加载，请重启 TIDEMARK 服务后刷新页面'
+        : '暂时无法读取账号列表，请重试';
       setSub2apiAccountError(message);
       if (!quiet) notify(message, 'error');
       return null;
     } finally {
-      if (!sub2apiAccountRefreshRef.current) setSub2apiAccountBusy(false);
+      if (version === accountsVersion.current) setSub2apiAccountReading(false);
     }
   };
 
   const testSub2ApiAccount = async account => {
-    if (sub2apiAccountRefreshRef.current) return;
+    if (savingConnection || sub2apiAccountRefreshRef.current) return;
     const id = Number(account?.id);
     if (!Number.isInteger(id) || id < 1) return;
     setSub2apiAccountActions(current => ({...current, [id]: 'test'}));
@@ -2692,17 +2198,15 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       setSub2apiTestedAccounts(current => ({...current, [id]: {ok: false, message: error.message, tested_at: new Date().toISOString()}}));
       notify(error.message, 'error');
     } finally {
-      await loadSub2ApiAccounts({page: sub2apiAccounts.page, quiet: true});
+      await loadSub2ApiAccounts({quiet: true});
       setSub2apiAccountActions(current => ({...current, [id]: null}));
     }
   };
 
   const refreshAllSub2ApiAccounts = async () => {
-    if (!sub2apiConfig.admin_key_set || sub2apiAccountRefreshRef.current) return;
+    if (!sub2apiConfig.admin_key_set || accountActionRunning || savingConnection || sub2apiAccountRefreshRef.current) return;
     sub2apiAccountRefreshRef.current = true;
-    const currentPage = sub2apiAccounts.page || 1;
     setSub2apiAccountRefresh({running: true, phase: 'collecting', completed: 0, total: 0, failed: 0});
-    setSub2apiAccountBusy(true);
     setSub2apiAccountError('');
     try {
       const accountIds = new Set();
@@ -2737,16 +2241,14 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
         setSub2apiAccountRefresh({running: true, phase: 'refreshing', completed, total: ids.length, failed});
         if (completed < ids.length) await new Promise(resolve => window.setTimeout(resolve, 120));
       }
-      await loadSub2ApiAccounts({page: currentPage, quiet: true});
+      await loadSub2ApiAccounts({quiet: true});
       setSub2apiAccountRefresh({running: false, phase: 'complete', completed, total: ids.length, failed});
       notify(ids.length ? `已刷新 ${ids.length} 个账号状态${failed ? `，${failed} 个失败` : ''}` : '暂无可刷新的账号');
-    } catch (error) {
+    } catch {
       setSub2apiAccountRefresh({running: false, phase: 'error', completed: 0, total: 0, failed: 0});
-      setSub2apiAccountError(error.message);
-      notify(error.message, 'error');
+      notify('全量测试未完成，请检查连接后重试', 'error');
     } finally {
       sub2apiAccountRefreshRef.current = false;
-      setSub2apiAccountBusy(false);
     }
   };
 
@@ -2760,19 +2262,33 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
-  const deleteSub2ApiAccount = async account => {
-    if (sub2apiAccountRefreshRef.current) return;
+  const deleteSub2ApiAccount = account => {
+    if (savingConnection || sub2apiAccountRefreshRef.current || sub2apiAccountActions[account?.id] || sub2apiAccountDeleteLock.current) return;
     const id = Number(account?.id);
     if (!Number.isInteger(id) || id < 1) return;
-    if (!window.confirm(`确定删除账号“${account.name || id}”？`)) return;
+    setSub2apiAccountDeleteConfirm({id, name: String(account.name || id), baseUrl: sub2apiConfig.base_url});
+  };
+
+  const confirmSub2ApiAccountDelete = async () => {
+    const pending = sub2apiAccountDeleteConfirm;
+    if (!pending || sub2apiAccountDeleteLock.current) return;
+    if (savingConnection || sub2apiAccountRefreshRef.current || sub2apiAccountActions[pending.id] || pending.baseUrl !== sub2apiConfig.base_url) {
+      setSub2apiAccountDeleteConfirm(null);
+      notify('账号操作或连接已变化，请重新选择要删除的账号', 'warning');
+      return;
+    }
+    const id = pending.id;
+    sub2apiAccountDeleteLock.current = true;
+    setSub2apiAccountDeleteConfirm(null);
     setSub2apiAccountActions(current => ({...current, [id]: 'delete'}));
     try {
       await request(`/sub2api/accounts/${id}`, {method: 'DELETE'});
       notify('Sub2API 账号已删除');
-      await Promise.all([loadSub2ApiAccounts({page: sub2apiAccounts.page, quiet: true}), loadSub2ApiOptions({quiet: true})]);
+      await Promise.all([loadSub2ApiAccounts({quiet: true}), loadSub2ApiOptions({quiet: true})]);
     } catch (error) {
       notify(error.message, 'error');
     } finally {
+      sub2apiAccountDeleteLock.current = false;
       setSub2apiAccountActions(current => ({...current, [id]: null}));
     }
   };
@@ -2974,25 +2490,10 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
 
   const retrySub2Api401 = () => retrySub2ApiReclaim(sub2apiReclaimResult, 'direct');
   const retrySub2ApiAutomation = () => retrySub2ApiReclaim(sub2apiAutomationRetryResult || sub2apiAutomationState?.last_result, 'automation');
+  // 2026-12-22 · 异常账号列表的「一键复活」直接走引擎 revive/one（先续期，失败登录复活）。
   const manualSub2ApiAccountReclaim = async account => {
-    const directCode = String(account?.card_code || '').trim();
-    const name = String(account?.name || '').trim();
-    const match = name.match(/(?:^|\s)([A-Za-z0-9][A-Za-z0-9-]{3,127})$/);
-    const cardCode = directCode || (match ? match[1] : '');
-    if (!cardCode) {
-      notify('该异常账号未找到可用卡密，请检查账号名称末尾是否包含卡密', 'error');
-      return;
-    }
-    await retrySub2ApiReclaim({
-      ok: true,
-      outcome: 'failed',
-      recovery_status: 'failed',
-      recovery_message: `手动找回账号：${name || cardCode}`,
-      reclaim_card_codes: [cardCode],
-      retryable_card_codes: [cardCode],
-      retry_available: true,
-      reclaim_summary: {active: 0, failed: 1},
-    }, 'direct');
+    if (!account?.id) return notify('该账号缺少远端 ID，无法一键复活', 'error');
+    await reviveOne({remote: {id: account.id}, email: account.name || ''}, '');
     await loadSub2ApiOptions({quiet: true});
   };
 
@@ -3020,6 +2521,39 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }
   };
 
+  // 总开关点击即写入数据库，无需再点「保存策略」，后台守护线程随后按间隔自动执行。
+  const toggleSub2ApiAutomationEnabled = async enabled => {
+    setSub2apiAutomationBusy(true);
+    try {
+      const proxyId = sub2apiProxyChoice.startsWith('proxy:') ? Number(sub2apiProxyChoice.slice(6)) : null;
+      const autoImportReady = Boolean(proxyId && sub2apiGroupIds.length);
+      const autoImport = Boolean(enabled && sub2apiAutomation.auto_import && autoImportReady);
+      const result = await request('/sub2api/automation', {
+        method: 'PUT',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          ...sub2apiAutomation,
+          enabled,
+          auto_import: autoImport,
+          proxy_id: proxyId,
+          group_ids: sub2apiGroupIds,
+          codex_fingerprint_mode: sub2apiCodexFingerprintMode,
+        }),
+      });
+      setSub2apiAutomation(result.settings);
+      setSub2apiAutomationState(result.state);
+      if (enabled && sub2apiAutomation.auto_import && !autoImportReady) {
+        notify('定时自动化已开启，将按间隔自动执行 401 检测与登录复活；自动导入需先配置固定代理和分组，已暂不自动导入');
+      } else {
+        notify(enabled ? '定时自动化已开启，将按间隔自动执行 401 检测与登录复活' : '定时自动化已关闭');
+      }
+    } catch (error) {
+      notify(error.message, 'error');
+    } finally {
+      setSub2apiAutomationBusy(false);
+    }
+  };
+
   const runSub2ApiAutomation = async () => {
     setSub2apiAutomationBusy(true);
     setSub2apiAutomationRetryResult(null);
@@ -3027,6 +2561,10 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       const result = await request('/sub2api/automation/run', {method: 'POST'});
       setSub2apiAutomationState(result.state || null);
       const summary = result.result || result.state?.last_result;
+      if (summary && (summary.revive_summary || ['revived', 'busy'].includes(String(summary.outcome || '')))) {
+        notify(summary.recovery_message || '401 自动复活检测已执行', summary.ok === false ? 'error' : 'info');
+        return;
+      }
       const summaryModel = normalizeSub2ApiRecoveryResult(summary);
       const verification = summary?.import_result?.import_verification;
       if (summaryModel.importStatus === 'failed' || (summaryModel.importStatus === 'unconfirmed' && verification)) {
@@ -3036,7 +2574,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       } else {
         notify(summaryModel.importStatus === 'confirmed' ? '自动找回完成，账号已导入 Sub2API' : summaryModel.recoveryMessage || '401 自动监控已执行');
       }
-      if (summaryModel.importStatus === 'confirmed') await loadSub2ApiAccounts({page: 1, quiet: true});
+      if (summaryModel.importStatus === 'confirmed') await loadSub2ApiAccounts({quiet: true});
     } catch (error) {
       notify(error.message, 'error');
       await loadSub2ApiAutomation();
@@ -3065,39 +2603,64 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     };
   };
 
-  const importSub2Api = async (payloadOverride, {reclaimOrderNos = sub2apiReclaimOrderNos, throwOnError = false, bodyOverride = null, assignment = 'card'} = {}) => {
+  const importSub2Api = async (payloadOverride, {reclaimOrderNos = sub2apiReclaimOrderNos, throwOnError = false, bodyOverride = null, assignment = 'card', recordJson = false, beforeSubmit = null} = {}) => {
+    if (sub2apiImportLock.current || sub2apiJsonReadPending.current || (recordJson && sub2apiCardBusy)) return null;
     const importBody = bodyOverride || buildSub2ApiImportBody(payloadOverride, reclaimOrderNos, assignment);
     if (!importBody) {
       notify('请先选择账号 JSON 文件或下载找回结果', 'error');
       return null;
     }
+    sub2apiImportLock.current = true;
+    // A file read started before submission must not replace the submitted draft.
+    sub2apiJsonReadVersion.current++;
     setSub2apiBusy(true);
+    let historyRow = null;
+    let historySettled = false;
+    const settleHistory = (result, failureStatus) => {
+      if (!historyRow || historySettled) return;
+      historySettled = true;
+      setJsonImportHistory(rows => rows.map(row => row.id === historyRow.id ? finishJsonImportRecord(row,result,failureStatus) : row));
+    };
     try {
+      if (recordJson) {
+        const source = sub2apiJsonSources.current.get(importBody.data);
+        const id = globalThis.crypto?.randomUUID?.() || `json-${Date.now()}-${Math.random().toString(36).slice(2,12)}`;
+        historyRow = beginJsonImportRecord({id,source:source?.origin,files:source?.files.length,accounts:importBody.data?.accounts?.length});
+        setSub2apiResult(null);
+        if (historyRow) setJsonImportHistory(rows => [historyRow,...rows].slice(0,150));
+      }
+      if (beforeSubmit) await beforeSubmit();
       const result = await request('/sub2api/import', {
         method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(importBody),
       });
       setSub2apiResult(result);
+      settleHistory(result);
       const verification = result.import_verification;
-      notify(buildSub2ApiImportNotice(result));
+      const safeResult = recordJson && result.fingerprint_verification ? {...result, fingerprint_verification: {
+        ...result.fingerprint_verification, error: result.fingerprint_verification.error ? '核验未完成，请刷新账号列表确认' : '',
+      }} : result;
+      notify(buildSub2ApiImportNotice(safeResult));
       if (verification?.confirmed) {
         setSub2apiPayload(null);
         setReclaimPayload(null);
         setSub2apiFileName('');
         setSub2apiReclaimOrderNos([]);
-        await Promise.all([loadSub2ApiAccounts({page: 1, quiet: true}), loadSub2ApiOptions({quiet: true})]);
+        await Promise.all([loadSub2ApiAccounts({quiet: true}), loadSub2ApiOptions({quiet: true})]);
         return result;
       }
       if (verification) {
-        await loadSub2ApiAccounts({page: sub2apiAccounts.page, quiet: true});
+        await loadSub2ApiAccounts({quiet: true});
         return result;
       }
       return result;
     } catch (error) {
+      settleHistory(null, error.status || 0);
       if (throwOnError) throw error;
-      notify(error.message, 'error');
+      notify(recordJson ? 'JSON 导入未获得完整确认，请查看导入记录并核对账号列表后再操作' : error.message, 'error');
       return null;
     } finally {
+      sub2apiImportLock.current = false;
       setSub2apiBusy(false);
     }
   };
@@ -3108,20 +2671,23 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     pageSize = sub2apiCardHistoryPageSizeRef.current,
     quiet = false,
   } = {}) => {
+    const version = ++cardHistoryVersion.current;
     if (!quiet) setSub2apiCardHistoryBusy(true);
     try {
       const params = new URLSearchParams({status, page: String(page), page_size: String(pageSize)});
       const result = await request(`/sub2api/card-import-records?${params}`);
+      if (version !== cardHistoryVersion.current) return null;
       setSub2apiCardHistory(result);
       if (Number(result.page) !== sub2apiCardHistoryPageRef.current) {
         setSub2apiCardHistoryPage(Number(result.page) || 1);
       }
       return result;
     } catch (error) {
+      if (version !== cardHistoryVersion.current) return null;
       if (!quiet) notify(error.message, 'error');
       return null;
     } finally {
-      if (!quiet) setSub2apiCardHistoryBusy(false);
+      if (version === cardHistoryVersion.current) setSub2apiCardHistoryBusy(false);
     }
   };
 
@@ -3161,7 +2727,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   const copySub2ApiCardCode = async code => {
     try {
       await navigator.clipboard.writeText(String(code));
-      notify(`已复制卡密：${code}`);
+      notify('卡密已复制到剪贴板');
     } catch {
       notify('无法访问剪贴板，请检查浏览器权限', 'error');
     }
@@ -3219,7 +2785,7 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
       notify(result.ok ? `记录 #${recordId} 重新推送成功` : `记录 #${recordId} 重新推送后核验失败`, result.ok ? 'info' : 'error');
       await Promise.all([
         loadSub2ApiCardHistory({quiet: true}),
-        result.ok ? loadSub2ApiAccounts({page: 1, quiet: true}) : Promise.resolve(),
+        result.ok ? loadSub2ApiAccounts({quiet: true}) : Promise.resolve(),
         result.ok ? loadSub2ApiOptions({quiet: true}) : Promise.resolve(),
       ]);
     } catch (error) {
@@ -3353,18 +2919,18 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
   };
 
   const pushStagedSub2ApiCards = async () => {
-    if (!sub2apiPayload) return notify('当前没有待推送的卡密账号 JSON', 'error');
+    if (!sub2apiPayload || sub2apiJsonSources.current.has(sub2apiPayload)) return notify('当前没有属于卡密批次的待推送 JSON，请在 JSON 推送中核对文件', 'warning');
+    if (sub2apiImportLock.current || sub2apiJsonReadPending.current) return;
     const retryContext = buildSub2ApiImportBody(sub2apiPayload, sub2apiReclaimOrderNos);
-    setSub2apiCardFlow(current => ({...current, stage: 'push', error: ''}));
-    await updateSub2ApiCardHistory(sub2apiCardFlow.recordId, {
-      status: 'running',
-      stage: 'push',
-      message: '正在手动推送账号文件',
-      retry_context: retryContext,
-    });
     let pushed;
     try {
-      pushed = await importSub2Api(undefined, {throwOnError: true, bodyOverride: retryContext});
+      pushed = await importSub2Api(undefined, {throwOnError: true, bodyOverride: retryContext, beforeSubmit: async () => {
+        setSub2apiCardFlow(current => ({...current, stage: 'push', error: ''}));
+        await updateSub2ApiCardHistory(sub2apiCardFlow.recordId, {
+          status: 'running', stage: 'push', message: '正在手动推送账号文件', retry_context: retryContext,
+        });
+      }});
+      if (!pushed) return;
     } catch (error) {
       setSub2apiCardFlow(current => ({...current, stage: 'error', error: error.message}));
       await updateSub2ApiCardHistory(sub2apiCardFlow.recordId, {
@@ -3417,28 +2983,27 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     }));
   };
 
-  const selectedPriceDelta = useMemo(() => {
-    const prices = historyTrend.filter(point => point.status === 'success' && point.price !== '' && Number.isFinite(Number(point.price))).map(point => Number(point.price));
-    if (prices.length < 2) return null;
-    return prices[prices.length - 1] - prices[prices.length - 2];
-  }, [historyTrend]);
   const localLowestPrice = useMemo(() => {
     const selectedCategory = selected ? itemCategory(selected) : null;
     const prices = items.filter(item => (!selectedCategory || itemCategory(item) === selectedCategory) && itemStock(item).key !== 'off').map(itemPrice).filter(value => value !== null);
     return prices.length ? Math.min(...prices) : null;
   }, [items, selected]);
+  // Keep the quick list mounted under its child. Closing a detail only pops one layer.
   const openProductDetail = id => {
     setSelectedId(id);
-    setOverviewOpen(false);
     setDetailOpen(true);
   };
   const openDirectProduct = item => window.open(item.latest?.source_url || item.url, '_blank', 'noopener,noreferrer');
+  const preloadView = view => {
+    if (view !== activeView && canAccessView(view, sessionUser, authMode, accessPolicy)) FEATURE_MODULE_LOADERS[view]?.();
+  };
   const switchView = view => {
     if (!canAccessView(view, sessionUser, authMode, accessPolicy)) {
       if (!sessionUser && onLogin) onLogin();
       return;
     }
     FEATURE_MODULE_LOADERS[view]?.();
+    if (view !== 'history' && view !== 'shopPrices') marketMemory.current = null;
     setOverviewOpen(false);
     setDetailOpen(false);
     setActiveView(view);
@@ -3448,22 +3013,55 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     switchView('settings');
   };
   const switchSub2ApiSection = section => {
+    // 「一键复活」是 Sub2API 菜单里的跨视图入口，落到独立的复活工作台。
+    if (section === 'revive') {
+      switchView('reclaim');
+      return;
+    }
     const nextSection = normalizeSub2ApiSection(section);
     setSub2apiSection(nextSection);
     if (activeView !== 'sub2api') switchView('sub2api');
   };
+  const prepareLocalJsonImport = async (files, {signal} = {}) => {
+    if (!admin || !canUseSub2Api || signal?.aborted) return false;
+    const ready = await loadSub2ApiFiles(files, {origin:'engine',signal});
+    if (!ready || signal?.aborted) return false;
+    switchSub2ApiSection('cards');
+    setJsonHandoffTick(value => value + 1);
+    return true;
+  };
+  useEffect(() => {
+    if (!jsonHandoffTick) return;
+    if (activeView !== 'sub2api' || sub2apiSection !== 'cards') { setJsonHandoffTick(0); return; }
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById('ds-json');
+      target?.scrollIntoView({block:'start',behavior:'auto'});
+      target?.focus({preventScroll:true});
+      setJsonHandoffTick(0);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [jsonHandoffTick,activeView,sub2apiSection]);
   const sub2apiSectionMeta = SUB2API_SECTIONS.find(section => section.value === sub2apiSection) || SUB2API_SECTIONS[0];
   const viewMeta = {
     products: {title: '商品总览', description: '聚合监控店铺报价，快速比较最低价、库存与销售状态'},
     monitor: {title: '店铺与商品监控', description: '汇总店铺商品，追踪库存、价格与在售状态'},
     history: {title: '价格记录', description: '查看选中商品的抓取结果与价格变化'},
+    shopPrices: {title: '店铺行情', description: '按北京时间取每日已读的最后一笔报价，在售商品等权。较期初只比较首尾日均在售且有报价的商品。历史来自本次打开以来的监控及已查看的单品记录，缺日不补线。关联多店的商品在各店分别统计，总数去重。'},
     orders: {title: '订单查询', description: '自动完成链动小铺验证并查看购买订单'},
-    reclaim: {title: '卡密 401 找回', description: '检测并找回 30d.team 卡密关联的 401 账号'},
+    reclaim: {title: '401 找回 · 一键复活', description: '检测 401 / 掉授权账号，优先 Sub2API 续期，失败则用本地登录原地复活'},
     sub2api: {title: `Sub2API · ${sub2apiSectionMeta.label}`, description: sub2apiSectionMeta.description},
     settings: {title: '系统设置', description: '管理基础配置、运行模式与用户账号'},
   }[activeView];
   const resetHistoryFilters = () => setHistoryFilters({query: '', startDate: '', endDate: '', status: 'all', stock: 'all'});
+  // Reflect the page request in the same render as its new number, before the fetch effect.
+  const changeHistoryPage = page => {
+    if (page === historyPage) return;
+    setHistoryBusy(true);
+    setHistoryPage(page);
+  };
   const changeHistoryPageSize = value => {
+    if (value === historyPageSize) return;
+    setHistoryBusy(true);
     setHistoryPageSize(value);
     setHistoryPage(1);
   };
@@ -3472,181 +3070,269 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
     setProductPage(1);
   };
 
+  const checkoutProfile = {contact, setContact, saveCheckout, queryPassword, setQueryPassword,
+    paymentChannel, setPaymentChannel, couponCode, setCouponCode, checkoutStorageMode, setCheckoutStorageMode};
+  const refreshLabel = busy.shopBatchSync ? '逐店同步中' : busy.fetchAll ? '全部刷新中' : singleShopSyncBusy || singleProductSyncBusy ? '单项同步中' : '全部刷新';
+  const openOverview = () => { setDetailOpen(false); setOverviewOpen(true); };
+  const monitorReady = featureLoadState.monitor.status === 'ready';
+  const capture = useMemo(() => activeView === 'monitor' && monitorReady ? monitorSnapshot(items, shops) : null,
+    [activeView, monitorReady, items, shops]);
+  const cardsView = activeView === 'sub2api' && sub2apiSection === 'cards';
+  // Page-owned readings stay inside their existing permission and lazy-load boundaries.
+  const localHeading = ['settings', 'orders'].includes(activeView)
+    || (['history', 'shopPrices'].includes(activeView) && monitorReady)
+    || (activeView === 'reclaim' && featureLoadState.reclaim.status === 'ready')
+    || (cardsView && featureLoadState.sub2api.status === 'ready');
+  const headerState = featureLoadState[withMonitorTools ? 'monitor' : activeView];
+  const showOverview = withMonitorTools || (monitorReady && (['orders','reclaim'].includes(activeView) || cardsView));
+  const readingFilter = [!productQuery && !shopFilter && productStatusFilter, !shopQuery && shopStatusFilter === 'enabled' && 'sources'];
+  const pickReading = value => {
+    const sources = value === 'sources';
+    const next = readingFilter.includes(value) ? 'all' : value;
+    if (sources) {
+      setShopQuery('');
+      setShopStatusFilter(next === 'all' ? 'all' : 'enabled');
+    } else {
+      setProductQuery('');
+      setShopFilter(null);
+      setProductStatusFilter(next);
+      setProductPage(1);
+      setCheckedIds([]);
+    }
+    requestAnimationFrame(() => {
+      const panel = (sources ? shopPanel : productPanel).current;
+      panel?.focus({preventScroll: true});
+      panel?.scrollIntoView({block: 'start', behavior: motionAllowed() ? 'smooth' : 'instant'});
+    });
+  };
+  const playable = !appearance.reduced && appearance.current.motion === 'on' && appearance.current.iconMotion === 'on';
+  const renderHeading = signal => <WorkspaceHeading playable={playable} home={() => switchView('products')} subHome={()=>switchSub2ApiSection(DEFAULT_SUB2API_SECTION)}
+    view={activeView} section={sub2apiSection} meta={viewMeta} signal={signal}
+    overview={showOverview ? openOverview : null} overviewOpen={overviewOpen} ready={monitorReady}
+    decoration={appearance.current.decoration} theme={appearance.open} refresh={canManageMonitor && withMonitorTools && !signal?.action && activeView !== 'shopPrices' ? fetchAll : null}
+    refreshLabel={refreshLabel} refreshing={shopSyncBusy} locked={monitorBusy.syncLocked || (!items.length && !shops.length)}>
+    {capture && <MonitorReadings shops={shops.length} enabled={enabledShops.length} items={items.length}
+      {...{monitored, saleCount, changes, failures, shopFailures}} filter={readingFilter} onPick={pickReading}
+      samples={capture.samples} onDetail={openProductDetail}/>}
+  </WorkspaceHeading>;
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <div className="brand"><div className="brand-mark"><Activity size={18}/></div><div className="brand-copy"><strong>链动监控台</strong><span>LOCAL WATCH</span><VersionMenu request={request} user={sessionUser} onOpenSettings={openVersionSettings} notify={notify}/></div></div>
-        <nav className="nav-list" aria-label="页面导航">
-          <button className={activeView === 'products' ? 'active' : ''} onClick={() => switchView('products')}><CircleDollarSign size={18}/>商品总览</button>
-          <button className={activeView === 'monitor' ? 'active' : ''} onClick={() => switchView('monitor')}><ListChecks size={18}/>监控面板</button>
-          <button className={activeView === 'history' ? 'active' : ''} onClick={() => switchView('history')}><History size={18}/>价格记录</button>
-          <button className={activeView === 'orders' ? 'active' : ''} onClick={() => switchView('orders')}><ReceiptText size={18}/>订单查询</button>
-          {canUseReclaim && <button className={activeView === 'reclaim' ? 'active' : ''} onClick={() => switchView('reclaim')}><KeyRound size={18}/>401 找回</button>}
-          {canUseSub2Api && <div className={`nav-group ${activeView === 'sub2api' ? 'expanded' : ''}`}>
-            <button className={`nav-parent ${activeView === 'sub2api' ? 'active' : ''}`} onClick={() => { setSub2apiSection(DEFAULT_SUB2API_SECTION); switchView('sub2api'); }} aria-expanded={activeView === 'sub2api'}><Upload size={18}/><span>Sub2API 导入</span><ChevronRight size={14} className="nav-parent-chevron"/></button>
-            {activeView === 'sub2api' && <nav className="nav-sublist" aria-label="Sub2API 子菜单">
-              {SUB2API_SECTIONS.map(section => <button className={sub2apiSection === section.value ? 'active' : ''} key={section.value} onClick={() => switchSub2ApiSection(section.value)}>{section.value === 'cards' ? <KeyRound size={14}/> : section.value === 'automation' ? <TimerReset size={14}/> : <Database size={14}/>}<span>{section.shortLabel}</span></button>)}
-            </nav>}
-          </div>}
-          {canAccessView('settings', sessionUser, authMode, accessPolicy) && <button className={activeView === 'settings' ? 'active' : ''} onClick={() => switchView('settings')}><Settings2 size={18}/>系统设置</button>}
-        </nav>
-        <div className="sidebar-foot">
-          <div className="sidebar-account"><span className="sidebar-account-icon"><UserCircle size={17}/></span><span><strong>{sessionUser?.display_name || sessionUser?.username || '本机用户'}</strong><small>{sessionUser ? roleLabel(sessionUser) : '自用模式访客'}</small></span></div>
-          {sessionUser ? <button className="sidebar-auth-button" type="button" onClick={onLogout}><LogOut size={14}/>退出登录</button> : onLogin && <button className="sidebar-auth-button" type="button" onClick={onLogin}><LogIn size={14}/>登录管理</button>}
-          <div className={`service-light ${serviceOnline ? 'online' : ''}`}><span/>{serviceOnline ? '本地服务在线' : '本地服务离线'}</div>
-          <small>数据存储于本机 SQLite</small>
-        </div>
-      </aside>
+      <WatchRail active={activeView === 'reclaim' ? 'sub2api' : activeView} collapsed={appearance.current.rail === 'compact'} onToggle={appearance.toggleRail}
+        onIntent={appearance.current.preload === 'intent' ? preloadView : undefined} section={activeView === 'reclaim' ? 'revive' : sub2apiSection} onSection={switchSub2ApiSection}
+        onSwitch={view => {
+          if (view === 'settings') setSettingsTab('basic');
+          if (view === 'sub2api') setSub2apiSection(DEFAULT_SUB2API_SECTION);
+          switchView(view);
+        }}
+        canUseReclaim={canUseReclaim} canUseSub2Api={canUseSub2Api} canMigrate={admin}
+        canSettings={canAccessView('settings', sessionUser, authMode, accessPolicy)}
+        user={sessionUser} role={sessionUser ? roleLabel(sessionUser) : '自用模式访客'}
+        onAuth={sessionUser ? onLogout : onLogin} online={serviceOnline}>
+        <VersionMenu request={request} user={sessionUser} onOpenSettings={openVersionSettings} notify={notify}/>
+      </WatchRail>
 
-      <main className="workspace">
-        <header className="topbar">
-          <div><h1>{viewMeta.title}</h1><p>{viewMeta.description}</p></div>
-          <div className="topbar-actions">
-            {['products', 'monitor', 'history'].includes(activeView) && <button className="button secondary overview-button" onClick={() => { setDetailOpen(false); setOverviewOpen(true); }} aria-expanded={overviewOpen} aria-controls="product-overview-drawer" disabled={featureLoadState.monitor.status !== 'ready'}><PanelRight size={16}/>商品总览</button>}
-            <IconButton label={theme === 'dark' ? '切换日间模式' : '切换夜间模式'} onClick={() => setTheme(current => current === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? <Sun size={16}/> : <Moon size={16}/>}</IconButton>
-            {canManageMonitor && ['products', 'monitor', 'history'].includes(activeView) && <button className="button secondary refresh-all-button" onClick={fetchAll} disabled={batchVerificationPending || shopSyncBusy || (!items.length && !shops.length)}>
-              <RefreshCw size={16} className={shopSyncBusy ? 'spin' : ''}/>{busy.shopBatchSync ? '逐店同步中' : busy.fetchAll ? '全部刷新中' : singleShopSyncBusy || singleProductSyncBusy ? '单项同步中' : '全部刷新'}
-            </button>}
-          </div>
-        </header>
+      <main className="workspace" ref={workspace}>
+        {activeView !== 'products' && !localHeading && renderHeading(capture ? {
+          status: !serviceOnline ? '服务离线' : shopSyncBusy ? '正在同步' : capture.stamp ? '最近抓取' : '等待首次抓取',
+          stamp: capture.stamp, offline: !serviceOnline, tone: !serviceOnline ? 'warn' : 'good',
+        } : headerState?.status === 'error' ? {status:'读取失败',tone:'warn'} : null)}
 
-        {['monitor', 'history'].includes(activeView) && featureLoadState.monitor.status === 'ready' && <section className="metrics" aria-label="监控概览">
-          <div><span>监控店铺</span><strong>{shops.filter(shop => shop.enabled).length}</strong><small>共 {shops.length} 个店铺</small></div>
-          <div><span>当前在售</span><strong className="positive">{saleCount}</strong><small>依据公开状态</small></div>
-          <div><span>商品监控</span><strong>{monitored}</strong><small>目录共 {items.length} 项</small></div>
-          <div><span>抓取异常</span><strong className={failures + shopFailures ? 'negative' : ''}>{failures + shopFailures}</strong><small>{changes ? `${changes} 项价格变化` : '最近一次结果'}</small></div>
-        </section>}
-
-        {['products', 'monitor', 'history'].includes(activeView) && featureLoadState.monitor.status !== 'ready' ? (
-          <FeatureLoadingState feature="监控数据" state={featureLoadState.monitor} onRetry={() => retryFeature('monitor')}/>
+        {withMonitorTools && !monitorReady ? (
+          <WorkspaceLoad view={activeView} feature={viewMeta.title} state={featureLoadState.monitor} onRetry={() => retryFeature('monitor')}/>
         ) : activeView === 'products' ? (
-          <ProductOverviewView items={items} shops={shops} stableOrder={stableItemOrder} busy={monitorBusy} selectedId={selectedId} onSelect={setSelectedId} onOpenDetail={openProductDetail} onBuy={oneClickBuy} onAdd={addToCart} onDirect={openDirectProduct} onRefresh={canManageMonitor && !batchVerificationPending ? fetchOne : null}/>
+          <ProductOverviewView playable={playable} decoration={appearance.current.decoration} items={items} shops={shops} stableOrder={stableItemOrder} busy={monitorBusy}
+            selectedId={selectedId} onOpenDetail={openProductDetail} onBuy={oneClickBuy} onAdd={addToCart} onDirect={openDirectProduct}
+            shoppingList={{cart, lines, line, onChoose:chooseItem, totalCart, estimatedTotal, setQuantity,
+              onRemove:id => setCart(current => current.filter(entry => entry.watch_id !== id)),
+              profile:checkoutProfile, reviewing:busy.checkout || busy.officialOrder,
+              onReview:prepareCheckout,
+            }}
+            onRefresh={canManageMonitor && !batchVerificationPending ? fetchOne : null} onDrawer={openOverview} drawerOpen={overviewOpen}
+            onTheme={appearance.open} onRefreshAll={canManageMonitor ? fetchAll : null}
+            refreshLabel={refreshLabel} refreshing={shopSyncBusy}/>
         ) : activeView === 'monitor' ? (
-          <>
-            {canManageMonitor && <form className="watch-composer" onSubmit={addWatch}>
-              <div className="composer-title"><div className="section-icon">{sourceMode === 'shop' ? <Store size={17}/> : <BellRing size={17}/>}</div><div><h2>添加监控</h2><div className="source-segment"><button type="button" className={sourceMode === 'shop' ? 'active' : ''} onClick={() => changeSourceMode('shop')}><Store size={13}/>整店</button><button type="button" className={sourceMode === 'item' ? 'active' : ''} onClick={() => changeSourceMode('item')}><Package size={13}/>单商品</button></div></div></div>
+          <AtlasProvider className="atlas-monitor-page ms-studio">
+            {canManageMonitor && <form className="watch-composer atlas-monitor-composer" onSubmit={addWatch}>
+              <AtlasLead/>
+              <div className="composer-title">
+                <div className="ms-compose-id"><BellRing size={16}/><h2>添加监控</h2></div>
+                <AtlasSegments variant="switch" label="添加监控类型" value={sourceMode} onChange={changeSourceMode}
+                  options={[{value:'shop',label:'整店',icon:Store},{value:'item',label:'单商品',icon:Package}]}/>
+              </div>
               <div className={`composer-fields ${sourceMode === 'shop' ? 'shop-mode' : ''}`}>
                 <label className="url-field"><span>{sourceMode === 'shop' ? '店铺链接' : '商品链接'}</span><div><Link2 size={16}/><input value={url} onChange={event => changeSourceUrl(event.target.value)} placeholder={sourceMode === 'shop' ? '粘贴店铺链接' : '粘贴商品链接'} required spellCheck="false"/></div></label>
                 <label><span>备注</span><input value={name} onChange={event => setName(event.target.value)} placeholder="可选"/></label>
-                {sourceMode === 'shop' && <label className="shop-category-field"><span>{shopCategoryState.token ? `商品分类 · ${shopCategoryState.token}` : '商品分类'}</span><div className="shop-category-control"><select value={categoryId} onChange={event => setCategoryId(event.target.value)} aria-label="选择店铺商品分类" title={shopCategoryState.error || '按店铺公开分类选择同步范围'}><option value="">{shopCategoryState.loading ? '正在读取分类…' : shopCategoryState.error ? '全部分类（读取失败，可重试）' : shopCategoryState.token && !shopCategoryState.categories.length ? '全部分类（暂无子分类）' : '全部分类'}</option>{shopCategoryState.categories.map(category => <option value={category.id} key={category.id}>{category.name} · ID {category.id}{category.goods_count ? ` · ${category.goods_count} 件` : ''}</option>)}</select>{shopCategoryState.loading && <RefreshCw className="category-loading spin" size={14}/>} {shopCategoryState.error && <button type="button" className="icon-button category-retry" aria-label="重新读取店铺分类" title="重新读取店铺分类" onClick={() => setShopCategoryRetry(value => value + 1)}><RefreshCw size={14}/></button>}</div></label>}
-                {sourceMode === 'shop' && <label><span>商品类型</span><select value={goodsType} onChange={event => setGoodsType(event.target.value)}>{SHOP_GOODS_TYPES.map(option => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>}
-                <label><span>监控频率</span><select value={intervalSeconds} onChange={event => setIntervalSeconds(Number(event.target.value))}>{MONITOR_INTERVAL_OPTIONS.map(seconds => <option value={seconds} key={seconds}>{intervalOptionLabel(seconds)}</option>)}</select></label>
-                <button className="button primary" disabled={batchVerificationPending || busy.add || shopSyncBusy}><Plus size={16}/>{busy.add ? '正在同步' : sourceMode === 'shop' ? '同步店铺' : '开始监控'}</button>
+                {sourceMode === 'shop' && <CategoryChoice state={shopCategoryState} value={categoryId} onChange={setCategoryId}
+                  onRetry={() => setShopCategoryRetry(value => value + 1)}/>}
+                {sourceMode === 'shop' && <label><span>商品类型</span>
+                  <AtlasSelect label="商品类型" value={goodsType} options={SHOP_GOODS_TYPES} onChange={setGoodsType}/>
+                </label>}
+                <label><span>监控频率</span>
+                  <AtlasSelect label="监控频率" value={intervalSeconds} options={INTERVAL_CHOICES} onChange={setIntervalSeconds}/>
+                </label>
+                <AtlasCharge type="submit" disabled={batchVerificationPending || busy.add || shopSyncBusy}><Plus size={16}/>{busy.add ? '正在同步' : sourceMode === 'shop' ? '同步店铺' : '开始监控'}</AtlasCharge>
               </div>
             </form>}
 
-            {!!shops.length && <section className={`shop-overview ${canManageMonitor ? '' : 'readonly-mode'}`}>
-              <div className="section-heading"><div><h2>店铺汇总</h2><p>店铺接口按设定频率分页同步</p></div>{shopFilter && <button className="clear-filter" onClick={() => { setShopFilter(null); setCheckedIds([]); }}><X size={13}/>显示全部商品</button>}</div>
-              <div className="monitor-filter-bar shop-filter-bar">
-                <label className="monitor-search"><Search size={15}/><input value={shopQuery} onChange={event => setShopQuery(event.target.value)} placeholder="搜索店铺名称、Token 或分类" aria-label="搜索店铺"/></label>
-                <label className="monitor-filter-select"><Filter size={14}/><select value={shopStatusFilter} onChange={event => setShopStatusFilter(event.target.value)} aria-label="筛选店铺状态"><option value="all">全部店铺</option><option value="enabled">运行中</option><option value="paused">已暂停</option><option value="error">同步异常</option></select></label>
-                <span className="monitor-result-count">{filteredShops.length} / {shops.length}</span>
-                {(shopQuery || shopStatusFilter !== 'all') && <IconButton label="清除店铺筛选" onClick={() => { setShopQuery(''); setShopStatusFilter('all'); }}><X size={14}/></IconButton>}
-              </div>
-              {canManageMonitor && <div className="shop-batch-toolbar">
-                <label className="shop-select-all"><input className="select-checkbox" type="checkbox" checked={allVisibleShopsChecked} onChange={toggleAllVisibleShops} disabled={!filteredShops.length} aria-label="全选当前店铺"/><span>全选当前结果</span></label>
-                <div className="shop-batch-actions">
-                  <span>{validCheckedShopIds.length ? `已选 ${validCheckedShopIds.length} 个店铺` : '尚未选择店铺'}</span>
-                  <span className="shop-sync-policy"><Clock3 size={12}/>相邻间隔 {shopBatchSyncIntervalLabel(shopBatchSyncIntervalSeconds)}</span>
-                  {validCheckedShopIds.length > 0 && <IconButton label="取消选择店铺" onClick={() => setCheckedShopIds([])}><X size={14}/></IconButton>}
-                  <button className="button secondary" onClick={syncAllShops} disabled={batchVerificationPending || shopSyncBusy || !enabledShops.length}><RefreshCw size={14} className={busy.shopBatchSync ? 'spin' : ''}/>{busy.shopBatchSync ? '正在逐店同步' : '同步全部店铺'}</button>
-                  <button className="button secondary" onClick={() => batchVerificationPending ? completeBrowserVerificationBatch() : startBrowserVerificationBatch()} disabled={shopSyncBusy || busy.verificationBatch || (!batchVerificationPending && !wafShopIds.length)} title={batchVerificationPending ? '立即检查浏览器验证状态' : '使用共享浏览器会话验证所有 WAF 店铺'}>
-                    <ShieldCheck size={14} className={busy.verificationBatch ? 'spin' : ''}/>{batchVerificationPending ? `立即检查 ${verificationBatch.completed}/${verificationBatch.total}` : `验证全部 WAF${wafShopIds.length ? ` (${wafShopIds.length})` : ''}`}
-                  </button>
-                  <button className="button danger-button" onClick={removeCheckedShops} disabled={batchVerificationPending || shopSyncBusy || !validCheckedShopIds.length || busy.shopBatchDelete}><Trash2 size={14}/>{busy.shopBatchDelete ? '正在删除' : '批量删除'}</button>
-                </div>
-              </div>}
+            {!!shops.length && <MonitorSources panel={shopPanel} shops={shops} filtered={filteredShops}
+              query={shopQuery} onQuery={setShopQuery} status={shopStatusFilter} onStatus={setShopStatusFilter}
+              shopFilter={shopFilter} onFilter={value=>{setShopFilter(value);setCheckedIds([]);}}
+              Interval={MonitorIntervalSelect} needsVerification={needsBrowserVerification}
+              describe={{type:shopGoodsTypeLabel, category:shopCategoryLabel}}
+              actions={canManageMonitor ? {
+                busy, pending:batchVerificationPending, syncing:shopSyncBusy, interval:shopBatchSyncIntervalSeconds,
+                waf:wafShopIds.length, enabled:enabledShops.length, progress:verificationBatch.completed+'/'+verificationBatch.total,
+                allChecked:allVisibleShopsChecked, mixed:visibleCheckedShopIds.length > 0 && !allVisibleShopsChecked,
+                selected:validCheckedShopIds, toggleOne:toggleShopChecked,
+                toggleAll:toggleAllVisibleShops, clear:()=>setCheckedShopIds([]),
+                verify:()=>batchVerificationPending ? completeBrowserVerificationBatch() : startBrowserVerificationBatch(),
+                completeBrowserVerification, startBrowserVerification, verificationShopId,
+                syncAllShops, fetchShop, updateShop, removeShop, removeCheckedShops,
+              } : null}>
               {canManageMonitor && shopBatchBusy && <div className="shop-sync-progress" role="status" aria-live="polite"><span className="shop-sync-progress-icon"><RefreshCw size={15} className="spin"/></span><div><strong>{busy.fetchAll ? '正在逐店同步并刷新独立商品' : '正在同步全部店铺'}</strong><small>{enabledShops.length} 个启用店铺将串行处理，相邻店铺至少等待 {shopBatchSyncIntervalSeconds} 秒</small></div><em>间隔 {shopBatchSyncIntervalLabel(shopBatchSyncIntervalSeconds)}</em></div>}
               {canManageMonitor && batchVerificationPending && <div className="shop-verification-banner"><ShieldCheck size={15}/><span>浏览器：{verificationBatch.browser || '自动选择'} · {shopWafProxyLabel(verificationBatch.proxy_mode)}，当前店铺 {verificationBatch.current_shop_id || '--'}；验证通过后自动继续，剩余 {verificationBatch.pending_shop_ids?.length || 0} 个</span><button className="button primary" onClick={completeBrowserVerificationBatch} disabled={shopSyncBusy || busy.verificationBatch}><Check size={14}/>立即检查</button></div>}
-              <div className="shop-list">{!filteredShops.length ? <div className="monitor-filter-empty"><Store size={20}/><span>没有符合条件的店铺</span></div> : filteredShops.map(shop => <div className={`shop-row ${shopFilter === shop.id ? 'selected' : ''} ${checkedShopIds.includes(shop.id) ? 'checked' : ''}`} key={shop.id}>
-                {canManageMonitor && <label className="check-wrap shop-select-cell" title={`选择店铺：${shop.name || shop.token}`} onClick={event => event.stopPropagation()}><input className="select-checkbox" type="checkbox" checked={checkedShopIds.includes(shop.id)} onChange={() => toggleShopChecked(shop.id)} aria-label={`选择店铺：${shop.name || shop.token}`}/></label>}
-                <button className="shop-main" onClick={() => { setShopFilter(current => current === shop.id ? null : shop.id); setCheckedIds([]); }}>
-                  <span className="shop-icon"><Store size={18}/></span><span><strong>{shop.name || shop.token}</strong><small>{shop.token} · {shopGoodsTypeLabel(shop.goods_type)} · {shopCategoryLabel(shop)}</small></span>
-                </button>
-                <div className="shop-stat"><span>商品</span><strong>{shop.product_count}</strong></div>
-                <div className="shop-stat"><span>在售</span><strong className="positive">{shop.on_sale_count}</strong></div>
-                <div className="shop-stat"><span>已知库存</span><strong>{shop.total_stock ?? '--'}</strong><small>{shop.known_stock_count}/{shop.product_count} 项公开</small></div>
-                <div className="shop-time" title={shop.last_attempt?.error || ''}><span className={`pill ${shop.last_attempt?.status === 'error' ? 'error' : 'live'}`}>{needsBrowserVerification(shop) ? '需要验证' : shop.last_attempt?.status === 'error' ? '同步异常' : '已同步'}</span><small>{compactTime(shop.last_attempt?.fetched_at)}</small></div>
-                {canManageMonitor && <><MonitorIntervalSelect value={shop.interval_seconds} label={`修改${shop.name || shop.token}监控频率`} caption="监控频率" disabled={batchVerificationPending || shopSyncBusy || busy[`shop-save-${shop.id}`]} onChange={value => updateShop(shop, {interval_seconds: value})}/>
-                <button className={`switch ${shop.enabled ? 'on' : ''}`} role="switch" aria-checked={shop.enabled} title={shop.enabled ? '暂停店铺监控' : '开启店铺监控'} disabled={batchVerificationPending || shopSyncBusy || busy[`shop-save-${shop.id}`]} onClick={() => updateShop(shop, {enabled: !shop.enabled})}><span/></button>
-                <div className="row-actions">{needsBrowserVerification(shop) && (verificationShopId === shop.id ? <IconButton label="立即检查验证状态" tone="verify" onClick={() => completeBrowserVerification(shop)} disabled={shopSyncBusy || busy.verificationBatch || busy[`verify-${shop.id}`]}><ShieldCheck size={15} className={busy[`verify-${shop.id}`] ? 'spin' : ''}/></IconButton> : <IconButton label={batchVerificationPending ? '已有浏览器验证正在进行' : '打开浏览器验证'} tone="verify" onClick={() => startBrowserVerification(shop)} disabled={batchVerificationPending || shopSyncBusy || busy.verificationBatch || busy[`verify-${shop.id}`]}><ArrowUpRight size={15} className={busy[`verify-${shop.id}`] ? 'spin' : ''}/></IconButton>)}<IconButton label="同步店铺" onClick={() => fetchShop(shop.id)} disabled={batchVerificationPending || shopSyncBusy || busy[`shop-${shop.id}`]}><RefreshCw size={15} className={busy[`shop-${shop.id}`] ? 'spin' : ''}/></IconButton><IconButton label="删除店铺监控" tone="danger" onClick={() => removeShop(shop)} disabled={batchVerificationPending || shopSyncBusy}><Trash2 size={15}/></IconButton></div></>}
-              </div>)}</div>
-            </section>}
+            </MonitorSources>}
 
             <div className="content-layout">
-              <section className="monitor-panel">
-                <div className="section-heading"><div><h2>{shopFilter ? `${shops.find(shop => shop.id === shopFilter)?.name || '店铺'}商品` : '商品目录'}</h2><p>{filteredProductItems.length ? `最近状态已同步，共 ${filteredProductItems.length} 项${productTotalPages > 1 ? `，当前第 ${productPage} / ${productTotalPages} 页` : ''}` : shopScopedItems.length ? '没有符合当前搜索和筛选条件的商品' : '添加商品或同步店铺后会显示在这里'}</p></div><span className="count-badge">{filteredProductItems.length}</span></div>
+              <section className="monitor-panel atlas-monitor-board" ref={productPanel} tabIndex={-1} aria-label="监控商品目录">
+                <AtlasLead/>
+                <div className="section-heading">
+                  <div className="ms-block-title"><Package size={18}/><h2>{shopFilter ? `${shops.find(shop => shop.id === shopFilter)?.name || '店铺'}商品` : '商品目录'}</h2>
+                    <strong>{filteredProductItems.length}</strong><small>WATCH LIST</small>
+                  </div>
+                  {shopFilter && <button className="clear-filter" onClick={() => { setShopFilter(null); setCheckedIds([]); }}><X size={13}/>全部店铺</button>}
+                </div>
                 <div className="monitor-filter-bar product-filter-bar">
-                  <label className="monitor-search"><Search size={15}/><input value={productQuery} onChange={event => setProductQuery(event.target.value)} placeholder="搜索商品、店铺或链接" aria-label="搜索监控商品"/></label>
-                  <label className="monitor-filter-select"><SlidersHorizontal size={14}/><select value={productStatusFilter} onChange={event => setProductStatusFilter(event.target.value)} aria-label="筛选商品状态"><option value="all">全部商品</option><option value="enabled">监控中</option><option value="paused">已暂停</option><option value="in_stock">有货</option><option value="out_of_stock">缺货</option><option value="error">抓取异常</option></select></label>
+                  <AtlasSuggest label="搜索监控商品" placeholder="搜索商品、店铺或链接" choices={shopScopedItems.map(item=>item.latest?.title || item.name)} value={productQuery} onChange={setProductQuery}/>
+                  <AtlasSelect className="ms-status" label="筛选商品状态" icon={<SlidersHorizontal size={16}/>}
+                    value={productStatusFilter} options={PRODUCT_STATES} onChange={setProductStatusFilter}/>
                   <span className="monitor-result-count">{filteredProductItems.length} / {shopScopedItems.length}</span>
                   {(productQuery || productStatusFilter !== 'all') && <IconButton label="清除商品筛选" onClick={() => { setProductQuery(''); setProductStatusFilter('all'); }}><X size={14}/></IconButton>}
                 </div>
-                {canManageMonitor && visibleCheckedIds.length > 0 && <div className="batch-toolbar"><span>已选 {visibleCheckedIds.length} 项</span><div><button className="button preorder-button" onClick={openPreorder} disabled={batchVerificationPending || shopSyncBusy || busy.preorderRefresh}><Clock3 size={14}/>{busy.preorderRefresh ? '正在同步库存' : '设置预购'}</button><button className="button secondary" onClick={() => copyLinks(visibleItems.filter(item => visibleCheckedIds.includes(item.id)))}><Clipboard size={14}/>复制链接</button><button className="button danger-button" onClick={removeChecked} disabled={batchVerificationPending || shopSyncBusy || busy.batchDelete}><Trash2 size={14}/>{busy.batchDelete ? '正在移除' : '移出本地目录'}</button></div></div>}
                  {!!displayedPreorders.length && <div className="preorder-list" aria-label="自动预购任务">{displayedPreorders.map(preorder => <div className={`preorder-row ${preorder.status}`} key={preorder.id}><span className="preorder-icon"><Clock3 size={15}/></span><div className="preorder-copy"><strong>{preorder.title}</strong><small>目标 {preorder.quantity} 件 · 每 {intervalLabel(preorder.interval_seconds)} 检查 · 当前库存 {preorder.stock_label}</small>{preorder.last_error && <small className="negative">{preorder.last_error}</small>}</div><span className={`pill ${preorder.status === 'triggered' ? 'live' : preorder.status === 'error' ? 'error' : 'neutral'}`}>{preorder.status === 'watching' ? '预购监控中' : preorder.status === 'processing' ? '正在创建订单' : preorder.status === 'triggered' ? '支付链接已创建' : '预购失败'}</span>{preorder.payment_url ? <a className="button official preorder-pay-link" href={preorder.payment_url} target="_blank" rel="noreferrer"><ArrowUpRight size={14}/>打开支付链接</a> : preorder.status === 'watching' || preorder.status === 'error' ? <IconButton label="停止自动预购" tone="danger" onClick={() => cancelPreorder(preorder)}><X size={15}/></IconButton> : <span/>}</div>)}</div>}
-                <div className="table-head">{canManageMonitor ? <label className="check-wrap" title="全选当前页"><input className="select-checkbox" type="checkbox" checked={allVisibleChecked} onChange={toggleAllVisible}/></label> : <span/>}<span>商品</span><span>价格</span><span>库存 / 状态</span><span>监控频率</span><span>操作</span></div>
+                <div className="table-head">
+                  {canManageMonitor ? <AtlasCheckbox label="全选当前页" checked={allVisibleChecked} disabled={!visibleItems.length}
+                    mixed={!allVisibleChecked && visibleCheckedIds.length > 0} onChange={toggleAllVisible}/> : <span/>}
+                  {canManageMonitor && visibleCheckedIds.length ? <div className="ms-batch" role="group" aria-label="已选商品操作">
+                    <strong role="status">已选 {visibleCheckedIds.length} 项</strong>
+                    <button type="button" className="ms-clear" aria-label="取消本页选择"
+                      onClick={() => setCheckedIds(current => current.filter(id => !visibleCheckedIds.includes(id)))}><X size={14}/><span>取消选择</span></button>
+                    <button type="button" className="ms-preorder" aria-label={busy.preorderRefresh ? '正在同步库存' : '设置预购'}
+                      onClick={openPreorder} disabled={batchVerificationPending || shopSyncBusy || busy.preorderRefresh}>
+                      <Clock3 size={15}/><span>{busy.preorderRefresh ? '正在同步库存' : '设置预购'}</span>
+                    </button>
+                    <button type="button" aria-label="复制链接" onClick={() => copyLinks(visibleItems.filter(item => visibleCheckedIds.includes(item.id)))}>
+                      <Clipboard size={15}/><span>复制链接</span>
+                    </button>
+                    <button type="button" className="ms-danger" aria-label={busy.batchDelete ? '正在移除' : '移出本地目录'}
+                      onClick={removeChecked} disabled={batchVerificationPending || shopSyncBusy || busy.batchDelete}>
+                      <Trash2 size={15}/><span>{busy.batchDelete ? '正在移除' : '移出本地目录'}</span>
+                    </button>
+                  </div> : <><span>商品</span><span>价格</span><span>库存 / 状态</span><span>监控频率</span><span>操作</span></>}
+                </div>
                 <div className="product-list">
-                  {!visibleItems.length ? <div className="empty-state"><Package size={28}/><strong>{shopScopedItems.length ? '没有匹配的商品' : '暂无商品数据'}</strong><span>{shopScopedItems.length ? '调整搜索词或状态筛选后重试' : '在上方添加店铺或商品链接'}</span></div> : visibleItems.map(item => (
+                  {!visibleItems.length ? <div className="empty-state">
+                    <AtlasBlank kind={shopScopedItems.length ? (normalizedProductQuery ? 'search' : 'filter')
+                      : shops.length || items.length ? 'catalog' : 'watchlist'} size={176}/>
+                    <strong>{shopScopedItems.length ? '没有匹配的商品' : '暂无商品数据'}</strong>
+                    <span>{shopScopedItems.length ? '调整搜索词或状态筛选后重试' : '在上方添加店铺或商品链接'}</span>
+                  </div> : visibleItems.map(item => (
                     <div className={`product-row ${selectedId === item.id ? 'selected' : ''} ${checkedIds.includes(item.id) ? 'checked' : ''}`} key={item.id} onClick={() => openProductDetail(item.id)}>
-                      {canManageMonitor ? <label className="check-wrap checkbox-cell" title="选择商品" onClick={event => event.stopPropagation()}><input className="select-checkbox" type="checkbox" checked={checkedIds.includes(item.id)} onChange={() => toggleChecked(item.id)}/></label> : <span className="checkbox-cell" aria-hidden="true"/>}
-                      <div className="product-cell"><ProductImage item={item}/><div className="product-copy"><strong>{item.latest?.title || item.name || '等待首次抓取'}</strong><span>{item.shops?.length ? `${item.shops[0].name || item.shops[0].token} · ${item.url}` : item.name && item.latest ? item.name : item.url}</span><small>{compactTime(item.last_attempt?.fetched_at)}</small></div></div>
+                      {canManageMonitor ? <AtlasCheckbox className="checkbox-cell" label={`选择商品：${item.latest?.title || item.name || item.id}`}
+                        checked={checkedIds.includes(item.id)} onChange={() => toggleChecked(item.id)}/> : <span className="checkbox-cell" aria-hidden="true"/>}
+                      <button type="button" className="product-cell" aria-label={`查看商品详情：${item.latest?.title || item.name || item.url}`}><ProductImage item={item}/><div className="product-copy"><strong>{item.latest?.title || item.name || '等待首次抓取'}</strong><span>{item.shops?.length ? `${item.shops[0].name || item.shops[0].token} · ${item.url}` : item.name && item.latest ? item.name : item.url}</span><small>{compactTime(item.last_attempt?.fetched_at)}</small></div></button>
                       <div className="price-cell"><strong>{money(item.latest?.price)}</strong>{item.price_changed && <span className="change-flag">有变化</span>}</div>
-                      <div className="state-cell"><StatusPill item={item}/><small>{itemStockLabel(item)}</small>{preorderByWatch.get(item.id)?.status === 'watching' && <small className="preorder-state">自动预购 {preorderByWatch.get(item.id).quantity} 件</small>}</div>
-                      <div className="monitor-cell" onClick={event => event.stopPropagation()}>{canManageMonitor ? <><button className={`switch ${itemMonitoringEnabled(item) ? 'on' : ''}`} role="switch" aria-checked={itemMonitoringEnabled(item)} title={item.shops?.length ? '由所属店铺统一控制' : item.enabled ? '暂停自动监控' : '开启自动监控'} disabled={batchVerificationPending || shopSyncBusy || busy[`watch-save-${item.id}`] || !!item.shops?.length} onClick={() => updateWatch(item, {enabled: !item.enabled})}><span/></button><MonitorIntervalSelect value={item.interval_seconds} label={`修改${item.latest?.title || item.name || '商品'}监控频率`} disabled={batchVerificationPending || shopSyncBusy || busy[`watch-save-${item.id}`] || !!item.shops?.length} onChange={value => updateWatch(item, {interval_seconds: value})}/><small>{item.shops?.length ? '跟随店铺' : '独立设置'}</small></> : <small>只读</small>}</div>
-                      <div className="row-actions" onClick={event => event.stopPropagation()}>
+                      <div className="state-cell">
+                        <StatusPill item={item}/>
+                        {!itemIsUnlisted(item) && <small>{itemStockLabel(item)}</small>}
+                        {preorderByWatch.get(item.id)?.status === 'watching' && <small className="preorder-state">自动预购 {preorderByWatch.get(item.id).quantity} 件</small>}
+                      </div>
+                      <div className="monitor-cell" onClick={event => event.stopPropagation()}>
+                        {canManageMonitor ? <>
+                          <AtlasSwitch checked={!!itemMonitoringEnabled(item)} label={item.shops?.length ? '由所属店铺统一控制' : item.enabled ? '暂停自动监控' : '开启自动监控'}
+                            disabled={batchVerificationPending || shopSyncBusy || busy[`watch-save-${item.id}`] || !!item.shops?.length}
+                            onChange={enabled=>updateWatch(item, {enabled})}/>
+                          <MonitorIntervalSelect value={item.interval_seconds} label={`修改${item.latest?.title || item.name || '商品'}监控频率`}
+                            disabled={batchVerificationPending || shopSyncBusy || busy[`watch-save-${item.id}`] || !!item.shops?.length}
+                            onChange={value => updateWatch(item, {interval_seconds: value})}/>
+                          <small>{item.shops?.length ? '跟随店铺' : '独立设置'}</small>
+                        </> : <small>只读</small>}
+                      </div>
+                      <div className="row-actions ms-commands" role="group" aria-label="商品操作" onClick={event => event.stopPropagation()}>
                         {canManageMonitor && <IconButton label={item.shops?.length ? '同步所属店铺库存' : '立即抓取'} onClick={() => fetchOne(item.id)} disabled={batchVerificationPending || shopSyncBusy || busy[`fetch-${item.id}`]}><RefreshCw size={15} className={busy[`fetch-${item.id}`] ? 'spin' : ''}/></IconButton>}
-                        <IconButton label="复制商品链接" onClick={() => copyLinks([item])}><Clipboard size={15}/></IconButton>
                         <IconButton label="加入购买清单" onClick={() => addToCart(item)} disabled={!itemPurchasable(item)}><ShoppingBag size={15}/></IconButton>
-                        <IconButton label="使用已保存配置一键购买" tone="buy" onClick={() => oneClickBuy(item)} disabled={!itemPurchasable(item) || busy[`buy-${item.id}`]}><Zap size={15} className={busy[`buy-${item.id}`] ? 'spin' : ''}/></IconButton>
-                        {canManageMonitor && <IconButton label="删除监控" tone="danger" onClick={() => removeWatch(item)} disabled={batchVerificationPending || shopSyncBusy}><Trash2 size={15}/></IconButton>}
+                        <IconButton label="按起购量一键购买" tone="buy" onClick={() => oneClickBuy(item)} disabled={!itemPurchasable(item) || busy.checkout || busy.officialOrder}><Zap size={15} className={busy[`buy-${item.id}`] ? 'spin' : ''}/></IconButton>
+                        <AtlasMore iconOnly label={`更多商品操作：${item.latest?.title || item.name || item.id}`} items={[
+                          {label:'查看详情',icon:<PanelRight/>,onClick:()=>openProductDetail(item.id)},
+                          {label:'查看价格记录',icon:<BarChart3/>,onClick:()=>{setSelectedId(item.id);setHistoryPage(1);switchView('history');}},
+                          {label:'复制商品链接',icon:<Clipboard/>,onClick:()=>copyLinks([item])},
+                          ...(canManageMonitor ? [{label:'删除监控',icon:<Trash2/>,danger:true,disabled:batchVerificationPending || shopSyncBusy,onClick:()=>removeWatch(item)}] : []),
+                        ]}/>
                       </div>
                     </div>
                   ))}
                 </div>
-                <ProductPagination page={productPage} pageCount={productTotalPages} pageSize={productPageSize} total={filteredProductItems.length} onPageChange={setProductPage} onPageSizeChange={changeProductPageSize}/>
+                <AtlasPagination page={productPage} pageCount={productTotalPages} pageSize={productPageSize} total={filteredProductItems.length} onPageChange={setProductPage} onPageSizeChange={changeProductPageSize}/>
 
               </section>
 
-              <PurchasePanel items={items} cart={cart} setCart={setCart} totalCart={totalCart} estimatedTotal={estimatedTotal} setQuantity={setQuantity} contact={contact} setContact={setContact} saveCheckout={saveCheckout} queryPassword={queryPassword} setQueryPassword={setQueryPassword} passwordVisible={passwordVisible} setPasswordVisible={setPasswordVisible} paymentChannel={paymentChannel} setPaymentChannel={setPaymentChannel} couponCode={couponCode} setCouponCode={setCouponCode} checkoutStorageMode={checkoutStorageMode} setCheckoutStorageMode={setCheckoutStorageMode} prepareCheckout={prepareCheckout} busy={busy}/>
+              <PurchasePanel items={items} cart={cart} setCart={setCart} totalCart={totalCart} estimatedTotal={estimatedTotal}
+                setQuantity={setQuantity} profile={checkoutProfile} prepareCheckout={prepareCheckout} busy={busy}
+                lines={lines} line={line} onChoose={chooseItem}/>
             </div>
-          </>
+          </AtlasProvider>
+        ) : activeView === 'shopPrices' ? (
+          <ShopPrices items={items} shops={shops} online={serviceOnline} request={request} memory={marketMemory}
+            observations={marketObservations.current}
+            renderHeading={renderHeading} onJournal={id => {
+              const all = {query:'', startDate:'', endDate:'', status:'all', stock:'all'};
+              setHistoryFilters(all);
+              setHistoryRequestFilters(all);
+              setHistoryBusy(true);
+              setSelectedId(id);
+              setHistoryPage(1);
+              switchView('history');
+            }}/>
         ) : activeView === 'history' ? (
-          <HistoryView
+          <PriceJournal renderHeading={signal => renderHeading(marketMemory.current?.back ? {...signal,
+            action:{label:'返回店铺行情', onClick:() => switchView('shopPrices')}} : signal)} filtersPending={historyFilters !== historyRequestFilters}
             items={items}
             selectedId={selectedId}
             onSelect={setSelectedId}
-            history={history}
-            trend={historyTrend}
-            meta={historyMeta}
+            history={historyMeta.scope === 'journal' ? history : []}
+            trend={historyMeta.scope === 'journal' ? historyTrend : []}
+            meta={historyMeta.scope === 'journal' ? historyMeta : {total:0,stats:{}}}
             filters={historyFilters}
             onFiltersChange={setHistoryFilters}
             onResetFilters={resetHistoryFilters}
             page={historyPage}
             pageSize={historyPageSize}
-            onPageChange={setHistoryPage}
+            onPageChange={changeHistoryPage}
             onPageSizeChange={changeHistoryPageSize}
-            busy={historyBusy}
+            busy={historyBusy || (!!selectedId && historyMeta.scope !== 'journal')}
           />
         ) : activeView === 'orders' ? (
-          <React.Suspense fallback={<FeatureLoadingState feature="订单查询界面" state={{status: 'loading'}}/>}>
-            <OrderQueryView request={request} notify={notify} initialKeywords={savedCheckout.contact} checkoutProfile={savedCheckout} onSaveCheckout={async profile => { try { const saved = await persistCheckout(profile); notify(saved.storage_mode === 'browser' ? '购买配置已保存到浏览器缓存' : '购买配置已保存到本机'); } catch (error) { notify(error.message, 'error'); throw error; } }}/>
-          </React.Suspense>
+            <OrderQueryView renderHeading={renderHeading} request={request} notify={notify} initialKeywords={savedCheckout.contact} checkoutProfile={savedCheckout} onSaveCheckout={async profile => { try { const saved = await persistCheckout(profile); notify(saved.storage_mode === 'browser' ? '购买配置已保存到浏览器缓存' : '购买配置已保存到本机'); } catch (error) { notify(error.message, 'error'); throw error; } }}/>
         ) : activeView === 'settings' ? (
-          <SettingsView request={request} user={sessionUser} mode={authMode} notify={notify} onModeChange={onModeChange} onSystemUpdated={system => setShopBatchSyncIntervalSeconds(normalizeShopBatchSyncInterval(system?.shop_batch_sync_interval_seconds))} onPasswordChanged={onLogout}/>
+          <SettingsView renderHeading={renderHeading} initialTab={settingsTab} appearance={appearance} request={request} user={sessionUser} mode={authMode} notify={notify} onModeChange={onModeChange} onSystemUpdated={system => setShopBatchSyncIntervalSeconds(normalizeShopBatchSyncInterval(system?.shop_batch_sync_interval_seconds))} onPasswordChanged={onLogout}/>
         ) : activeView === 'reclaim' ? featureLoadState.reclaim.status !== 'ready' ? (
-          <FeatureLoadingState feature="401 找回" state={featureLoadState.reclaim} onRetry={() => retryFeature('reclaim')}/>
+          <WorkspaceLoad view="reclaim" feature="401 找回 · 一键复活" state={featureLoadState.reclaim} onRetry={() => retryFeature('reclaim')}/>
         ) : (
-          <React.Suspense fallback={<FeatureLoadingState feature="401 找回界面" state={{status: 'loading'}}/>}>
-            <ReclaimView config={redeemConfig} setConfig={setRedeemConfig} cardCodes={cardCodes} setCardCodes={setCardCodes} result={reclaimResult} busy={reclaimBusy} onSave={saveRedeemConfig} onRun={runReclaim} onRetry={retryLegacyReclaim} onDownload={downloadReclaimed} canConfigure={canManageMonitor} canImport={canUseSub2Api} onImport={() => { setSub2apiSection(DEFAULT_SUB2API_SECTION); switchView('sub2api'); if (reclaimPayload) { setSub2apiPayload(reclaimPayload); setSub2apiFileName('找回结果.json'); } }}/>
-          </React.Suspense>
+            <ReclaimView request={request} renderHeading={renderHeading} accounts={reviveAccounts} summary={reviveSummary}
+              loading={reviveLoading} busy={reviveBusy} result={reviveResult}
+              onlyError={reviveOnlyError} onOnlyErrorChange={setReviveOnlyError}
+              selected={reviveSelected} onSelectedChange={setReviveSelected}
+              onRefresh={() => loadReviveAccounts()} onReviveOne={reviveOne} onReviveBatch={reviveBatch}
+              config={sub2apiConfig} canConfigure={canManageMonitor}
+              onOpenSettings={() => { setSub2apiSection('config'); switchView('sub2api'); }}/>
         ) : featureLoadState.sub2api.status !== 'ready' ? (
-          <FeatureLoadingState feature="Sub2API" state={featureLoadState.sub2api} onRetry={() => retryFeature('sub2api')}/>
+          <WorkspaceLoad view="sub2api" feature="Sub2API" state={featureLoadState.sub2api} onRetry={() => retryFeature('sub2api')}/>
         ) : (
-          <React.Suspense fallback={<FeatureLoadingState feature="Sub2API 界面" state={{status: 'loading'}}/>}>
-             <Sub2ApiView
-             canUseReclaim={canUseReclaim} canUseImport={canUseSub2Api} canConfigure={canManageMonitor}
+             <Sub2ApiView renderHeading={cardsView ? renderHeading : undefined}
+             canUseReclaim={canUseReclaim} canUseImport={canUseSub2Api} canConfigure={canManageMonitor} canMigrate={admin}
              section={sub2apiSection} onSectionChange={switchSub2ApiSection}
             config={sub2apiConfig} setConfig={setSub2apiConfig} adminKey={sub2apiAdminKey} setAdminKey={setSub2apiAdminKey}
+            onSaveConnection={saveSub2ApiConnection} connectionLocked={accountActionRunning || savingConnection || !!sub2apiAccountDeleteConfirm}
             redeemConfig={redeemConfig} setRedeemConfig={setRedeemConfig} onSaveRedeem={saveRedeemConfig}
             cardCodes={sub2apiCardCodes} onCardCodes={setSub2apiCardCodes} cardMode={sub2apiCardMode} onCardMode={setSub2apiCardMode}
             cardBusy={sub2apiCardBusy} cardFlow={sub2apiCardFlow} onRunCardImport={runSub2ApiCardImport} onPushCards={pushStagedSub2ApiCards}
@@ -3656,33 +3342,51 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
             cardHistoryBusy={sub2apiCardHistoryBusy} cardHistoryActions={sub2apiCardHistoryActions} onRefreshCardHistory={() => loadSub2ApiCardHistory()}
             onRetryCardHistory={retrySub2ApiCardHistory} onDeleteCardHistory={deleteSub2ApiCardHistory} onCopyCardCode={copySub2ApiCardCode}
             fileName={sub2apiFileName} payload={sub2apiPayload} result={sub2apiResult} busy={sub2apiBusy}
+            jsonReading={sub2apiJsonReading} jsonSource={sub2apiJsonSources.current.get(sub2apiPayload)} jsonImportHistory={jsonImportHistory} jsonHistoryStored={jsonHistoryStored}
+            onPrepareJsonFiles={prepareLocalJsonImport}
              optionsBusy={sub2apiOptionsBusy} options={sub2apiOptions} proxyChoice={sub2apiProxyChoice} groupIds={sub2apiGroupIds}
              codexFingerprintMode={sub2apiCodexFingerprintMode} onCodexFingerprintMode={setSub2apiCodexFingerprintMode}
              cardProxyChoice={sub2apiCardAssignment.proxy_choice} cardGroupIds={sub2apiCardAssignment.group_ids} cardCodexFingerprintMode={sub2apiCardAssignment.codex_fingerprint_mode}
              onCardProxyChoice={changeSub2ApiCardProxy} onCardCodexFingerprintMode={changeSub2ApiCardFingerprint} onCardGroupsChange={changeSub2ApiCardGroups} onCardToggleGroup={toggleSub2ApiCardGroup}
              reclaimBusy={sub2apiReclaimBusy} reclaimResult={sub2apiReclaimResult} onReclaim401={reclaimSub2Api401} onRetry401={retrySub2Api401} retryBusy={sub2apiRetryBusy}
              automation={sub2apiAutomation} automationState={sub2apiAutomationState} automationRetryResult={sub2apiAutomationRetryResult} automationBusy={sub2apiAutomationBusy}
-             onAutomationChange={setSub2apiAutomation} onSaveAutomation={saveSub2ApiAutomation} onRunAutomation={runSub2ApiAutomation} onRetryAutomation={retrySub2ApiAutomation}
+             onAutomationChange={setSub2apiAutomation} onSaveAutomation={saveSub2ApiAutomation} onToggleAutomation={toggleSub2ApiAutomationEnabled} onRunAutomation={runSub2ApiAutomation} onRetryAutomation={retrySub2ApiAutomation}
+             onOpenRevive={() => switchView('reclaim')}
             onSave={saveSub2ApiConfig} onTest={testSub2Api} onLoadOptions={() => loadSub2ApiOptions()} onProxyChoice={changeSub2ApiProxy}
-            onToggleGroup={toggleSub2ApiGroup} onFile={parseSub2ApiFile} onFiles={loadSub2ApiFiles} onImport={() => importSub2Api()}
+            onToggleGroup={toggleSub2ApiGroup} onFile={parseSub2ApiFile} onFiles={loadSub2ApiFiles} onImport={() => importSub2Api(undefined, {recordJson:true})}
             accountsData={sub2apiAccounts} accountFilters={sub2apiAccountFilters} onAccountFiltersChange={setSub2apiAccountFilters}
             accountBusy={sub2apiAccountBusy} accountError={sub2apiAccountError} accountActions={sub2apiAccountActions} testedAccounts={sub2apiTestedAccounts} accountRefresh={sub2apiAccountRefresh}
-            onLoadAccounts={loadSub2ApiAccounts} onRefreshAllAccounts={refreshAllSub2ApiAccounts} onTestAccount={testSub2ApiAccount} onDeleteAccount={deleteSub2ApiAccount} onCopyAccountName={copySub2ApiAccountName} onManualReclaim={manualSub2ApiAccountReclaim}
+            onLoadAccounts={loadSub2ApiAccounts} onRefreshAllAccounts={refreshAllSub2ApiAccounts} onTestAccount={testSub2ApiAccount} onDeleteAccount={deleteSub2ApiAccount} onCopyAccountName={copySub2ApiAccountName}             onManualReclaim={manualSub2ApiAccountReclaim}
+            request={request}
+            notify={notify}
             />
-          </React.Suspense>
         )}
+        <TidemarkKeel />
       </main>
 
-      <ProductOverviewDrawer id="product-overview-drawer" open={overviewOpen} items={items} shops={shops} stableOrder={stableItemOrder} busy={monitorBusy} selectedId={selectedId} shopFilter={shopFilter} onClose={() => setOverviewOpen(false)} onSelect={setSelectedId} onOpenDetail={openProductDetail} onBuy={oneClickBuy} onAdd={addToCart} onDirect={openDirectProduct} onRefresh={canManageMonitor && !batchVerificationPending ? fetchOne : null} onShopFilter={value => { setShopFilter(value); setCheckedIds([]); }}/>
-      <ProductDetailDrawer open={detailOpen} item={selected} history={history} trend={historyTrend} historyTotal={historyMeta.total} priceDelta={selectedPriceDelta} lowestPrice={localLowestPrice} historyBusy={historyBusy} busy={monitorBusy} onClose={() => setDetailOpen(false)} onBuy={oneClickBuy} onAdd={addToCart} onRefresh={canManageMonitor && !batchVerificationPending ? fetchOne : null} onDirect={openDirectProduct}/>
+      <QuickOverviewDrawer id="product-overview-drawer" online={serviceOnline} open={overviewOpen} covered={detailOpen} items={items} shops={shops} stableOrder={stableItemOrder} busy={monitorBusy} selectedId={selectedId} shopFilter={shopFilter} onClose={() => setOverviewOpen(false)} onOpenDetail={openProductDetail} onBuy={oneClickBuy} onAdd={addToCart} onDirect={openDirectProduct} onRefresh={canManageMonitor && !batchVerificationPending ? fetchOne : null} onShopFilter={value => { setShopFilter(value); setCheckedIds([]); }}/>
+      <ProductDetailDrawer open={detailOpen} fromOverview={overviewOpen} item={selected}
+        inCart={cart.some(entry => entry.watch_id === selectedId)} history={history} trend={historyTrend} historyTotal={historyMeta.total} lowestPrice={localLowestPrice} historyBusy={historyBusy || historyMeta.scope !== 'detail' || historyMeta.watchId !== selected?.id} busy={monitorBusy} onClose={() => setDetailOpen(false)} onBuy={oneClickBuy} onAdd={addToCart} onRefresh={canManageMonitor && !batchVerificationPending ? fetchOne : null} onDirect={openDirectProduct}/>
+      {appearance.editing && <ThemeStudio appearance={appearance}/>}
 
-       {preorderDraft && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setPreorderDraft(null)}><div className="checkout-modal preorder-modal" role="dialog" aria-modal="true" aria-label="设置自动预购"><div className="modal-head"><div><span>STOCK PREORDER</span><h2>设置自动预购</h2></div><IconButton label="关闭" onClick={() => setPreorderDraft(null)}><X size={17}/></IconButton></div><div className="preorder-config"><label className="preorder-enable"><input type="checkbox" checked={preorderDraft.enabled} onChange={event => setPreorderDraft({...preorderDraft, enabled: event.target.checked})}/><span><strong>启用自动预购</strong><small>仅缺货商品进入监控，有货商品不会创建任务</small></span></label><label className="preorder-interval"><span>库存检查间隔</span><div><input type="number" min="1" max="1440" value={Math.max(1, Math.ceil((Number(preorderDraft.interval_seconds) || 60) / 60))} onChange={event => setPreorderDraft({...preorderDraft, interval_seconds: Math.max(60, Math.min(86400, (Number(event.target.value) || 1) * 60))})} inputMode="numeric"/><span>分钟</span></div></label></div><div className="preorder-items">{preorderDraft.items.map(entry => { const eligible = entry.sale_status === 'on_sale' && entry.stock !== null && Number(entry.stock) === 0; return <div className={`preorder-item ${eligible ? '' : 'unavailable'}`} key={entry.watch_id}><div><strong>{entry.title}</strong><small>当前库存：{entry.stock_label}{entry.minimum > 1 ? ` · 最低 ${entry.minimum} 件起购` : ''}</small></div>{eligible ? <label><span>预购数量</span><input type="number" min={entry.minimum} max="99" value={entry.quantity} onChange={event => updatePreorderQuantity(entry.watch_id, event.target.value)} inputMode="numeric"/></label> : <span className="pill paused">{entry.sale_status === 'off_sale' ? '未上架' : entry.stock === null ? '库存未知' : '当前有货'}</span>}</div>; })}</div><div className={`preorder-checkout-status ${savedCheckout.contact ? 'ready' : 'missing'}`}><ShieldCheck size={16}/><span>{savedCheckout.contact ? `使用已保存联系方式 · ${Number(savedCheckout.channel_id) === 4 ? '微信支付' : '支付宝'}` : '请先在右侧购买配置中保存联系方式'}</span></div><div className="modal-foot"><span><Clock3 size={14}/>库存达到预购数量后只创建一次支付链接</span><div className="modal-foot-actions"><button className="button secondary" onClick={() => setPreorderDraft(null)}>取消</button><button className="button official" onClick={savePreorders} disabled={!preorderDraft.enabled || !savedCheckout.contact || busy.preorder || !preorderDraft.items.some(entry => entry.sale_status === 'on_sale' && entry.stock !== null && Number(entry.stock) === 0)}><Zap size={15}/>{busy.preorder ? '正在保存' : '启用预购'}</button></div></div></div></div>}
-      {checkoutPrompt && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setCheckoutPrompt(null)}><div className="checkout-modal" role="dialog" aria-modal="true" aria-label="完善购买配置"><div className="modal-head"><div><span>CHECKOUT PROFILE</span><h2>完善购买配置</h2></div><IconButton label="关闭" onClick={() => setCheckoutPrompt(null)}><X size={17}/></IconButton></div><div className="modal-notice"><ShieldCheck size={18}/><p>购买前需要联系方式{checkoutPrompt.requiresPassword ? '和安全密码' : ''}，支付渠道与优惠券可按商品支持情况使用。</p></div><div className="purchase-form"><label><span>联系方式</span><input value={contact.contact} onChange={event => setContact({...contact, contact: event.target.value})} placeholder="邮箱、手机号或其他联系方式" autoComplete="email"/></label>{checkoutPrompt.requiresPassword && <label><span>安全密码</span><input type={passwordVisible ? 'text' : 'password'} value={queryPassword} onChange={event => setQueryPassword(event.target.value)} placeholder="用于查询订单详情" autoComplete="off"/></label>}<label><span>支付渠道</span><select value={paymentChannel} onChange={event => setPaymentChannel(Number(event.target.value))}>{paymentChannels.map(channel => <option value={channel.id} key={channel.id}>{channel.name}</option>)}</select></label><label><span>优惠券 <small>可选</small></span><input value={couponCode} onChange={event => setCouponCode(event.target.value)} placeholder="输入优惠券码" autoComplete="off"/></label><label><span>配置保存位置</span><select value={checkoutStorageMode} onChange={event => setCheckoutStorageMode(event.target.value)}><option value="local">本机数据库</option><option value="browser">浏览器缓存</option></select></label></div><div className="modal-foot"><span><ShieldCheck size={14}/>保存后会用于后续购买和订单查询</span><div className="modal-foot-actions"><button className="button secondary" onClick={() => setCheckoutPrompt(null)}>取消</button><button className="button official" onClick={submitCheckoutPrompt}><Save size={15}/>保存并继续</button></div></div></div></div>}
-      {review && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && setReview(null)}><div className="checkout-modal" role="dialog" aria-modal="true" aria-label="购买确认"><div className="modal-head"><div><span>DIRECT CHECKOUT</span><h2>支付链接已准备</h2></div><IconButton label="关闭" onClick={() => setReview(null)}><X size={17}/></IconButton></div><div className="modal-notice"><ShieldCheck size={18}/><p>{review.notice} 创建成功后会自动打开支付页面；下方仍保留“打开支付链接”入口，方便重复打开。</p></div><div className="review-list">{review.items.map(item => <div className="review-item" key={item.watch_id}><div><strong>{item.title}</strong><span>{money(item.unit_price)} × {item.quantity}</span><a className="payment-link" href={item.official_url} target="_blank" rel="noreferrer"><Link2 size={13}/>{item.official_url}</a></div><strong>{money(item.subtotal)}</strong><div className="review-actions"><button className="button secondary" onClick={() => copyPaymentLink(item)}><Clipboard size={15}/>复制商品链接</button></div></div>)}</div>{officialOrder && <div className="payment-order-result"><div><span>官方订单</span><strong>{officialOrder.trade_no}</strong></div><a href={officialOrder.payment_url} target="_blank" rel="noreferrer"><Link2 size={14}/>{officialOrder.payment_url}</a><small>{officialOrder.notice} 渠道：{officialOrder.channel === 'alipay' ? '支付宝' : '微信支付'}，金额：{money(officialOrder.amount)}</small><button className="button official" onClick={() => window.open(officialOrder.payment_url, '_blank', 'noopener,noreferrer')}><ArrowUpRight size={15}/>打开支付链接</button></div>}<div className="review-total"><span>清单合计</span><strong>{money(review.total)}</strong></div><div className="modal-foot"><span><ShieldCheck size={14}/>支付前请核对订单金额</span><div className="modal-foot-actions"><label className="payment-channel"><span>支付渠道</span><select value={paymentChannel} onChange={event => setPaymentChannel(Number(event.target.value))}>{paymentChannels.map(channel => <option value={channel.id} key={channel.id}>{channel.name}</option>)}</select></label><button className="button official auto-pay-button" onClick={createOfficialOrder} disabled={busy.officialOrder}><Package size={15}/>{busy.officialOrder ? '正在创建并跳转' : '创建订单并自动跳转'}</button><button className="button secondary" onClick={() => setReview(null)}>返回修改</button></div></div></div></div>}
-      {toast && <div className={`toast ${toast.type} ${toast.sections?.length ? 'detailed' : ''}`} role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? 'assertive' : 'polite'} aria-atomic="true" key={toast.id}>
-        <span className="toast-icon">{toast.type === 'error' ? <AlertCircle size={18}/> : toast.type === 'warning' ? <TriangleAlert size={18}/> : toast.type === 'info' ? <BellRing size={18}/> : <Check size={18}/>}</span>
+       {preorderDraft && <PreorderDialog draft={preorderDraft} checkoutReady={!!savedCheckout.contact}
+         channelId={savedCheckout.channel_id} saving={!!busy.preorder} onDraftChange={setPreorderDraft}
+         onQuantityChange={updatePreorderQuantity} onClose={() => setPreorderDraft(null)} onSave={savePreorders}/>}
+      {checkoutPrompt && <div className="modal-backdrop" onMouseDown={event => event.target === event.currentTarget && !busy.checkoutSaving && setCheckoutPrompt(null)}><div className="checkout-modal" role="dialog" aria-modal="true" aria-label="完善购买配置"><div className="modal-head"><div><span>CHECKOUT PROFILE</span><h2>完善购买配置</h2></div><IconButton label="关闭" disabled={busy.checkoutSaving} onClick={() => setCheckoutPrompt(null)}><X size={17}/></IconButton></div><div className="modal-notice"><ShieldCheck size={18}/><p>购买前需要联系方式{checkoutPrompt.requiresPassword ? '和安全密码' : ''}，支付渠道与优惠券可按商品支持情况使用。</p></div><div className="purchase-form"><label><span>联系方式</span><input value={contact.contact} onChange={event => setContact({...contact, contact: event.target.value})} placeholder="邮箱、手机号或其他联系方式" autoComplete="email"/></label>{checkoutPrompt.requiresPassword && <label><span>安全密码</span><input type="password" value={queryPassword} onChange={event => setQueryPassword(event.target.value)} placeholder="用于查询订单详情" autoComplete="off"/></label>}<label><span>支付渠道</span><AtlasSelect label="支付渠道" value={Number(paymentChannel)} options={channelOptions(paymentChannel)} onChange={setPaymentChannel}/></label><label><span>优惠券 <small>可选</small></span><input value={couponCode} onChange={event => setCouponCode(event.target.value)} placeholder="输入优惠券码" autoComplete="off"/></label><label><span>配置保存位置</span><AtlasSelect label="配置保存位置" value={checkoutStorageMode} options={CHECKOUT_STORAGE} onChange={setCheckoutStorageMode}/></label></div><div className="modal-foot"><span><ShieldCheck size={14}/>保存后会用于后续购买和订单查询</span><div className="modal-foot-actions"><button className="button secondary" disabled={busy.checkoutSaving} onClick={() => setCheckoutPrompt(null)}>取消</button><button className="button official" disabled={busy.checkoutSaving} onClick={submitCheckoutPrompt}><Save size={15}/>保存并核对</button></div></div></div></div>}
+      {review && <CheckoutReview review={review} placing={!!busy.officialOrder}
+        onCancel={() => { if (!checkoutLock.current) setReview(null); }} onConfirm={createOfficialOrder}/>}
+      {sub2apiAccountDeleteConfirm && <AtlasConfirm open title="确认删除远端账号？"
+        description={`将从当前连接的 Sub2API 删除账号“${sub2apiAccountDeleteConfirm.name}”（ID：${sub2apiAccountDeleteConfirm.id}）。此操作无法撤销，不会删除本地账号仓库中的账号。`}
+        confirmText="确认删除" onCancel={() => setSub2apiAccountDeleteConfirm(null)} onConfirm={confirmSub2ApiAccountDelete}/>}
+      {shopDeleteConfirm && <AtlasConfirm open title="确认删除店铺监控？"
+        description={shopDeleteConfirm.kind === 'single'
+          ? `将删除店铺“${shopDeleteConfirm.shop?.name || shopDeleteConfirm.shop?.token || '未命名店铺'}”的监控。该店铺独占的商品和价格记录也会删除，共享商品会保留。`
+          : `将删除 ${shopDeleteConfirm.ids.length} 个店铺监控。独占的商品和价格记录也会删除，共享商品会保留。`}
+        confirmText="确认删除" onCancel={() => setShopDeleteConfirm(null)} onConfirm={confirmShopDelete}/>}
+      {toast && <div className="toast-layer" popover="manual" ref={toastLayer}><div className={`toast ${toast.type} ${toast.sections?.length ? 'detailed' : ''}`} role={toast.type === 'error' ? 'alert' : 'status'} aria-live={toast.type === 'error' ? undefined : 'polite'} aria-atomic="true" key={toast.id}>
+        <span className="toast-icon" aria-hidden="true">{toast.type === 'error' ? <AlertCircle size={18}/> : toast.type === 'warning' ? <TriangleAlert size={18}/> : toast.type === 'info' ? <BellRing size={18}/> : <Check size={18}/>}</span>
         <div className="toast-copy">
-          <strong>{toast.title || (toast.type === 'error' ? '操作未完成' : toast.type === 'warning' ? '操作需要确认' : '操作成功')}</strong>
+          <strong>{toast.title || (toast.type === 'error' ? '操作未完成' : toast.type === 'warning' ? '操作需要确认' : toast.type === 'success' ? '操作成功' : '操作提示')}</strong>
           {toast.message && <p>{toast.message}</p>}
           {toast.sections?.length > 0 && <div className="toast-sections">{toast.sections.map(section => <section key={section.title}>
             <div className="toast-section-head"><span>{section.title}</span>{section.badge && <em>{section.badge}</em>}</div>
@@ -3692,99 +3396,47 @@ function WorkspaceApp({sessionUser = null, authMode = AUTH_MODES.SELF_USE, acces
         </div>
         <button className="toast-close" type="button" onClick={dismissToast} aria-label="关闭提示" title="关闭提示"><X size={15}/></button>
         <span className="toast-progress" aria-hidden="true" style={{animationDuration: `${toast.duration}ms`}}/>
-      </div>}
+      </div></div>}
     </div>
   );
 }
 
-function PurchasePanel({items, cart, setCart, totalCart, estimatedTotal, setQuantity, contact, setContact, saveCheckout, queryPassword, setQueryPassword, passwordVisible, setPasswordVisible, paymentChannel, setPaymentChannel, couponCode, setCouponCode, checkoutStorageMode, setCheckoutStorageMode, prepareCheckout, busy}) {
-  const requiresPassword = cart.some(entry => items.find(item => item.id === entry.watch_id)?.latest?.query_password_required);
+function PurchasePanel({items, cart, lines, line, onChoose, setCart, totalCart, estimatedTotal, setQuantity, profile, prepareCheckout, busy}) {
+  const [clearOpen,setClearOpen] = useState(false);
+  const requiresPassword = !!line?.item?.latest?.query_password_required;
   return (
-    <aside className="purchase-panel">
+    <aside className="purchase-panel" aria-label="购买清单">
+      <AtlasLead/>
+      <AtlasConfirm compact open={clearOpen} title="清空购买清单？" description={`仅移除清单中的 ${totalCart} 件商品，不会删除监控或订单。`}
+        confirmText="清空清单" onCancel={()=>setClearOpen(false)} onConfirm={()=>{setCart([]);setClearOpen(false);}}/>
       <div className="purchase-head">
         <div><span>PURCHASE LIST</span><h2>购买清单</h2></div>
+        {!!cart.length && <button type="button" className="at-link" onClick={()=>setClearOpen(true)}><Trash2 size={14}/>清空</button>}
         <span className="cart-count">{totalCart}</span>
       </div>
-      <div className="cart-items">
-        {!cart.length ? (
-          <div className="cart-empty"><ShoppingBag size={24}/><span>从监控列表加入商品</span></div>
-        ) : cart.map(entry => {
-          const item = items.find(candidate => candidate.id === entry.watch_id);
-          if (!item) return null;
-          const minimum = Math.max(1, Number(item.latest?.limit_count || 1));
-          return (
-            <div className="cart-item" key={entry.watch_id}>
-              <div className="cart-title">
-                <strong>{item.latest?.title || item.name}</strong>
-                <button title="移出清单" aria-label="移出清单" onClick={() => setCart(current => current.filter(value => value.watch_id !== entry.watch_id))}><X size={14}/></button>
-              </div>
-              <div className="cart-meta">
-                <span>{money(item.latest?.price)}</span>
-                <div className="stepper">
-                  <button title="减少数量" aria-label="减少数量" onClick={() => setQuantity(entry.watch_id, entry.quantity - 1)} disabled={entry.quantity <= minimum}><Minus size={13}/></button>
-                  <input type="number" min={minimum} max="99" value={entry.quantity} aria-label="购买数量" onChange={event => setQuantity(entry.watch_id, event.target.value)}/>
-                  <button title="增加数量" aria-label="增加数量" onClick={() => setQuantity(entry.watch_id, entry.quantity + 1)} disabled={entry.quantity >= 99}><Plus size={13}/></button>
-                </div>
-              </div>
-              <small>{minimum} 件起购，不限购</small>
-            </div>
-          );
-        })}
-      </div>
-      <div className="purchase-form">
-        <div className="form-heading">
-          <h3>购买配置</h3>
-          <button onClick={saveCheckout} title="保存购买配置到本机"><Save size={14}/>保存配置</button>
-        </div>
-        <label>
-          <span>联系方式</span>
-          <input value={contact.contact} onChange={event => setContact({...contact, contact: event.target.value})} placeholder="邮箱、手机或其他联系方式"/>
-        </label>
-        <label>
-          <span className="field-label">查询/安全密码 <small>{requiresPassword ? '当前商品需要' : '当前商品不需要，可留空'}</small></span>
-          <div className="password-field">
-            <input type={passwordVisible ? 'text' : 'password'} value={queryPassword} onChange={event => setQueryPassword(event.target.value)} placeholder="可保存供下次一键购买" autoComplete="off"/>
-            <button type="button" title={passwordVisible ? '隐藏密码' : '显示密码'} aria-label={passwordVisible ? '隐藏密码' : '显示密码'} onClick={() => setPasswordVisible(value => !value)}>{passwordVisible ? <EyeOff size={15}/> : <Eye size={15}/>}</button>
-          </div>
-        </label>
-        <label>
-          <span>默认支付方式</span>
-          <select value={paymentChannel} onChange={event => setPaymentChannel(Number(event.target.value))}>
-            <option value={1}>支付宝</option>
-            <option value={4}>微信支付</option>
-          </select>
-        </label>
-        <label>
-          <span>备注</span>
-          <input value={contact.note} onChange={event => setContact({...contact, note: event.target.value})} placeholder="可选"/>
-        </label>
-      </div>
+      <PurchaseItems items={items} cart={cart} setCart={setCart} setQuantity={setQuantity}/>
+      <PurchaseTarget lines={lines} line={line} onChange={onChoose}/>
+      <PurchaseFields profile={profile} requiresPassword={requiresPassword}/>
       <div className="purchase-summary">
         <div><span>商品数量</span><strong>{totalCart}</strong></div>
         <div><span>预计合计</span><strong>{money(estimatedTotal)}</strong></div>
       </div>
-      <button className="button checkout" onClick={prepareCheckout} disabled={!cart.length || busy.checkout}><ShieldCheck size={17}/>{busy.checkout ? '正在校验' : '核对并打开支付链接'}</button>
-      <label>
-        <span>优惠券 <small>商品支持时生效</small></span>
-        <input value={couponCode} onChange={event => setCouponCode(event.target.value)} placeholder="可选，输入优惠券码" autoComplete="off"/>
-      </label>
-      <label>
-        <span>配置保存位置</span>
-        <select value={checkoutStorageMode} onChange={event => setCheckoutStorageMode(event.target.value)}>
-          <option value="local">本机数据库</option>
-          <option value="browser">浏览器缓存</option>
-        </select>
-      </label>
-      <p className="local-note"><ShieldCheck size={14}/>联系方式与安全密码会按所选位置保存，商品不要求密码时不会提交密码</p>
+      {line && !line.valid && <p role="status">请先检查库存、报价和起购数量</p>}
+      <AtlasCharge className="checkout" onClick={event => prepareCheckout(line, event.currentTarget)}
+        disabled={!line?.valid || busy.officialOrder} loading={busy.checkout}>
+        <ShieldCheck size={17}/>{busy.checkout ? '正在核对' : lines.length > 1 && line?.valid ? `核对 · ${money(line.price * line.quantity)}` : '核对订单'}
+      </AtlasCharge>
     </aside>
   );
 }
 
 function App() {
+  useEffect(armTaskSounds, []);
   const [installStatus, setInstallStatus] = useState(null);
   const [auth, setAuth] = useState({status: 'loading', mode: AUTH_MODES.SELF_USE, user: null, token: ''});
   const [bootError, setBootError] = useState('');
   const [loginOpen, setLoginOpen] = useState(false);
+  useBootAppearance(auth.status);
 
   const clearSession = useMemo(() => () => {
     setApiAuthToken('');
@@ -3927,7 +3579,11 @@ function App() {
   };
 
   if (auth.status === 'loading') return <div className="auth-boot-state" role="status"><Wrench size={20} className="spin"/><span>正在检查安装状态</span></div>;
-  if (auth.status === 'error') return <div className="auth-boot-state error" role="alert"><strong>无法连接服务</strong><span>{bootError || '请确认后端服务正在运行'}</span><button className="button secondary" type="button" onClick={() => window.location.reload()}><RefreshCw size={15}/>重新加载</button></div>;
+  if (auth.status === 'error') return <div className="auth-boot-state error" role="alert">
+    <AtlasBlank kind="server-error" size={168}/>
+    <strong>无法连接服务</strong><span>{bootError || '请确认后端服务正在运行'}</span>
+    <button className="button secondary" type="button" onClick={() => window.location.reload()}><RefreshCw size={15}/>重新加载</button>
+  </div>;
   if (auth.status === 'setup') return <InstallWizard request={request} onComplete={completeInstall}/>;
   if (auth.status === 'anonymous') return <LoginView request={request} mode={auth.mode} allowRegistration={Boolean(installStatus?.allow_registration)} onAuthenticated={applySession} onGuest={auth.mode === AUTH_MODES.SELF_USE ? () => setAuth(current => ({...current, status: 'guest'})) : undefined}/>;
 

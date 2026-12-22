@@ -1,0 +1,2135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>ChatGPT 2FA Session Manager</title>
+<link rel="stylesheet" href="/public/app.css">
+</head>
+<body>
+<header>
+  <div class="mast">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 3.5 5.5v6C3.5 16 7 20 12 22c5-2 8.5-6 8.5-10.5v-6Z"/><path d="m8.5 12 2.3 2.3 5-5"/></svg>
+<h1>ChatGPT 2FA Session Manager</h1><span class="local">127.0.0.1:8787</span>
+    </div>
+    <div class="metrics">
+      <span id="status" role="status">连接中</span>
+      <button data-view="codex" title="打开 Codex 回传">Codex 回传</button>
+      <button data-view="queue" title="查看队列占用的浏览器槽位">队列槽位<b id="slotCount">— / 5</b></button>
+    </div>
+  </div>
+</header>
+<div id="topNotify" class="notify-stack" role="status" aria-live="polite"></div>
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-caption">工作台</div>
+  <nav aria-label="主导航">
+    <button data-menu="twofa" aria-current="page"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg><span class="nav-label">修改 2FA</span><span class="nav-caret" aria-hidden="true">›</span></button>
+    <div class="subnav" id="twofaSubnav">
+      <button data-view="single" aria-current="page">单账号</button>
+      <button data-view="queue">批量队列</button>
+    </div>
+    <button data-menu="login" ><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg><span class="nav-label">登录账号</span><span class="nav-caret" aria-hidden="true">›</span></button>
+    <div class="subnav" id="loginSubnav">
+      <button data-view="login">单账号登录</button>
+      <button data-view="loginbatch">批量登录</button>
+    </div>
+    <button data-view="codex"><svg viewBox="0 0 24 24"><path d="m5 8 4-4M5 8l4 4M5 8h10a6 6 0 0 1 0 12H9"/></svg><span class="nav-label">Codex 回传</span></button>
+    <button data-view="vault"><svg viewBox="0 0 24 24"><path d="M4 9v11h16V9M2 4h20v5H2zM10 13h4"/></svg><span class="nav-label">账号仓库</span></button>
+    <button data-view="export"><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span class="nav-label">sub2api 导出</span></button>
+    <button data-view="convert-json"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"/></svg><span class="nav-label">转换 JSON</span></button>
+    <button data-view="sub2accounts"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1.5"/><circle cx="7" cy="12" r="1.5"/><circle cx="7" cy="18" r="1.5"/></svg><span class="nav-label">Sub2API 账号</span></button>
+    <button data-view="revive"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg><span class="nav-label">一键复活</span></button>
+    <button data-view="logs"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h4"/></svg><span class="nav-label">运行日志</span></button>
+    <button data-view="settings"><svg viewBox="0 0 24 24"><path d="M4 7h6m5 0h5M4 17h10m5 0h1"/><circle cx="12.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></svg><span class="nav-label">设置</span><span class="nav-caret" aria-hidden="true">›</span></button>
+    <div class="subnav" id="settingsSubnav">
+      <button data-view="settings" data-settings-section="basic" aria-current="page">基础设置</button>
+      <button data-view="settings" data-settings-section="sub2api">Sub2API 连接</button>
+      <button data-view="settings" data-settings-section="files">导出文件</button>
+    </div>
+  </nav>
+  <div class="sidebar-foot">本地运行 · 数据只保存在 data/</div>
+</aside>
+<main class="wrap">
+  <div id="notice" role="alert" hidden></div>
+  <div id="workspace">
+    <section id="runInfo" class="panel">
+      <div class="spread">
+        <div class="grow"><div id="phaseText">等待连接本机服务</div><div class="note" id="phaseHint"></div></div>
+        <div class="actions">
+          <button id="nextBtn" class="primary small" data-view="codex" hidden>去回传</button>
+          <button id="cancelBtn" class="text danger" disabled>取消并关闭浏览器</button>
+        </div>
+      </div>
+      <ol id="steps" aria-label="当前进度"></ol>
+    </section>
+    <div class="stack" data-page="single">
+      <section id="formCard" class="panel">
+        <div class="head spread"><h2>账号信息</h2><button class="text" data-view="vault">从仓库选择</button></div>
+        <div class="quick field">
+          <label for="quickInput">快捷粘贴</label>
+          <div class="row"><input type="password" id="quickInput" autocomplete="off" placeholder="邮箱----密码----当前 2FA 密钥"><button id="quickFillBtn">填入表单</button></div>
+          <div class="note" id="quickfillMsg" role="status"></div>
+        </div>
+        <div class="pad stack">
+          <div class="fields">
+            <div class="field"><label for="email">邮箱</label><input type="text" inputmode="email" id="email" autocomplete="off" spellcheck="false" placeholder="name@example.com"></div>
+            <div class="field"><label for="password">密码</label><input type="password" id="password" autocomplete="off" placeholder="账号密码"></div>
+          </div>
+          <div class="field">
+            <label for="oldSecret">当前 2FA 密钥</label>
+            <div class="row"><input type="password" id="oldSecret" autocomplete="off" placeholder="Base32 或 otpauth:// 链接"><button id="previewBtn" disabled title="在本机检查密钥能否生成验证码">检查密钥</button></div>
+            <div class="note" id="totpMsg" role="status"></div>
+            <div class="note"><span id="siteHint">无密钥时可使用已保存的 2FA 网站。</span><button class="text small" data-view="settings">网站设置</button></div>
+          </div>
+          <div class="field"><label for="newSecret">新 2FA 密钥</label><input id="newSecret" type="password" placeholder="激活后自动保存" disabled></div>
+        </div>
+        <div class="foot stack compact">
+          <div class="actions"><button class="primary" id="startBtn" disabled>开始修改 2FA</button><button id="quickSaveBtn" disabled>仅存入仓库</button></div>
+          <div class="note" id="singleHint">修改成功后会退出其他会话。</div>
+        </div>
+      </section>
+      <section class="panel pad stack compact" id="secretCard" hidden>
+        <div class="spread"><h2 class="success">新密钥已保存</h2><button id="copySecret" class="small">复制密钥</button></div>
+        <strong id="outEmail" class="break"></strong>
+        <details id="secretDetails"><summary>查看密钥与 otpauth 链接</summary><div class="stack compact"><code id="outSecret"></code><code id="outOtpauth"></code></div></details>
+        <small>保存在本机 data/accounts.json 和 data/2fa-&lt;邮箱&gt;.txt</small>
+      </section>
+    </div>
+    <div class="stack" data-page="queue" hidden>
+      <section class="panel" id="queueCard">
+        <div class="head spread"><h2>批量添加</h2><button class="text" data-view="settings">2FA 网站设置</button></div>
+        <div class="pad stack compact">
+          <div class="field"><label for="queueText">每行一个账号</label><textarea id="queueText" class="codeInput" rows="4" wrap="off" spellcheck="false" autocomplete="off" placeholder="邮箱----密码----当前 2FA 密钥（密钥可留空）"></textarea></div>
+          <div class="spread"><button id="queueAddBtn" disabled>添加到队列</button><span class="note" id="queueMsg" role="status"></span></div>
+        </div>
+      </section>
+      <section class="panel">
+        <div class="head spread"><h2>队列进度</h2><div class="actions"><button class="primary" id="queueStartBtn" disabled>开始执行</button><button id="queueStopBtn" disabled title="仅停止补位，已开始的账号继续执行">停止补位</button></div></div>
+        <div class="pad stack compact">
+          <div class="spread"><strong id="queueProgress">0 / 0</strong><span class="note" id="queuePercent">0%</span></div>
+          <div id="queueBar" class="qbar" role="progressbar" aria-label="已结束的队列项" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="queueBarFill"></i></div>
+          <div class="note" id="queueSummary"></div>
+          <div class="note" id="queueHint"></div>
+          <div class="note" id="queueSlotsInfo"></div>
+        </div>
+        <div class="list" id="queueList"></div>
+        <div class="foot actions"><button class="text quiet" id="queueClearDoneBtn" title="移除已回传及失败记录" disabled>清除已完成</button><button class="text danger" id="queueClearBtn" disabled>清空队列</button></div>
+      </section>
+    </div>
+    <div class="stack" data-page="codex" hidden>
+      <section id="codexCard" class="panel">
+        <div class="head spread"><h2>Codex 回传</h2><span class="note">可选：把 Codex 登录链接授权后回传 localhost 回调</span></div>
+        <div class="pad stack">
+          <div class="field"><label for="quotaPick">回传账号</label><select id="quotaPick" disabled><option>暂无账号</option></select></div>
+          <div class="field"><label for="codexLink">Codex 登录链接</label><textarea id="codexLink" rows="3" class="codeInput" spellcheck="false" autocomplete="off" placeholder="粘贴来自 Codex 的登录链接"></textarea></div>
+          <div class="field atlas-hidden-link-field"><label for="codexSmsLink">接码链接（可选，可多条）</label><textarea id="codexSmsLink" rows="2" class="codeInput" autocomplete="off" spellcheck="false" placeholder="多个接码链接，每行一个 https://..."></textarea><small>遇到「验证手机号」时按顺序使用：打开链接 → 读手机号 → 选短信 → 等验证码 → 自动填码。一条用完/超时会换下一条。</small></div>
+          <div class="actions"><button class="primary" id="codexBtn" disabled>提交回传</button><span id="codexHint" class="note"></span></div>
+        </div>
+      </section>
+      <section id="callbackBox" class="panel pad stack compact" hidden>
+        <div class="spread"><h2 class="success">已收到回调链接</h2><button id="copyCallback" class="small">复制回调链接</button></div>
+        <label for="outCallback" id="callbackLabel" class="note"></label><textarea class="codeInput" id="outCallback" readonly rows="3" spellcheck="false"></textarea>
+      </section>
+      <section id="quotaCard" class="panel">
+        <div class="head spread"><h2>保留中的浏览器</h2><span class="note" id="quotaSummary"></span></div>
+        <div id="quotaBox" class="list"></div>
+        <details class="foot"><summary>保留倒计时怎么算？</summary><p class="note">改完 2FA 的账号，浏览器会保留「设置 → 浏览器保留倒计时」分钟数（默认 30 分钟）。倒计时结束会自动关闭该浏览器并释放槽位，2FA 修改结果已经保存、不受影响。也可以在倒计时内直接去「sub2api 导出」做 OAuth 授权导出，不需要先回传。</p></details>
+      </section>
+    </div>
+    <aside class="stack" id="monitor">
+      <section id="browserMini" aria-label="浏览器画面">
+        <div class="spread">
+          <h2>浏览器画面</h2>
+          <div class="actions"><select id="browserSlotPick" aria-label="切换浏览器槽位" hidden></select><button class="small" id="browserExpandBtn" aria-expanded="false" disabled>放大</button></div>
+        </div>
+        <div id="browserChrome" class="bchrome" hidden>
+          <button class="bicon" id="browserBack" type="button" title="后退" aria-label="后退">←</button>
+          <button class="bicon" id="browserForward" type="button" title="前进" aria-label="前进">→</button>
+          <button class="bicon" id="browserReload" type="button" title="刷新页面" aria-label="刷新页面">⟳</button>
+          <div id="browserUrl" class="burl" title="当前页面地址">about:blank</div>
+          <select id="browserZoom" aria-label="画面缩放比例"><option value="50">50%</option><option value="75">75%</option><option value="100" selected>100%</option><option value="125">125%</option><option value="150">150%</option><option value="fit">适合宽度</option></select>
+        </div>
+        <div id="browserViewBox" class="bview">
+          <div id="browserEmpty"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="14" rx="2"/><path d="M2 8h20M5.5 6h.1M8 6h.1M9 21h6M12 18v3"/></svg><span id="frameHint">浏览器尚未打开</span></div>
+          <img id="browserFrame" alt="当前浏览器截图" draggable="false" hidden>
+        </div>
+        <div id="browserViewMeta" class="note">启动任务后在这里查看画面。</div>
+        <div id="browserTools" class="row" hidden>
+          <input type="text" id="browserText" placeholder="发送到当前焦点" aria-label="要发送的文字" autocomplete="off" spellcheck="false">
+          <button id="browserSendBtn" class="primary">发送</button>
+          <button class="browserKey" data-key="Enter">Enter</button><button class="browserKey" data-key="Tab">Tab</button><button class="browserKey" data-key="Escape">Esc</button><button class="browserKey" data-key="Backspace">Backspace</button>
+        </div>
+      </section>
+      <section class="panel pad" id="logTail"><div class="spread"><h3>最近活动</h3><button class="text small" data-view="logs">全部日志</button></div><div id="lastLine">暂无活动</div></section>
+      <details class="explain"><summary>Windows 账户锁定防护与探索模式</summary><p>启动系统 Chrome 前检查 Windows 登录失败计数，非零时不启动。预设配置标记用于跳过空密码探测。</p><p>探索模式下，出错页面可能保留供手动检查，并继续占用槽位。检查后可取消任务并关闭浏览器。</p></details>
+    </aside>
+  </div>
+  <section class="panel" id="vaultCard" data-page="vault" hidden>
+    <div class="head spread">
+      <div class="row"><h2>账号仓库</h2><span class="tag" id="vaultCount">—</span></div>
+      <div class="actions"><button id="vaultDumbTestBtn" title="勾选账号做降智测试">降智测试</button><button id="vaultRefreshBtn">刷新</button><button class="primary" id="vaultAddBtn" title="添加账号到本机仓库">添加账号</button></div>
+    </div>
+    <div class="tools">
+      <input id="vaultSearch" type="search" placeholder="搜索邮箱" aria-label="搜索邮箱" autocomplete="off" spellcheck="false">
+      <select id="vaultPassword" aria-label="按密码筛选"><option value="">全部密码</option><option value="yes">有密码</option><option value="no">无密码</option></select>
+      <select id="vaultMfa" aria-label="按密钥筛选"><option value="">全部 2FA</option><option value="yes">有密钥</option><option value="no">无密钥</option></select>
+      <select id="vaultChange" aria-label="按修改记录筛选"><option value="">全部修改记录</option><option value="yes">已改 2FA</option><option value="no">无修改记录</option></select>
+      <select id="vaultQuota" aria-label="按导出/回传状态筛选"><option value="">全部状态</option><option value="ready">已改 2FA</option><option value="used">已导出/回传</option><option value="none">未改</option></select>
+      <button id="clearFilters" class="text quiet">重置筛选</button>
+    </div>
+    <div class="spread" id="selectionBar" hidden>
+      <div class="row"><strong id="selectionCount"></strong><button class="text quiet" id="deselectBtn">取消选择</button></div>
+      <div class="actions"><button id="batchLoginPicked" class="primary" title="把所选账号登录并导入 Sub2API（不改 2FA）">批量登录并导入 Sub2API</button><button id="exportPicked">导出 sub2api</button><button class="text danger" id="deletePicked">批量删除</button></div>
+    </div>
+    <div id="vaultBox" class="tableWrap">
+      <table aria-label="本机账号">
+        <thead><tr><th><input type="checkbox" id="selectAll" aria-label="选择全部筛选结果" disabled></th><th>邮箱</th><th>会员</th><th>密码</th><th>2FA 密钥</th><th>手机</th><th>修改记录</th><th>导出/回传</th><th>更新时间</th><th>操作</th></tr></thead>
+        <tbody id="vaultRows"></tbody>
+      </table>
+      <div class="empty" id="vaultEmpty">正在读取仓库…</div>
+    </div>
+    <div class="pad stack" id="phoneCard" style="border-top:1px solid var(--line)">
+      <div class="spread"><h2>手机验证（接码）</h2><span class="note">不用 Codex 登录链接</span></div>
+      <div class="fields">
+        <div class="field"><label for="phoneEmail">账号</label><select id="phoneEmail"></select></div>
+        <div class="field atlas-hidden-link-field"><label for="phoneSmsLink">接码链接（可选，可多条）</label><textarea id="phoneSmsLink" rows="2" class="codeInput" autocomplete="off" spellcheck="false" placeholder="多个接码链接，每行一个 https://..."></textarea></div>
+      </div>
+      <div class="actions"><button class="primary" id="phoneVerifyBtn">开始手机验证</button><span class="note" id="phoneVerifyHint"></span></div>
+    </div>
+    <div class="foot spread"><span id="vaultHint">本机文件 data/accounts.json</span><span>切换页面后自动隐藏密码</span></div>
+  </section>
+  <div data-page="export" id="exportLayout" hidden>
+    <section class="panel" id="sub2Card">
+      <div class="head spread"><h2>导出 / 一键导入 Sub2API</h2><div class="actions"><span id="s2ConnectStatus" class="tag warn">未启用</span><button class="text" data-view="settings" data-settings-section="sub2api">连接设置</button><button class="text" data-view="vault">选择账号</button></div></div>
+      <div class="pad stack">
+        <div class="stack compact"><strong id="exportCount">未选择账号</strong><div id="sub2PickBox">在账号仓库勾选要导出的账号。</div></div>
+        <label class="mode"><input type="radio" name="sub2Mode" value="oauth" checked><span>Codex OAuth<br><small>包含 refresh_token，可自动续期（推荐，保活用这个）。</small></span></label>
+        <label class="mode"><input type="radio" name="sub2Mode" value="session"><span>Web session<br><small>不含 refresh_token，约 10 天后到期需重新授权。</small></span></label>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="note" style="padding:0 0 4px">导出文件方式</legend>
+          <label class="mode" style="margin-bottom:6px"><input type="radio" name="sub2Split" value="one" checked><span>合并为一个 JSON 文件（一键导出全部）<br><small>所有选中的账号打包进同一个 sub2api 导入文件。</small></span></label>
+          <label class="mode"><input type="radio" name="sub2Split" value="split"><span>每个账号单独一个 JSON 文件<br><small>账号多时文件会很多，适合「导出单个」。</small></span></label>
+        </fieldset>
+        <div class="note" id="exportQuotaInfo">并发上限（设置里可改）：—</div>
+        <div class="note">导出会登录所选账号，保留现有 2FA 和会话。生成的 JSON 含访问凭据，请妥善保管。如果账号此刻正好在「待回传」的槽位里，会直接复用那个已登录的浏览器。</div>
+        <div class="field atlas-hidden-link-field"><label for="exportSmsLink">接码链接（可选，可多条）</label><textarea id="exportSmsLink" rows="2" class="codeInput" autocomplete="off" spellcheck="false" placeholder="多个接码链接，每行一个 https://..."></textarea><small>Codex OAuth 导出时如果被要求绑定手机号，会按顺序用这些链接接码。</small></div>
+        <div class="actions"><button class="primary" id="sub2ExportBtn" disabled>开始导出</button><button id="s2OneClickBtn" disabled>导出并一键导入 Sub2API</button><button id="s2PauseBtn" disabled>暂停导出</button><span class="note" id="exportHint"></span></div>
+        <div class="note" role="status" id="sub2Msg"></div><div id="sub2Result"></div>
+        <div class="spread" id="exportProgressWrap" hidden><strong id="exportProgress">0 / 0</strong><span class="note" id="exportState"></span></div>
+      </div>
+    </section>
+    <section class="panel" id="s2ImportCard">
+      <div class="head spread"><h2>从导出文件导入 Sub2API</h2><button class="text" id="s2RefreshJobsBtn">刷新记录</button></div>
+      <div class="pad stack">
+        <div class="note">已导出的 JSON 可以直接推送到 Sub2API；不需要重新登录账号。密钥和分组在「设置 → Sub2API 连接」里配置。</div>
+        <div class="fields">
+          <div class="field"><label for="s2ImportFile">本机导出文件</label><select id="s2ImportFile"><option value="">暂无导出文件</option></select></div>
+          <div class="field"><label for="s2ImportMode2">导入方式</label><select id="s2ImportMode2"><option value="data">通用数据导入</option><option value="codex-session">Codex 会话导入</option></select></div>
+        </div>
+        <div class="actions"><button class="primary" id="s2ImportBtn">导入到 Sub2API</button><span class="note" id="s2ImportMsg" role="status"></span></div>
+        <div class="list" id="s2ImportJobs"></div>
+      </div>
+    </section>
+    <div class="stack">
+      <section class="panel"><div class="head spread"><h2>任务日志</h2><span class="note" id="exportState2"></span><span class="note">导出/登录/复活共用；文件到「设置 → 导出文件」查看，完整日志见左侧「运行日志」</span></div><div class="pad"><pre class="log" id="sub2Log">暂无任务记录</pre></div></section>
+    </div>
+  </div>
+  <section class="panel" data-page="login" id="loginCard" hidden>
+    <div class="head spread"><h2>登录账号（回传 / 导入 Sub2API）</h2><div class="actions"><span id="loginConnectStatus" class="tag warn">未连接</span><button class="text" data-view="settings" data-settings-section="sub2api">连接设置</button><button class="text" data-view="vault">从仓库选择</button></div></div>
+    <div class="pad stack compact">
+      <div class="note" id="loginHint">不改 2FA：只登录 GPT 官网 → 退出其他会话（保留当前）→ 走 Codex OAuth 拿 token → 自动导入 Sub2API。适合已改过 2FA、但需要重新登录刷新凭证的账号。</div>
+      <div class="field"><label for="loginEmails">每行一个账号（可直接粘贴，账号会自动存入仓库；也可只填邮箱用仓库已有凭证）</label><textarea id="loginEmails" rows="4" class="codeInput" wrap="off" spellcheck="false" placeholder="邮箱----密码----当前 2FA 密钥（密钥可留空）"></textarea></div>
+      <div class="field atlas-hidden-link-field"><label for="loginSmsLink">接码链接（可选，遇到手机验证时用；每行一个 https 链接）</label><textarea id="loginSmsLink" rows="2" class="codeInput" spellcheck="false" placeholder="多个接码链接每行一个"></textarea></div>
+      <label class="mode"><input type="checkbox" id="loginDumbTest"><span>登录时做降智测试<br><small>每个账号登录成功后发一条测试消息（提示词在「设置 → Sub2API 连接 → 降智测试」里配置），查看回复内容。测试失败不影响导入。</small></span></label>
+      <div class="actions"><button class="primary" id="loginStartBtn">开始登录回传</button><button id="loginCheckProxyBtn">检查代理</button><button class="text" id="loginViewTestsBtn" title="查看降智测试结果">查看测试结果</button><span class="note" id="loginMsg"></span></div>
+      <div class="note" id="proxyCheckResult" hidden></div>
+      <div class="spread"><strong>进度</strong><span class="note" id="loginProgress">—</span></div>
+      <div class="login-pause-bar" id="loginPauseBar" hidden>
+        <div class="dt-pause-head"><strong>已暂停 · 剩余账号</strong><span class="note" id="loginPendingCount">0 个待执行</span></div>
+        <div class="dt-pick" id="loginPending"><div class="empty">加载剩余账号中…</div></div>
+        <div class="spread"><span class="note">勾选后点「继续」只执行所选账号；不勾选则继续全部剩余。</span><button class="text small" id="loginPendingAll">全选</button></div>
+      </div>
+      <div class="actions" id="loginPauseActions" hidden><button id="loginPauseBtn">⏸ 暂停</button><button id="loginResumeBtn" class="primary">▶ 继续</button></div>
+      <pre class="log" id="loginLog" style="height:240px">暂无日志</pre>
+    </div>
+  </section>
+  <section class="panel" data-page="sub2accounts" id="sub2AccountsCard" hidden>
+    <div class="head spread"><h2>Sub2API 账号</h2><div class="actions"><span id="s2AcctStatus" class="tag warn">未连接</span><button id="s2AcctRefresh">刷新</button><button class="text" data-view="settings" data-settings-section="sub2api">连接设置</button></div></div>
+    <div class="pad stack compact">
+      <div class="note" id="s2AcctHint">连接 Sub2API 后在这里查看上游账号，支持筛选、分页、编辑和常用运维操作。</div>
+      <div class="tools">
+        <input id="s2AcctSearch" type="search" placeholder="搜索邮箱 / 名称" aria-label="搜索账号" autocomplete="off" spellcheck="false">
+        <select id="s2AcctPlatform" aria-label="平台筛选"><option value="">全部平台</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="gemini">Gemini</option><option value="grok">Grok</option></select>
+        <select id="s2AcctType" aria-label="类型筛选"><option value="">全部类型</option><option value="oauth">OAuth</option><option value="apikey">API Key</option></select>
+        <select id="s2AcctStatusFilter" aria-label="状态筛选"><option value="">全部状态</option><option value="active">active</option><option value="disabled">disabled</option><option value="error">error</option></select>
+        <input id="s2AcctGroup" type="number" min="0" placeholder="分组 ID" aria-label="分组 ID" style="max-width:120px">
+        <select id="s2AcctPageSize" aria-label="每页条数"><option value="20">20 / 页</option><option value="50" selected>50 / 页</option><option value="100">100 / 页</option></select>
+        <button id="s2AcctApply" class="primary">查询</button>
+        <button id="s2AcctReset" class="text quiet">重置</button>
+      </div>
+      <div class="spread"><strong id="s2AcctCount">—</strong><span class="note" id="s2AcctPager">—</span></div>
+      <div class="tableWrap" id="s2AcctTableWrap">
+        <table>
+          <thead><tr><th style="width:34px"><input type="checkbox" id="s2AcctCheckAll" aria-label="全选本页账号"></th><th>ID</th><th>名称 / 邮箱</th><th>平台</th><th>类型</th><th>状态</th><th>调度</th><th>分组</th><th>并发</th><th>优先级</th><th>用量窗口</th><th>更新时间</th><th style="width:150px">操作</th></tr></thead>
+          <tbody id="s2AcctRows"></tbody>
+        </table>
+      </div>
+      <div class="pager-bar">
+        <span class="note" id="s2AcctMsg" role="status"></span>
+        <div class="pager">
+          <button id="s2AcctPrev" class="pager-btn" title="上一页" aria-label="上一页">‹</button>
+          <span id="s2AcctPages" class="pager"></span>
+          <button id="s2AcctNext" class="pager-btn" title="下一页" aria-label="下一页">›</button>
+          <span class="pager-info" id="s2AcctPageInfo">第 1 / 1 页</span>
+        </div>
+      </div>
+    </div>
+  </section>
+  <dialog id="s2AcctEditDialog" aria-labelledby="s2AcctEditTitle">
+    <div class="head spread"><h2 id="s2AcctEditTitle">编辑账号</h2><button class="small" id="s2AcctEditClose">关闭</button></div>
+    <div class="pad stack compact">
+      <div class="fields">
+        <div class="field"><label for="s2eName">名称</label><input id="s2eName" autocomplete="off"></div>
+        <div class="field"><label for="s2eStatus">状态</label><select id="s2eStatus"><option value="active">正常</option><option value="disabled">已停用</option><option value="error">错误</option></select></div>
+      </div>
+      <div class="fields">
+        <div class="field"><label for="s2eConcurrency">并发</label><input id="s2eConcurrency" type="number" min="0" max="1000"></div>
+        <div class="field"><label for="s2ePriority">优先级</label><input id="s2ePriority" type="number" min="0" max="1000"></div>
+        <div class="field"><label for="s2eRate">计费倍率</label><input id="s2eRate" type="number" step="0.01" min="0"></div>
+        <div class="field"><label for="s2eProxyId">代理 ID</label><div class="row"><input id="s2eProxyId" type="number" min="0"><button id="s2ePickProxyBtn" class="text" type="button">选择</button></div></div>
+      </div>
+      <div class="field"><label for="s2eGroupIds">分组 ID（逗号分隔）</label><div class="row"><input id="s2eGroupIds" placeholder="例如 1,2"><button id="s2ePickGroupBtn" class="text" type="button">获取分组</button></div></div>
+      <div class="field"><label for="s2eBaseUrl">Base URL（可选）</label><input id="s2eBaseUrl" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="s2eModelMapping">模型映射 JSON（可选）</label><textarea id="s2eModelMapping" rows="3" spellcheck="false" placeholder='{"gpt-5":"gpt-5"}'></textarea></div>
+      <label class="mode"><input type="checkbox" id="s2eSchedulable"><span>参与调度</span></label>
+      <div class="note error" id="s2AcctEditMsg"></div>
+    </div>
+    <div class="foot actions"><button id="s2AcctEditCancel">取消</button><button class="primary" id="s2AcctEditSave">保存</button></div>
+  </dialog>
+  <dialog id="s2AcctDetailDialog" aria-labelledby="s2AcctDetailTitle">
+    <div class="head spread"><h2 id="s2AcctDetailTitle">账号详情</h2><button class="small" id="s2AcctDetailClose">关闭</button></div>
+    <div class="pad stack compact"><div class="note">为安全起见，凭据和 token 字段不会显示。</div><pre class="log" id="s2AcctDetailJson" style="height:420px"></pre></div>
+  </dialog>
+  <section class="panel" data-page="revive" id="reviveCard" hidden>
+    <div class="head spread">
+      <h2>一键复活</h2>
+      <div class="actions"><span id="reviveStatus" class="tag warn">未连接</span><button id="reviveRefresh">刷新状态</button><button id="reviveCheckProxyBtn">检查代理</button><button class="text" data-view="settings" data-settings-section="sub2api">连接设置</button></div>
+    </div>
+    <div class="pad stack compact">
+      <div class="note" id="reviveHint">账号掉授权（401/错误）后，勾选这些账号一键复活：程序会登录 GPT 官网重新授权，拿到新 token 后原地更新 Sub2API 里的账号（不新建、不丢分组配置）。需要本地账号保存有密码和 2FA 密钥。</div>
+      <div class="note" id="reviveProxyResult" hidden></div>
+      <div class="tools">
+        <label class="note row"><input type="checkbox" id="reviveOnlyError" checked> 只看掉授权/停用的账号</label>
+        <span class="spread"></span>
+        <span class="note" id="reviveSummary">—</span>
+        <button id="reviveSelectError" class="text">全选异常</button>
+        <button id="reviveClearSel" class="text quiet">清空选择</button>
+        <button id="reviveStart" class="primary" disabled>一键复活</button>
+      </div>
+      <div class="tableWrap" id="reviveTableWrap">
+        <table>
+          <thead><tr><th style="width:36px"><input type="checkbox" id="reviveCheckAll" aria-label="全选"></th><th>邮箱</th><th>本地凭证</th><th>Sub2API 状态</th><th>错误信息</th><th>远端 ID</th></tr></thead>
+          <tbody id="reviveRows"></tbody>
+        </table>
+      </div>
+      <div class="note" id="reviveMsg" role="status"></div>
+      <div class="spread"><strong>复活进度</strong><span class="note" id="reviveProgress">—</span></div>
+      <pre class="log" id="reviveLog" style="height:220px">暂无日志</pre>
+      <div class="note atlas-hidden-link-field">接码链接（可选，遇到手机验证时用；每行一个 https 链接）</div>
+      <textarea id="reviveSmsLink" rows="2" class="codeInput atlas-hidden-link-field" spellcheck="false" placeholder="多个接码链接每行一个"></textarea>
+    </div>
+  </section>
+  <section data-page="logs" id="logCard" class="panel" hidden>
+    <div class="head spread"><h2>运行日志</h2><div class="actions"><button id="debugBtn" disabled title="诊断主页面并在本机保存截图">页面诊断</button><button class="text danger" id="resetBtn" disabled>重置任务</button></div></div>
+    <div class="pad stack compact">
+      <div class="spread"><span class="note">保留最近 200 条，日志可能包含敏感信息。</span><label class="note row"><input type="checkbox" id="followLogs" checked>跟随最新</label></div>
+      <div class="log-filter" id="logFilter" role="group" aria-label="按来源筛选日志">
+        <button type="button" class="active" data-source="all">全部</button>
+        <button type="button" data-source="2fa">改2FA</button>
+        <button type="button" data-source="2fa-batch">批量2FA</button>
+        <button type="button" data-source="login">登录</button>
+        <button type="button" data-source="login-batch">批量登录</button>
+        <button type="button" data-source="export">导出</button>
+        <button type="button" data-source="revive">复活</button>
+        <button type="button" data-source="codex">Codex回传</button>
+        <button type="button" data-source="phone">手机验证</button>
+      </div>
+      <pre class="log" id="log">暂无日志</pre>
+      <div class="note" id="debugMsg" role="status"></div>
+    </div>
+  </section>
+  <div class="settings-layout" data-page="settings" id="settingsLayout" hidden>
+    <section class="panel" id="siteCard" data-settings-panel="basic">
+      <div class="head spread"><h2>基础设置</h2><span class="tag">2FA 与运行参数</span></div>
+      <div class="settings-section">
+        <div class="section-title">2FA 取码网站</div>
+        <div class="pad stack compact">
+          <div class="field"><label for="twofaSiteUrl">网站地址</label><input id="twofaSiteUrl" type="url" autocomplete="off" placeholder="https://" disabled><small>不使用取码网站时留空。仅填写你信任的网站。</small></div>
+          <div class="fields">
+            <div class="field"><label for="siteEmail">网站账号（可选）</label><input id="siteEmail" autocomplete="off" disabled></div>
+            <div class="field"><label for="sitePassword">网站密码（可选）</label><input id="sitePassword" type="password" autocomplete="off" disabled></div>
+          </div>
+          <small>保存在本机 data/settings.json，下次打开时自动载入。</small>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="section-title">运行参数</div>
+        <div class="pad stack compact">
+          <div class="fields">
+            <div class="field"><label for="setQueueSlots">批量队列并发槽位</label><input id="setQueueSlots" type="number" min="1" max="10" step="1" value="5" disabled><small>同时最多几个账号在做「改 2FA」；默认 5。</small></div>
+            <div class="field"><label for="setExportSlots">sub2api 导出并发上限</label><input id="setExportSlots" type="number" min="1" max="10" step="1" value="5" disabled><small>批量导出时同时登录/授权的账号数；默认 5。</small></div>
+          </div>
+          <div class="field"><label for="setKeepAlive">浏览器保留倒计时（分钟）</label><input id="setKeepAlive" type="number" min="1" max="240" step="1" value="30" disabled><small>改完 2FA 后浏览器保留多久；倒计时结束自动关闭并释放槽位。默认 30。</small></div>
+        </div>
+      </div>
+      <div class="foot actions"><button id="siteSaveBtn" class="primary" disabled>保存设置</button><button id="siteReload">重新读取</button><span id="siteMsg" class="note" role="status"></span></div>
+    </section>
+    <section class="panel" id="sub2ConfigCard" data-settings-panel="sub2api" hidden>
+      <div class="head spread"><h2>Sub2API 连接</h2><span id="s2SettingsStatus" class="tag warn">未启用</span></div>
+      <div class="settings-section">
+        <div class="section-title">连接与鉴权</div>
+        <div class="pad stack compact">
+          <label class="mode"><input type="checkbox" id="s2Enabled"><span>启用 Sub2API 直连<br><small>改完 2FA 后可一键导入，不再手动下载 JSON。</small></span></label>
+          <div class="fields">
+            <div class="field"><label for="s2BaseUrl">网站地址</label><input id="s2BaseUrl" type="url" autocomplete="off" placeholder="https://sub2api.example.com"><small>生产环境只支持 HTTPS；本地测试可用 http://localhost。</small></div>
+            <div class="field"><label for="s2AuthMode">认证方式</label><select id="s2AuthMode"><option value="admin-key">管理员访问密钥（x-api-key，推荐）</option><option value="jwt">管理员 JWT（Bearer）</option></select></div>
+          </div>
+          <div class="fields">
+            <div class="field"><label for="s2ApiKey">管理员密钥（留空表示保留原值）</label><input id="s2ApiKey" type="password" autocomplete="off" spellcheck="false" placeholder="admin-..."></div>
+            <div class="field"><label for="s2ApiKeyEnv">或从环境变量读取</label><input id="s2ApiKeyEnv" value="SUB2API_ADMIN_API_KEY" autocomplete="off" spellcheck="false"><small>环境变量优先于页面填写值。</small></div>
+          </div>
+          <div class="row"><button id="s2TestBtn" type="button">测试连接</button><span id="s2SettingsMsg" class="note" role="status"></span></div>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="section-title">分组与导入</div>
+        <div class="pad stack compact">
+          <div class="field"><label for="s2GroupIds">目标分组</label><div class="row"><input id="s2GroupIds" placeholder="例如 12,15（多个用逗号分隔）"><button id="s2PickGroupBtn" class="text" type="button">获取分组</button></div><select id="s2GroupSelect" class="group-select" multiple size="4" aria-label="目标分组下拉多选"></select><small>可直接在下拉框多选；也可手动填 ID，或用「获取分组」抽屉。按 Ctrl / Cmd 可多选。</small></div>
+          <div class="fields">
+            <div class="field"><label for="s2ImportMode">默认导入方式</label><select id="s2ImportMode"><option value="data">通用数据导入（accounts/data，推荐先用这个）</option><option value="codex-session">Codex 会话导入（受限 Key 可用）</option></select></div>
+            <div class="field"><label for="s2ProxyMode">代理模式</label><select id="s2ProxyMode"><option value="direct">直连</option><option value="specified">指定代理</option><option value="random">随机</option><option value="least_used">最少使用</option></select></div>
+          </div>
+          <div class="fields">
+            <div class="field"><label for="s2ProxyId">代理 ID（指定代理时填写）</label><div class="row"><input id="s2ProxyId" type="number" min="0" value="0"><button id="s2PickProxyBtn" class="text" type="button">获取代理</button></div></div>
+            <div class="field"><label for="s2Concurrency">账号并发</label><input id="s2Concurrency" type="number" min="1" max="100" value="10"></div>
+            <div class="field"><label for="s2Priority">优先级</label><input id="s2Priority" type="number" min="0" max="100" value="1"></div>
+            <div class="field"><label for="s2Timeout">请求超时（毫秒）</label><input id="s2Timeout" type="number" min="3000" max="120000" step="1000" value="15000"></div>
+          </div>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="section-title">自动化策略</div>
+        <div class="pad stack compact">
+          <label class="mode"><input type="checkbox" id="s2AutoImport"><span>改完 2FA 后自动导入<br><small>只在 Codex OAuth 导出时自动触发；关闭则用导出页按钮手动触发。</small></span></label>
+          <label class="mode"><input type="checkbox" id="s2KeepExport" checked><span>同时保留本机导出 JSON<br><small>作为离线兜底；关闭后直连成功也不写文件。</small></span></label>
+          <label class="mode"><input type="checkbox" id="s2Dedupe" checked><span>导入前自动去重<br><small>导入/登录回传前检测 Sub2API 是否已有同名账号（邮箱），已有则跳过或原地更新，避免产生重复账号。建议保持开启。</small></span></label>
+          <small>密钥只保存在服务端 data/settings.json，页面只显示掩码。请按最小权限在 Sub2API 后台创建管理员访问密钥。</small>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="section-title">降智测试</div>
+        <div class="pad stack compact">
+          <div class="note">降智测试会发一条测试消息，用来查看账号能否正常回复。用已存 token 直连（免登录），token 失效才回退登录。登录页勾选「降智测试」后使用这里配置的提示词。</div>
+          <div class="fields">
+            <div class="field"><label>提示词预设</label><div class="row"><input id="dtPromptSetting" type="text" value="Ciallo" spellcheck="false" placeholder="发送给账号的测试消息"><button id="promptManageBtn" type="button" title="管理常用提示词">管理预设</button></div></div>
+            <div class="field"><label for="dtModelSetting">测试模型（可选）</label><input id="dtModelSetting" autocomplete="off" spellcheck="false" placeholder="例如 gpt-6.3-astra，留空用默认"></div>
+          </div>
+        </div>
+      </div>
+      <div class="foot actions"><button id="s2SaveBtn" class="primary">保存连接配置</button><button id="s2ReloadBtn">重新读取</button><button id="s2ClearKeyBtn" class="text quiet">清除已保存密钥</button></div>
+    </section>
+    <section class="panel" id="filesCard" data-settings-panel="files" hidden>
+      <div class="head spread"><h2>本机导出文件</h2><div class="actions"><button id="filesRefreshBtn">刷新</button><button id="filesImportAllBtn" class="primary">导入全部到 Sub2API</button><button id="filesDownloadAllBtn">下载全部</button><button id="filesDeletePickedBtn" class="text danger">删除选中</button></div></div>
+      <div class="pad stack compact">
+        <div class="note">这些是本机 data/exports/ 下的 JSON 文件，含访问凭据。可勾选后批量下载，或单个查看内容 / 下载 / 删除。</div>
+        <div class="tools">
+          <input id="exportSearch" type="search" placeholder="搜索文件名或邮箱" aria-label="搜索导出文件" autocomplete="off" spellcheck="false">
+          <label class="note row"><input type="checkbox" id="filesCheckAll"> 全选</label>
+          <span class="note" id="filesPickedCount">已选 0 个</span>
+          <button id="filesDownloadPickedBtn" class="small">下载选中</button>
+        </div>
+        <div class="list" id="exportFiles"></div>
+      </div>
+    </section>
+  </div>
+  <section class="panel" data-page="convert-json" id="convertJsonCard" hidden>
+    <div class="head spread"><h2>转换 JSON → 导入 Sub2API</h2><div class="actions"><span id="convertStatus" class="tag warn">未连接</span><button class="text" data-view="settings" data-settings-section="sub2api">连接设置</button></div></div>
+    <div class="pad stack compact">
+      <div class="note" id="convertHint">粘贴其它工具导出的 session JSON（ChatGPT Web session / 9router / Codex auth.json / AxonHub / Codex-Manager），自动转换成 Sub2API 可导入格式，一键导入。转换在本地完成，不上传 token。</div>
+      <div class="field"><label for="convertInput">粘贴 JSON（单个对象 / 数组 / 嵌套均可）</label><textarea id="convertInput" rows="10" class="codeInput" spellcheck="false" placeholder='例如 Codex auth.json：&#10;{"auth_mode":"chatgpt","tokens":{"access_token":"eyJ...","refresh_token":"rt-...","account_id":"..."},"last_refresh":"..."}'></textarea></div>
+      <div class="actions"><button class="primary" id="convertPreviewBtn">转换并预览</button><button id="convertImportBtn" disabled>一键导入 Sub2API</button><span class="note" id="convertMsg"></span></div>
+      <div class="spread"><strong>账号预览</strong><span class="note" id="convertSummary">—</span></div>
+      <div class="list" id="convertAccounts"></div>
+      <div class="spread"><strong>转换日志</strong></div>
+      <pre class="log" id="convertLog" style="height:180px">暂无日志</pre>
+    </div>
+  </section>
+</main>
+<div id="acctActionMenu" class="action-menu" hidden>
+  <button type="button" data-menu-act="revive">一键复活</button>
+  <button type="button" data-menu-act="quota-refresh">查询额度</button>
+  <button type="button" data-menu-act="quota-count">次数</button>
+  <button type="button" data-menu-act="schedulable" id="acctMenuSched">启用调度</button>
+  <button type="button" data-menu-act="clear-error">清除错误</button>
+  <button type="button" data-menu-act="refresh">刷新</button>
+  <button type="button" data-menu-act="test">测试</button>
+</div>
+<dialog id="proxyDrawer" class="drawer" aria-label="代理列表">
+  <div class="drawer-head"><h2>选择代理</h2><button id="proxyDrawerClose" class="icon-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-body stack compact">
+    <div class="note">从 Sub2API 读取代理候选。列表只显示安全字段，不包含代理认证用户名或密码。</div>
+    <div class="row"><input id="proxySearch" type="search" placeholder="搜索名称 / 主机" aria-label="搜索代理" autocomplete="off" spellcheck="false"><button id="proxyReload" type="button">刷新</button></div>
+    <div class="spread"><strong id="proxyCount">—</strong><span class="note" id="proxyMsg" role="status"></span></div>
+    <div id="proxyList"></div>
+    <div class="pager-bar">
+      <span class="note" id="proxyPageInfo">第 1 / 1 页</span>
+      <div class="pager">
+        <button id="proxyPrev" class="pager-btn" title="上一页" aria-label="上一页">‹</button>
+        <span id="proxyPages" class="pager"></span>
+        <button id="proxyNext" class="pager-btn" title="下一页" aria-label="下一页">›</button>
+      </div>
+    </div>
+  </div>
+  <div class="drawer-foot"><span class="note">选择后会自动填入代理 ID；在设置页里还会切换到「指定代理」模式。</span></div>
+</dialog>
+<dialog id="groupDrawer" class="drawer" aria-label="分组列表">
+  <div class="drawer-head"><h2>获取分组</h2><button id="groupDrawerClose" class="icon-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-body stack compact">
+    <div class="note">从 Sub2API 读取分组，勾选后一次回填。需要密钥具备 groups.read 或 groups.list.read 权限。</div>
+    <div class="row"><input id="groupSearch" type="search" placeholder="搜索分组名称" aria-label="搜索分组" autocomplete="off" spellcheck="false"><button id="groupReload" type="button">刷新</button></div>
+    <div class="spread"><strong id="groupCount">—</strong><span class="note" id="groupMsg" role="status"></span></div>
+    <div id="groupList"></div>
+  </div>
+  <div class="drawer-foot actions"><button id="groupDrawerCancel">取消</button><button class="primary" id="groupDrawerConfirm">保存</button></div>
+</dialog>
+<dialog id="promptDrawer" class="drawer" aria-label="提示词预设">
+  <div class="drawer-head"><h2>提示词预设</h2><button id="promptDrawerClose" class="icon-btn" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="drawer-body stack compact">
+    <div class="note">管理降智测试常用的提示词。点「选用」即设为当前提示词；可编辑或直接删除。修改后记得点底部「保存设置」。</div>
+    <div id="promptList" class="stack compact"></div>
+  </div>
+  <div class="drawer-foot stack compact">
+    <div class="row"><input id="promptNewInput" type="text" placeholder="输入新的提示词，例如：用一句话介绍你自己" spellcheck="false"><button id="promptAddBtn" class="primary">添加</button></div>
+    <div class="actions"><button id="promptDrawerDone">完成</button></div>
+  </div>
+</dialog>
+<dialog id="secretDialog" aria-labelledby="detailEmail">
+  <div class="head spread"><h2 id="detailEmail" class="grow"></h2><button class="icon-btn" id="closeSecret" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="pad stack">
+    <div class="stack compact"><div class="spread"><strong>2FA 密钥</strong><button id="copyVaultSecret" class="small">复制密钥</button></div><code id="detailSecret"></code></div>
+    <div class="stack compact"><strong>otpauth 链接</strong><code id="detailOtp"></code></div>
+    <small id="detailTime"></small>
+  </div>
+</dialog>
+<dialog id="deleteDialog" aria-labelledby="deleteTitle">
+  <div class="head"><h2 id="deleteTitle">删除本机记录</h2></div>
+  <div class="pad stack"><p>将删除仓库中的密码、密钥、关联文件和回传额度。此操作无法撤销，队列记录仍会保留。</p><div id="deleteList"></div><span id="deleteStatus" class="note" role="status"></span></div>
+  <div class="foot actions"><button id="deleteCancel" autofocus>取消</button><button class="danger" id="deleteConfirm">确认删除</button></div>
+</dialog>
+<dialog id="fileViewDialog" aria-labelledby="fileViewTitle">
+  <div class="head spread"><h2 id="fileViewTitle" class="grow">查看 JSON</h2><div class="actions"><button class="small" id="fileViewCopy" title="复制弹窗内的 JSON 全文">复制</button><button class="icon-btn" id="fileViewClose" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+  <div class="pad stack compact"><div class="note">内容含访问凭据，请勿外泄。</div><pre class="log" id="fileViewBody" style="height:60vh;max-height:60vh"></pre></div>
+</dialog>
+<dialog id="confirmDialog" aria-labelledby="confirmTitle">
+  <div class="head"><h2 id="confirmTitle">请确认</h2></div>
+  <div class="pad stack"><div id="confirmBody" class="stack compact"></div></div>
+  <div class="foot actions"><button id="confirmCancel" autofocus>取消</button><button class="primary" id="confirmOk">确定</button></div>
+</dialog>
+<dialog id="dumbTestDialog" class="dumb-test-dialog" aria-labelledby="dumbTestTitle">
+  <div class="head spread"><h2 id="dumbTestTitle">降智测试</h2><button class="icon-btn" id="dumbTestClose" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dumb-test-body">
+    <div class="note">勾选仓库里的账号，逐个发送测试消息并查看回复（已存 token 免登录，无 token 才登录）。</div>
+    <div class="dt-prompt-row">
+      <label for="dtPromptSelect">提示词</label>
+      <select id="dtPromptSelect"><option value="">加载中…</option></select>
+      <input id="dtPromptCustom" type="text" value="Ciallo" spellcheck="false" placeholder="可直接编辑提示词">
+      <button class="text small" id="dtPromptManage" type="button" title="管理预设提示词">管理预设</button>
+    </div>
+    <div class="dt-prompt-row">
+      <label for="dtModelSelect">测试模型</label>
+      <select id="dtModelSelect">
+        <option value="gpt-6.3-astra">GPT-6.3-Astra（默认）</option>
+        <option value="gpt-5.4">GPT-5.4</option>
+        <option value="gpt-5.2">GPT-5.2</option>
+        <option value="gpt-5.1">GPT-5.1</option>
+        <option value="gpt-4.1">GPT-4.1</option>
+        <option value="auto">自动（用账号默认模型）</option>
+        <option value="__custom__">自定义…</option>
+      </select>
+      <input id="dtModelCustom" type="text" value="" spellcheck="false" placeholder="可编辑模型 ID；选「自定义」后在此输入">
+      <span class="note" id="dtModelHint">留空用默认 gpt-6.3-astra</span>
+    </div>
+    <div class="dt-pick" id="dumbTestPick"><div class="empty">加载账号中…</div></div>
+    <div class="spread"><span class="note" id="dumbTestPickCount">已选 0 个</span><button class="text small" id="dumbTestPickAll">全选</button></div>
+    <div class="dt-pause-bar" id="dumbTestPauseBar" hidden>
+      <div class="dt-pause-head"><strong>已暂停 · 剩余账号</strong><span class="note" id="dumbTestPendingCount">0 个待测试</span></div>
+      <div class="dt-pick" id="dumbTestPending"><div class="empty">加载剩余账号中…</div></div>
+      <div class="spread"><span class="note">勾选后点「继续」只测所选账号；不勾选则继续全部剩余。</span><button class="text small" id="dumbTestPendingAll">全选</button></div>
+    </div>
+    <div class="dt-results-head"><strong>测试结果</strong><span class="note" id="dumbTestProgress">—</span></div>
+    <div class="dumb-test-grid" id="dumbTestGrid"></div>
+  </div>
+  <div class="foot actions"><button id="dumbTestPause" hidden>⏸ 暂停</button><button id="dumbTestResume" hidden>▶ 继续</button><button id="dumbTestDone">关闭</button><button class="primary" id="dumbTestStart">▶ 开始测试</button></div>
+</dialog>
+<dialog id="s2TestDialog" class="dumb-test-dialog" aria-labelledby="s2TestTitle">
+  <div class="head spread"><h2 id="s2TestTitle">测试账号连接</h2><button class="icon-btn" id="s2TestClose" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dumb-test-body">
+    <div class="dt-account-bar">
+      <span class="dt-account-icon"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7Z"/></svg></span>
+      <div class="grow"><strong id="s2TestAccount">—</strong><div class="note" id="s2TestAccountMeta">—</div></div>
+      <span class="tag ok" id="s2TestAccountStatus">active</span>
+    </div>
+    <div class="dt-fields">
+      <div class="field"><label for="s2TestModel">选择测试模型</label><select id="s2TestModel"><option value="">加载中…</option></select></div>
+      <div class="field"><label for="s2TestMode">测试模式</label><select id="s2TestMode"><option value="">常规请求</option><option value="compact">紧凑模式</option></select></div>
+    </div>
+    <div class="dt-log" id="s2TestLog" aria-live="polite">▷ 准备测试，点击"开始测试"按钮开始…</div>
+    <div class="dt-foot-note"><span class="note">测试模型</span><span class="note" id="s2TestPromptNote">提示词："hi"</span></div>
+  </div>
+  <div class="foot actions"><button id="s2TestCancel">关闭</button><button class="primary" id="s2TestStart">▶ 开始测试</button></div>
+</dialog>
+<dialog id="vaultAddDialog" class="vault-add-dialog" aria-labelledby="vaultAddTitle">
+  <div class="head spread"><h2 id="vaultAddTitle">添加账号</h2><button class="icon-btn" id="vaultAddClose" type="button" title="关闭" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="pad stack compact">
+    <div class="tabs" role="tablist"><button type="button" class="tab active" data-addtab="single" role="tab" aria-selected="true">单个账号</button><button type="button" class="tab" data-addtab="batch" role="tab" aria-selected="false">批量添加</button></div>
+    <div id="vaultAddSingle" class="stack compact">
+      <div class="fields">
+        <div class="field"><label for="vaEmail">邮箱</label><input type="text" id="vaEmail" inputmode="email" autocomplete="off" spellcheck="false" placeholder="name@example.com"></div>
+        <div class="field"><label for="vaPassword">密码</label><input type="password" id="vaPassword" autocomplete="off" placeholder="账号密码"></div>
+      </div>
+      <div class="field"><label for="vaSecret">当前 2FA 密钥</label><input type="text" id="vaSecret" autocomplete="off" spellcheck="false" placeholder="Base32 密钥或 otpauth:// 链接（可留空，用 2FA 网站）"></div>
+      <div class="note">密钥可留空；之后可配置 2FA 网站取码。账号只保存在本机 data/accounts.json。</div>
+    </div>
+    <div id="vaultAddBatch" class="stack compact" hidden>
+      <div class="field"><label for="vaBatch">每行一个账号</label><textarea id="vaBatch" class="codeInput" rows="6" wrap="off" spellcheck="false" autocomplete="off" placeholder="邮箱----密码----当前 2FA 密钥（密钥可留空）"></textarea></div>
+      <div class="note">支持 ---- / Tab / | 分隔；行首 # 为注释。密钥可留空。</div>
+    </div>
+    <div class="note error" id="vaultAddMsg" role="status"></div>
+  </div>
+  <div class="foot actions"><button id="vaultAddCancel">取消</button><button class="primary" id="vaultAddSave">添加到仓库</button></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const all = selector => Array.from(document.querySelectorAll(selector));
+/** 把 ISO/时间戳按本地时区（北京时间）格式化为 YYYY-MM-DD HH:mm:ss */
+function fmtLocal(value) {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  let t = Date.parse(s);
+  if (!Number.isFinite(t)) {
+    const n = Number(s);
+    if (Number.isFinite(n)) t = n > 1e12 ? n : (n > 1e9 ? n * 1000 : n);
+  }
+  if (!Number.isFinite(t)) return s.slice(0, 19).replace('T', ' ');
+  const d = new Date(t);
+  const p = (x) => String(x).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+window.fmtLocal = fmtLocal;
+
+/** 统一样式的确认弹窗，返回 Promise<boolean>。替代原生 confirm()。 */
+function askConfirm(title, message, opts) {
+  opts = opts || {};
+  return new Promise((resolve) => {
+    const dlg = $('confirmDialog');
+    if (!dlg) { resolve(typeof window.confirm === 'function' ? window.confirm(message) : false); return; }
+    $('confirmTitle').textContent = String(title || '请确认');
+    const body = $('confirmBody');
+    body.innerHTML = '';
+    const lines = Array.isArray(message) ? message : String(message || '').split('\n');
+    for (const line of lines) {
+      const p = document.createElement('div');
+      p.textContent = line;
+      body.appendChild(p);
+    }
+    const okBtn = $('confirmOk');
+    if (okBtn) okBtn.textContent = opts.okText || '确定';
+    const cancelBtn = $('confirmCancel');
+    if (cancelBtn) cancelBtn.textContent = opts.cancelText || '取消';
+    if (okBtn) {
+      okBtn.classList.toggle('danger', !!opts.danger);
+      okBtn.classList.toggle('primary', !opts.danger);
+    }
+    let settled = false;
+    const done = (v) => { if (settled) return; settled = true; resolve(v); };
+    const onOk = () => { cleanup(); done(true); };
+    const onCancel = () => { cleanup(); done(false); };
+    const onClose = () => { cleanup(); done(false); };
+    function cleanup() {
+      if (okBtn) okBtn.removeEventListener('click', onOk);
+      if (cancelBtn) cancelBtn.removeEventListener('click', onCancel);
+      dlg.removeEventListener('close', onClose);
+      if (dlg.open) dlg.close();
+    }
+    if (okBtn) okBtn.addEventListener('click', onOk);
+    if (cancelBtn) cancelBtn.addEventListener('click', onCancel);
+    dlg.addEventListener('close', onClose);
+    dlg.showModal();
+  });
+}
+const stepLabels = {login:'登录',security:'检查 MFA',mfa:'激活新验证器',save:'保存新密钥',logoutother:'退出其他会话',codex:'Codex 回传（可选）'};
+const phaseLabels = {idle:'空闲',phase1:'修改中',ready:'待回传',codex:'回传中',done:'已完成',error:'出错',cancelled:'已取消',queue:'队列运行中',expired:'已过期'};
+const itemLabels = {pending:'等待',running:'改 2FA 中',waiting:'待回传',exporting:'导出中',codex:'回传中',returned:'已回传',consumed:'已导出',failed:'失败',expired:'已过期'};
+const workerLabels = {running:'改 2FA 中',ready:'待回传',exporting:'导出中',codex:'回传中',error:'出错'};
+const phaseTextExtra = {expired:'已过期（浏览器已自动关闭）'};
+const emptyQueue = {items:[],workers:[],active:0,limit:5,total:0,pending:0,inProgress:0,waiting:0,codex:0,consumed:0,failed:0,expired:0,returned:0};
+let state = {phase:'idle',steps:{},logs:[],queue:emptyQueue,quota:{available:[],used:[]},limits:{queueSlots:5,exportSlots:5,keepAliveMinutes:30},export:null,deadline:0,remainingMs:0};
+let online = false, view = 'single', firstState = true, command = '', savingSite = false, siteReady = false, settingsSection = 'basic';
+let savedUrl = '', toastTimer = 0, pollTimer = 0, pollVersion = 0;
+let accounts = [], vaultReady = false, vaultError = '', vaultVersion = 0;
+let rows = [], selected = new Set(), deleteTargets = [], deleting = false, passwordTimer = 0;
+let phoneOptionsSig = '';
+let available = new Map(), used = new Map(), quotaSignature = '', queueSignature = '';
+let exporting = false, exportBusy = false, exportPaused = false, eventVersion = 0, statusVersion = 0;
+let lastNotifiedExportFinished = 0; // 全局任务完成通知去重（按 finishedAt）
+const PAGE_LOAD_TS = Date.now(); // 页面加载时刻：只通知加载之后完成的任务，避免弹历史记录
+const emailKey = email => String(email || '').trim().toLowerCase();
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const smsLinkBad = v => String(v || '').split(/\s+/).filter(Boolean).some(u => !/^https?:\/\//i.test(u));
+function stamp(value, seconds = false) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return '—';
+  const pad = n => String(n).padStart(2,'0');
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}` + (seconds ? ':' + pad(d.getSeconds()) : '');
+}
+function text(id, value) {
+  const el = $(id), next = String(value ?? '');
+  if (el && el.textContent !== next) el.textContent = next;
+}
+function message(id, value, bad = false) {
+  text(id, value);
+  $(id).classList.toggle('error', bad);
+}
+function toast(value, bad = false) {
+  clearTimeout(toastTimer);
+  text('toast', value);
+  $('toast').classList.toggle('bad', bad);
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => $('toast').hidden = true, bad ? 6500 : 3000);
+}
+/** 通知栈：每条通知独立，自动淡出上移消失；最多保留 5 条，避免堆叠过高。 */
+function notify(value, kind = 'info') {
+  const stack = $('topNotify');
+  if (!stack) return;
+  const item = document.createElement('div');
+  item.className = 'top-notify' + (kind === 'success' ? ' success' : kind === 'error' ? ' error' : '');
+  item.textContent = String(value || '');
+  stack.appendChild(item);
+  // 超过上限时移除最旧的一条
+  while (stack.children.length > 5) stack.removeChild(stack.firstChild);
+  const life = kind === 'error' ? 6000 : 3000;
+  setTimeout(() => {
+    item.classList.add('leaving');
+    setTimeout(() => { if (item.parentNode) item.parentNode.removeChild(item); }, 260);
+  }, life);
+}
+window.notify = notify;
+async function copy(value, resultId) {
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (resultId) text(resultId, '已复制'); else toast('已复制到剪贴板');
+  } catch {
+    if (resultId) text(resultId, '请手动复制'); else toast('无法访问剪贴板，请选中文字手动复制。', true);
+  }
+}
+async function request(path, body) {
+  const options = {cache:'no-store'};
+  if (body !== undefined) Object.assign(options, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok || data.error && data.ok === false) throw new Error(data.error || 'HTTP ' + response.status);
+  return data;
+}
+// 写入操作结束后读取新快照，忽略先发后到的旧快照。
+async function act(path, body = {}, done) {
+  if (command || !online || deleting) return;
+  command = path;
+  controls();
+  try {
+    const result = await request(path, body);
+    if (result.ok === false) throw new Error(result.error || '记录已变动，请刷新后重试。');
+    if (done) done(result);
+    await poll();
+  } catch (e) { toast(e.message, true); }
+  finally { command = ''; controls(); }
+}
+function showSettingsSection(section, scroll = true) {
+  settingsSection = section === 'sub2api' ? 'sub2api' : (section === 'files' ? 'files' : 'basic');
+  for (const panel of all('[data-settings-panel]')) panel.hidden = panel.dataset.settingsPanel !== settingsSection;
+  if (settingsSection === 'files') loadExportStatus();
+  for (const button of all('[data-settings-section]')) {
+    if (button.dataset.settingsSection === settingsSection) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  if (scroll && !document.hidden) window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function navigate(page, scroll = true) {
+  // 单账号登录 / 批量登录共用同一个页面容器，但菜单项不同
+  const pageView = page === 'loginbatch' ? 'login' : page;
+  if (!all('[data-page]').some(el => el.dataset.page === pageView)) return;
+  const prevView = view;
+  if (expanded()) setBrowserExpanded(false);
+  // 切换页面时关闭测试结果弹窗，避免它浮在其它页面上（弹窗是模态的，不会自动跟随页面切换）
+  // 切页时无条件关闭浮层弹窗与遮罩，避免弹窗/高亮残留在其它页面
+  if ($('dumbTestDialog') && $('dumbTestDialog').open) $('dumbTestDialog').close();
+  if ($('s2TestDialog') && $('s2TestDialog').open) $('s2TestDialog').close();
+  if (view !== page) maskPrivate();
+  view = page;
+  for (const el of all('[data-page]')) el.hidden = el.dataset.page !== pageView;
+  for (const button of all('nav button')) {
+    if (button.dataset.settingsSection) {
+      // 设置二级菜单：只在设置页保留高亮，离开设置页时清除
+      if (view !== 'settings') button.removeAttribute('aria-current');
+      continue;
+    }
+    if (button.dataset.view === view) button.setAttribute('aria-current','page');
+    else button.removeAttribute('aria-current');
+  }
+  // 「修改 2FA」一级菜单：其下二级菜单（single/queue）处于激活时，一级也高亮
+  const twofaMenu = document.querySelector('nav button[data-menu="twofa"]');
+  if (twofaMenu) {
+    if (view === 'single' || view === 'queue') twofaMenu.setAttribute('aria-current','page');
+    else twofaMenu.removeAttribute('aria-current');
+  }
+  const loginMenu = document.querySelector('nav button[data-menu="login"]');
+  if (loginMenu) {
+    if (view === 'login' || view === 'loginbatch') loginMenu.setAttribute('aria-current','page');
+    else loginMenu.removeAttribute('aria-current');
+  }
+  if (view === 'settings') {
+    if (prevView !== 'settings' && window.Sub2UI) window.Sub2UI.loadConfig();
+    showSettingsSection(settingsSection, false);
+  }
+  const activeTab = document.querySelector('nav [aria-current="page"]');
+  if (activeTab && activeTab.parentElement.scrollWidth > activeTab.parentElement.clientWidth) {
+    activeTab.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  $('workspace').hidden = !['single','queue','codex'].includes(view);
+  if (view === 'vault') { renderVault(); loadVault(); }
+  if (view === 'export') { renderSelection(); loadExportStatus(); }
+  if (view === 'sub2accounts' && window.Sub2AccountsUI) window.Sub2AccountsUI.load();
+  if (view === 'revive' && window.Sub2ReviveUI) window.Sub2ReviveUI.load();
+  if ((view === 'login' || view === 'loginbatch') && window.LoginImportUI) window.LoginImportUI.load(view);
+  if (view === 'convert-json' && window.ConvertJsonUI) window.ConvertJsonUI.load();
+  if (view === 'logs' && $('followLogs').checked) $('log').scrollTop = $('log').scrollHeight;
+  renderHeader();
+  updateBrowserView();
+  controls();
+  if (scroll) window.scrollTo(0,0);
+}
+all('[data-view]').forEach(button => button.onclick = () => {
+  const target = button.dataset.view;
+  navigate(target);
+  if (target === 'settings' && button.dataset.settingsSection) showSettingsSection(button.dataset.settingsSection);
+});
+// 一级「修改 2FA」按钮：点击展开其二级菜单并进入单账号
+const twofaMenuBtn = document.querySelector('nav button[data-menu="twofa"]');
+if (twofaMenuBtn) twofaMenuBtn.onclick = () => navigate('single');
+const loginMenuBtn = document.querySelector('nav button[data-menu="login"]');
+if (loginMenuBtn) loginMenuBtn.onclick = () => navigate('login');
+function controls() {
+  const s = state, q = s.queue, busy = !!command || !online || deleting;
+  const sub = exporting || exportBusy || s.sub2ExportBusy;
+  const single = s.phase === 'phase1' || s.phase === 'codex' || s.codexBusy;
+  const blocksStart = busy || sub || single || q.running;
+  const hasLogin = !!$('email').value.trim() && !!$('password').value;
+  const old = $('oldSecret').value.trim();
+  const canStart = hasLogin && !!(old || savedUrl);
+  const hasBrowser = s.browserOpen || q.active > 0;
+  const lockVault = !!(blocksStart || !vaultReady);
+  $('startBtn').disabled = !!(blocksStart || q.active || !canStart);
+  $('quickSaveBtn').disabled = !!(busy || single || q.running || sub || !($('quickInput').value.trim() || hasLogin && old));
+  $('quickFillBtn').disabled = !$('quickInput').value.trim();
+  $('previewBtn').disabled = !old || !online || checkingSecret;
+  $('cancelBtn').hidden = !(hasBrowser || single || q.running);
+  $('cancelBtn').disabled = !!(busy || sub || $('cancelBtn').hidden);
+  $('resetBtn').disabled = !!(busy || single || sub || q.running);
+  $('debugBtn').disabled = !online || !s.browserOpen || diagnosing;
+  $('queueAddBtn').disabled = !!(busy || q.running || !$('queueText').value.trim());
+  $('queueStartBtn').disabled = !!(blocksStart || !q.pending);
+  $('queueStopBtn').disabled = !!(busy || !q.running || q.stopRequested);
+  $('queueClearBtn').disabled = !!(busy || q.running || q.active || !q.total);
+  $('queueClearDoneBtn').disabled = !!(busy || q.running || q.active || !(q.consumed + q.failed + (q.expired || 0)));
+  $('quotaPick').disabled = !!(busy || single || sub);
+  $('codexBtn').disabled = $('quotaPick').disabled || !$('codexLink').value.trim();
+  $('sub2ExportBtn').disabled = !!(blocksStart || q.active || !selected.size || !vaultReady);
+  if ($('s2OneClickBtn')) $('s2OneClickBtn').disabled = !!(blocksStart || q.active || !selected.size || !vaultReady);
+  if ($('s2PauseBtn')) {
+    $('s2PauseBtn').disabled = !sub;
+    $('s2PauseBtn').textContent = exportPaused ? '继续导出' : '暂停导出';
+  }
+  $('siteSaveBtn').disabled = busy || savingSite || !siteReady;
+  $('siteReload').disabled = savingSite;
+  for (const id of ['setQueueSlots','setExportSlots','setKeepAlive']) if ($(id)) $(id).disabled = !siteReady || savingSite;
+  $('deletePicked').disabled = lockVault || !selected.size;
+  $('deleteConfirm').disabled = lockVault;
+  $('exportPicked').disabled = !selected.size || !vaultReady;
+  if ($('batchLoginPicked')) $('batchLoginPicked').disabled = lockVault || busy || !selected.size;
+  for (const b of all('[data-vault="delete"]')) b.disabled = lockVault;
+  for (const b of all('[data-vault="login"]')) b.disabled = lockVault;
+  for (const b of all('[data-picked]')) b.disabled = $('quotaPick').disabled;
+  for (const b of all('[data-remove]')) b.disabled = !!busy;
+  for (const b of all('input[name="sub2Mode"]')) b.disabled = !!sub;
+  const blocked = !online ? '正在连接本机服务' : sub ? '导出进行中' : single ? '当前任务尚未结束' : '';
+  const queueBlock = q.running ? '队列运行中' : q.active ? '仍有队列槽位占用' : '';
+  text('singleHint', blocked || queueBlock || (!hasLogin ? '填写邮箱和密码。修改成功后会退出其他会话。' : !canStart ? '填写当前密钥，或先保存 2FA 网站地址。' : '将替换当前验证器并退出其他会话。'));
+  text('siteHint', savedUrl ? '留空将使用已保存的 2FA 网站。' : '无密钥时请先配置取码网站。');
+  const guardPaused = q.guardPauseUntil && q.guardPauseUntil > Date.now();
+  text('queueHint', guardPaused ? ('Windows 登录失败计数偏高，队列已暂停，约 ' + Math.ceil((q.guardPauseUntil - Date.now()) / 60000) + ' 分钟后自动继续。') : q.running ? (q.stopRequested ? '停止补位中，已开始的任务会继续。' : '待回传和出错的账号仍占用槽位。成功回传后自动补位。') : blocked || (q.active ? '已停止补位。清理记录前需释放占用的槽位。' : q.pending ? `最多并发 ${q.limit} 个槽位，成功回传后自动补位。` : q.waiting ? '有账号在等待回传。' : '添加待执行账号后即可开始。'));
+  text('codexHint', s.codexBusy ? '回传中，请稍候' : blocked || (!hasPickable() ? '仓库里需要有带密码和 2FA 密钥的账号。' : '仅提交来自可信客户端的链接。'));
+  text('exportHint', blocked || queueBlock || (!selected.size ? '请先在仓库选择账号' : !(s.limits && s.limits.exportSlots) ? '' : ('并发 ' + s.limits.exportSlots + ' · 方式 ' + (document.querySelector('input[name="sub2Mode"]:checked') || {}).value)));
+  if ($('queueSlotsInfo')) text('queueSlotsInfo', '并发槽位上限：' + q.limit + '（设置里可改）· 每个账号改完 2FA 后浏览器保留 ' + ((s.limits && s.limits.keepAliveMinutes) || 30) + ' 分钟倒计时，到点自动关闭并补位');
+  const eq = $('exportQuotaInfo'); if (eq) text('exportQuotaInfo', '并发上限（设置里可改）：' + ((s.limits && s.limits.exportSlots) || 5) + ' 个账号同时导出');
+  text('startBtn', command === '/api/start' ? '提交中…' : '开始修改 2FA');
+  text('codexBtn', s.codexBusy || command === '/api/codex' ? '回传中…' : '提交回传');
+  text('sub2ExportBtn', sub ? '导出中…' : '开始导出');
+  const pv = s.phoneVerify || {};
+  text('phoneVerifyHint', pv.busy ? ('正在验证 ' + (pv.email || '') + '…') : pv.error ? ('上次失败：' + pv.error.slice(0, 160)) : pv.doneAt ? ('上次成功：' + (pv.email || '') + ' · ' + stamp(pv.doneAt, true)) : '');
+  $('phoneVerifyBtn').disabled = !!(pv.busy || blocksStart || $('phoneEmail').disabled || !$('phoneEmail').value);
+}
+function renderHeader() {
+  const s = state, q = s.queue;
+  const busy = s.codexBusy || q.running || s.phase === 'phase1' || s.sub2ExportBusy;
+  let status = phaseLabels[s.phase] || s.phase;
+  if (!online) status = '连接中断';
+  else if (s.sub2ExportBusy) status = '导出中';
+  else if (s.codexBusy) status = '回传中';
+  else if (q.running) status = q.stopRequested ? '停止中' : '队列运行中';
+  else if (q.active && s.phase === 'idle') status = '保留槽位';
+  text('status',status);
+  $('status').className = !online || s.phase === 'error' ? 'bad' : busy ? 'busy' : q.active ? 'warn' : 'ok';
+  text('slotCount',`${online ? q.active : '—'} / ${q.limit}`);
+  const queueMode = q.running || q.active || view === 'queue' && !s.codexBusy && s.phase !== 'phase1';
+  const callbackReady = !!s.codexCallback && s.steps.codex === 'done' && !s.codexBusy;
+  let title = '填写账号信息', hint = '改完 2FA 后可保留浏览器 30 分钟（倒计时自动关闭），期间可做 Codex 回传或 sub2api 导出。';
+  if (queueMode) {
+    title = q.running ? (q.stopRequested ? '正在停止补位' : '队列运行中') : q.active ? '已停止补位' : '批量队列';
+    hint = `等待 ${q.pending} · 修改中 ${q.inProgress} · 待回传/导出 ${q.waiting} · 已回传/导出 ${q.consumed} · 失败 ${q.failed}`;
+    if (!q.total) hint = `每行粘贴一个账号，最多并发 ${q.limit} 个槽位。`;
+  } else if (s.phase === 'phase1') {
+    title = '正在修改 2FA'; hint = s.email;
+  } else if (s.phase === 'ready') {
+    title = '2FA 已修改，浏览器保留中'; hint = s.email + ' · ' + fmtLeft(s.deadline) + ' 后自动关闭浏览器';
+  } else if (s.phase === 'expired') {
+    title = '浏览器已自动关闭'; hint = (s.email || '') + ' 的 2FA 已改好并保存（保留倒计时结束）。';
+  } else if (s.phase === 'cancelled') {
+    title = '任务已取消'; hint = '已保存的 2FA 新密钥不受影响。';
+  } else if (s.phase === 'error') {
+    title = '任务出错'; hint = s.browserOpen ? '可放大浏览器检查现场。' : '请检查运行日志。';
+  } else if (view === 'codex') { title = '选择额度并粘贴链接'; hint = '回调链接将在提交后显示。'; }
+  if (s.codexBusy) { title = '正在处理 Codex 链接'; hint = s.codexAccount; }
+  else if (callbackReady && !queueMode) { title = '回传完成'; hint = s.codexAccount; }
+  text('phaseText', title); text('phaseHint', hint);
+  $('nextBtn').hidden = view === 'codex' || s.codexBusy || !(callbackReady || s.phase === 'ready' || q.waiting);
+  text('nextBtn',callbackReady ? '查看回调链接' : '去回传');
+  $('steps').hidden = queueMode || view !== 'single';
+  const stepText = {pending:'未开始',active:'进行中',done:'已完成',failed:'失败'};
+  const stepHtml = Object.keys(stepLabels).map((key,i) => {
+    const st = Object.hasOwn(stepText, s.steps[key]) ? s.steps[key] : 'pending';
+    return `<li class="${st}" title="${stepText[st]}" aria-label="${stepLabels[key]}，${stepText[st]}"><span>${st === 'done' ? '✓' : '0' + (i+1)}</span>${stepLabels[key]}</li>`;
+  }).join('');
+  if ($('steps').innerHTML !== stepHtml) $('steps').innerHTML = stepHtml;
+  const showSecret = !!s.newSecret && !!s.email && !q.running && !q.active && !['queue','idle'].includes(s.phase);
+  $('secretCard').hidden = !showSecret;
+  if ($('outEmail').textContent !== s.email || !showSecret) $('secretDetails').open = false;
+  text('outEmail', showSecret ? s.email : '');
+  text('outSecret', showSecret ? s.newSecret : '');
+  text('outOtpauth', showSecret ? s.otpauth : '');
+  $('newSecret').value = showSecret && emailKey($('email').value) === emailKey(s.email) ? s.newSecret : '';
+  $('callbackBox').hidden = !callbackReady;
+  const callback = callbackReady ? s.codexCallback : '';
+  if ($('outCallback').value !== callback) $('outCallback').value = callback;
+  text('callbackLabel', (s.codexAccount || '') + ' · 请将链接交回 Codex 客户端');
+}
+const LOG_SOURCE_LABEL = { system:'系统', '2fa':'改2FA', '2fa-batch':'批量2FA', login:'登录', 'login-batch':'批量登录', export:'导出', revive:'复活', codex:'Codex回传', phone:'手机验证', import:'导入' };
+let logFilterSource = 'all';
+let lastLogLines = [];
+function logText(lines, showSource) {
+  return lines.map(line => {
+    const t = stamp(line.t, true).slice(11);
+    const tag = (showSource && line.source && line.source !== 'system')
+      ? '【' + (LOG_SOURCE_LABEL[line.source] || line.source) + '】' : '';
+    return t + '  ' + tag + (line.msg || '');
+  }).join('\n');
+}
+function renderLogs(id, lines) {
+  const box = $(id);
+  if (id === 'log') lastLogLines = lines || [];
+  const shown = (id === 'log' && logFilterSource !== 'all')
+    ? (lines || []).filter(l => l.source === logFilterSource) : (lines || []);
+  const value = shown.length ? logText(shown, true) : '暂无日志';
+  if (box.textContent === value) return;
+  box.textContent = value;
+  if (id !== 'log' || $('followLogs').checked) box.scrollTop = box.scrollHeight;
+}
+function renderState(s) {
+  const previous = state;
+  state = s;
+  // 降智测试弹窗若因浏览器前进/后退等非导航方式换了页面，自动关闭，避免浮在其它页面
+  const dtDlg = $('dumbTestDialog');
+  if (dtDlg && dtDlg.open && dtDlg.dataset.openView && dtDlg.dataset.openView !== view) dtDlg.close();
+  // 全局任务完成通知：export 池同时承载 导出/登录回传/批量登录/复活/导出导入。
+  // 在主轮询里检测，切到任意页面都能感知；按 finishedAt 去重，首次加载只记录不通知。
+  {
+    const ex = s.export || {};
+    const fin = Number(ex.finishedAt || 0);
+    if (fin && fin < PAGE_LOAD_TS) {
+      lastNotifiedExportFinished = fin; // 页面加载前就完成的历史记录，不弹
+    } else if (fin && fin !== lastNotifiedExportFinished) {
+      lastNotifiedExportFinished = fin;
+      if (typeof window.notify === 'function') {
+        const src = ex.source || 'export';
+        const label = ({ login: '登录回传', 'login-batch': '批量登录', revive: '一键复活', export: '导出', '2fa': '改2FA', '2fa-batch': '批量改2FA' })[src] || '任务';
+        const okN = ex.succeeded || 0, failN = ex.failed || 0;
+        const kind = failN > 0 ? 'error' : 'success';
+        window.notify(label + (failN > 0 ? '完成（部分失败）' : '完成') + '：成功 ' + okN + '，失败 ' + failN, kind);
+      }
+    }
+  }
+  const sig = JSON.stringify(s.quota);
+  if (sig !== quotaSignature) {
+    quotaSignature = sig;
+    available = new Map(s.quota.available.map(a => [emailKey(a.email),a]));
+    used = new Map(s.quota.used.map(a => [emailKey(a.email),a]));
+    renderQuota();
+    if (vaultReady) renderVault();
+  }
+  if (s.newSecret !== previous.newSecret || s.queue.waiting !== previous.queue.waiting) loadVault();
+  if (s.sub2ExportBusy !== previous.sub2ExportBusy) {
+    exportBusy = !!s.sub2ExportBusy;
+    if (view === 'export' || exportBusy) loadExportStatus();
+    if (!exportBusy && view !== 'export') { eventVersion++; statusVersion++; }
+    if (view === 'export') loadVault();
+  }
+  if (s.limits && JSON.stringify(s.limits) !== JSON.stringify((previous || {}).limits)) renderQuota();
+  if (firstState && view === 'single' && (s.queue.running || s.queue.active || s.codexBusy)) navigate(s.codexBusy ? 'codex' : 'queue',false);
+  firstState = false;
+  $('notice').hidden = !s.error;
+  text('notice', s.error ? s.error : '');
+  renderHeader(); renderQueue(s.queue); updateBrowserView(); controls();
+  renderLogs('log', s.logs);
+  const latest = s.logs.length ? logText(s.logs.slice(-1)) : '暂无活动';
+  text('lastLine',latest.replace(/(?:https?|otpauth):\/\/\S+/gi,'[链接已隐藏]').replace(/\b[A-Z2-7]{16,}\b/g,'[已隐藏]'));
+}
+async function poll() {
+  clearTimeout(pollTimer);
+  const version = ++pollVersion;
+  try {
+    const snapshot = await request('/api/state');
+    if (version !== pollVersion) return;
+    online = true;
+    renderState(snapshot);
+  } catch (e) {
+    if (version !== pollVersion) return;
+    online = false;
+    $('notice').hidden = false;
+    text('notice','未能更新本机状态，操作已暂停，将自动重试。' + e.message);
+    renderHeader(); updateBrowserView(); controls();
+  } finally {
+    if (version === pollVersion) pollTimer = setTimeout(poll, online ? 900 : 3000);
+  }
+}
+// 单账号
+function parseQuickLine(raw) {
+  const parts = raw.trim().split(/\s*(?:-{4,}|\t+|\|)\s*/).map(x => x.trim());
+  if (parts.length !== 3 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(parts[0]) || !parts[1]) return null;
+  const secret = parts[2].replace(/\s+/g,'').toUpperCase();
+  if (!/^[A-Z2-7]{16,}$/.test(secret)) return null;
+  return {email:parts[0],password:parts[1],secret};
+}
+function fillForm(a) {
+  $('email').value = a.email;
+  $('password').value = a.password || '';
+  $('oldSecret').value = a.secret || '';
+  $('quickInput').value = '';
+  message('quickfillMsg','已填入 ' + a.email);
+  message('totpMsg',''); renderHeader(); controls();
+}
+function applyQuickFill() {
+  const a = parseQuickLine($('quickInput').value);
+  if (!a) return message('quickfillMsg','请检查格式，需填写邮箱、密码和 Base32 密钥。',true);
+  fillForm(a);
+}
+$('quickFillBtn').onclick = applyQuickFill;
+$('quickInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); applyQuickFill(); } };
+$('quickInput').addEventListener('paste',() => setTimeout(() => { if (parseQuickLine($('quickInput').value)) applyQuickFill(); },0));
+for (const id of ['quickInput','email','password','oldSecret','queueText','codexLink']) {
+  $(id).addEventListener('input', () => {
+    if (id === 'oldSecret') message('totpMsg','');
+    if (id === 'email') renderHeader();
+    if (id === 'queueText') message('queueMsg','');
+    if (!['queueText','codexLink'].includes(id)) message('quickfillMsg','');
+    controls();
+  });
+}
+$('quickSaveBtn').onclick = async () => {
+  const raw = $('quickInput').value.trim() || [$('email').value.trim(),$('password').value,$('oldSecret').value.trim()].join('----');
+  const a = parseQuickLine(raw);
+  if (!a) return message('quickfillMsg','仅保存时需要邮箱、密码和 Base32 密钥。',true);
+  if (accounts.some(x => emailKey(x.email) === emailKey(a.email)) && !await askConfirm('覆盖账号', '覆盖仓库里 ' + a.email + ' 的密码和密钥？', { danger: true })) return;
+  act('/api/vault/add',{text:raw}, result => {
+    if (!result.added) return message('quickfillMsg','未能保存，请检查账号格式。',true);
+    $('quickInput').value = ''; message('quickfillMsg','已存入仓库 · ' + a.email); loadVault();
+  });
+};
+let checkingSecret = false;
+$('previewBtn').onclick = async () => {
+  const secret = $('oldSecret').value.trim();
+  if (!secret) return;
+  checkingSecret = true; controls();
+  try {
+    const r = await request('/api/preview-totp?secret=' + encodeURIComponent(secret));
+    if ($('oldSecret').value.trim() === secret) message('totpMsg', `本机可生成验证码，本周期剩余 ${r.remaining} 秒。未验证账号归属。`);
+  } catch (e) { if ($('oldSecret').value.trim() === secret) message('totpMsg',e.message,true); }
+  finally { checkingSecret = false; controls(); }
+};
+$('startBtn').onclick = async () => {
+  const body = {email:$('email').value.trim(),password:$('password').value,oldSecret:$('oldSecret').value.trim(),newSecret:''};
+  if (!body.email || !body.password) return toast('请填写账号和密码。',true);
+  if (!await askConfirm('修改 2FA', ['确认修改 ' + body.email + ' 的 2FA 并退出其他会话？'].concat(state.browserOpen ? ['将先关闭当前保留的浏览器。'] : []))) return;
+  act('/api/start',body,() => toast('已提交任务'));
+};
+$('cancelBtn').onclick = async () => {
+  if (await askConfirm('取消任务', '取消当前任务并关闭所有浏览器槽位？已保存的回传额度会保留。', { danger: true })) act('/api/cancel',{},() => toast('已提交取消请求'));
+};
+$('copySecret').onclick = () => copy($('outSecret').textContent);
+$('copyCallback').onclick = () => copy($('outCallback').value);
+// 队列与额度使用服务端快照，不在页面推算额度扣减或槽位释放。
+function renderQueue(q) {
+  const sig = JSON.stringify(q);
+  if (queueSignature === sig) return;
+  queueSignature = sig;
+  const finished = (q.consumed || 0) + (q.returned || 0) + (q.failed || 0) + (q.expired || 0), pct = q.total ? Math.round(finished * 100 / q.total) : 0;
+  text('queueProgress',`已结束 ${finished} / ${q.total}`);
+  text('queuePercent',pct + '%');
+  $('queueBar').setAttribute('aria-valuenow',pct);
+  $('queueBarFill').style.width = pct + '%';
+  text('queueSummary',`等待 ${q.pending}　修改中 ${q.inProgress}　待回传 ${q.waiting}　已回传/导出 ${(q.consumed || 0) + (q.returned || 0)}　失败 ${q.failed}　已过期 ${q.expired || 0}　槽位 ${q.active}/${q.limit}`);
+  const colors = {pending:'',running:'busy',waiting:'warn',exporting:'busy',codex:'busy',returned:'ok',consumed:'ok',failed:'bad',expired:''};
+  $('queueList').innerHTML = q.items.map((it,index) => {
+    const worker = q.workers.find(w => w.itemId === it.id);
+    const meta = [worker ? '槽位 ' + worker.slot : '', it.status === 'running' ? stepLabels[it.step] : '', (it.status === 'waiting' && worker && worker.deadline) ? ('保留倒计时 ' + fmtLeft(worker.deadline)) : ''].filter(Boolean).join(' · ');
+    return `<div class="item"><span class="tag ${colors[it.status] || ''}">${esc(itemLabels[it.status] || it.status)}</span>
+      <div class="grow"><strong>${esc(it.email)}</strong><div class="note">${esc(meta)}</div>${it.error ? `<div class="note error">${esc(it.error)}</div>` : ''}
+      ${it.newSecret ? `<details><summary>查看新密钥</summary><code>${esc(it.newSecret)}</code></details>` : ''}</div>
+      ${worker ? '' : `<button class="text danger small" data-remove="${index}">移除</button>`}</div>`;
+  }).join('') || '<div class="empty"><strong>队列为空</strong>添加账号后可在这里跟踪每一项的进度。</div>';
+}
+$('queueList').onclick = async e => {
+  const btn = e.target.closest('[data-remove]');
+  if (!btn) return;
+  const item = state.queue.items[Number(btn.dataset.remove)];
+  if (item && await askConfirm('移除队列账号', '从队列移除 ' + item.email + '？仓库记录不会删除。')) act('/api/queue/remove',{id:item.id});
+};
+$('queueAddBtn').onclick = () => {
+  const value = $('queueText').value.trim();
+  if (!value) return;
+  act('/api/queue/add',{text:value},j => {
+    const errors = (j.errors || []).length;
+    message('queueMsg',`新增 ${j.added} 个，跳过重复 ${j.dup || 0} 个` + (errors ? `，${errors} 行无法解析，已保留输入。` : ''),!!errors);
+    if (!errors && $('queueText').value.trim() === value) $('queueText').value = '';
+  });
+};
+$('queueStartBtn').onclick = async () => {
+  const lines = ['将为 ' + state.queue.pending + ' 个待执行账号修改 2FA 并退出其他会话。确认开始？'];
+  if (state.browserOpen && !state.queue.active) lines.push('将关闭单账号浏览器。');
+  if (await askConfirm('开始批量队列', lines)) act('/api/queue/start');
+};
+$('queueStopBtn').onclick = () => act('/api/queue/stop',{},() => toast('已请求停止补位，已开始的账号将继续执行。'));
+$('queueClearBtn').onclick = async () => { if (await askConfirm('清空队列', '清空全部队列记录？账号仓库和额度不受影响。', { danger: true })) act('/api/queue/clear',{mode:'all'}); };
+$('queueClearDoneBtn').onclick = async () => { if (await askConfirm('清理已结束', '移除已结束的记录（回传/导出/失败/过期）？待回传账号会保留。')) act('/api/queue/clear',{mode:'done'}); };
+function fmtLeft(deadline) {
+  const ms = Number(deadline) - Date.now();
+  if (!Number.isFinite(ms) || ms <= 0) return '0:00';
+  const s = Math.floor(ms / 1000), m = Math.floor(s / 60);
+  return m + ':' + String(s % 60).padStart(2, '0');
+}
+function hasPickable() {
+  return accounts.some(a => a.password && a.secret) || state.quota.available.length > 0 || (state.queue && state.queue.workers || []).some(w => w.status === 'ready');
+}
+function pickableList() {
+  const seen = new Set(), out = [];
+  for (const a of accounts) if (a.password && a.secret && !seen.has(emailKey(a.email))) { seen.add(emailKey(a.email)); out.push({ email: a.email, label: a.email + (a.planType ? ' · ' + a.planType : '') }); }
+  for (const w of (state.queue.workers || [])) if ((w.status === 'ready' || w.status === 'exporting') && !seen.has(emailKey(w.email))) { seen.add(emailKey(w.email)); out.push({ email: w.email, label: w.email + '（槽位' + w.slot + ' 待回传）' }); }
+  for (const a of (state.quota.available || [])) if (!seen.has(emailKey(a.email))) { seen.add(emailKey(a.email)); out.push({ email: a.email, label: a.email }); }
+  return out;
+}
+function renderQuota() {
+  const s = state, q = s.quota, picker = $('quotaPick'), previous = picker.value;
+  const list = pickableList();
+  picker.replaceChildren(new Option(list.length ? '自动选择（优先当前会话或待回传槽位）' : '暂无账号', ''));
+  for (const it of list) picker.add(new Option(it.label, it.email));
+  if (previous && list.some(x => emailKey(x.email) === emailKey(previous))) picker.value = list.find(x => emailKey(x.email) === emailKey(previous)).email;
+  const workers = (s.queue && s.queue.workers) || [];
+  const reservations = [];
+  if ((s.phase === 'ready' || s.phase === 'codex') && s.email) reservations.push({ email: s.email, kind: '单账号', left: fmtLeft(s.deadline), deadline: s.deadline });
+  for (const w of workers) if (w.status === 'ready' || w.status === 'exporting' || w.status === 'codex') reservations.push({ email: w.email, kind: '槽位' + w.slot, left: fmtLeft(w.deadline), deadline: w.deadline, status: w.status });
+  text('quotaSummary', reservations.length ? ('保留中 ' + reservations.length + ' 个') : '暂无保留的浏览器');
+  $('quotaBox').innerHTML = reservations.map(r => `<div class="item"><span class="tag ${r.status === 'codex' || r.status === 'exporting' ? 'busy' : 'ok'}">${r.status === 'codex' ? '回传中' : r.status === 'exporting' ? '导出中' : '待回传'}</span>
+    <div class="grow">${esc(r.email)}<div class="note">${esc(r.kind)} · 剩余保留 <strong>${esc(r.left)}</strong>（到点自动关闭浏览器）</div></div>
+    <button class="text small" data-picked="${esc(r.email)}">选为回传账号</button></div>`).join('')
+    || '<div class="empty"><strong>没有保留中的浏览器</strong>改完 2FA 后浏览器会按倒计时保留，可直接做 Codex 回传或 sub2api 导出；过期后也能在「sub2api 导出」重新登录导出。</div>';
+}
+$('quotaBox').onclick = e => {
+  const btn = e.target.closest('[data-picked]');
+  if (!btn || $('quotaPick').disabled) return;
+  $('quotaPick').value = btn.dataset.picked;
+  $('codexLink').focus();
+};
+$('codexBtn').onclick = async () => {
+  const link = $('codexLink').value.trim(), email = $('quotaPick').value;
+  const smsLink = $('codexSmsLink').value.trim();
+  if (!/^https?:\/\//i.test(link)) return toast('请填写完整的 Codex 登录链接。',true);
+  if (smsLinkBad(smsLink)) return toast('接码链接应该以 https:// 开头（多个链接每行一个）。',true);
+  if (!await askConfirm('Codex 回传', '用' + (email ? ' ' + email : '自动选择的账号') + ' 做 Codex 回传？请确认链接来自可信客户端。')) return;
+  act('/api/codex',{link,email,smsLink},result => {
+    $('codexLink').value = '';
+    $('quotaPick').value = '';
+    $('callbackBox').hidden = true;
+    toast('已提交回传 · ' + result.account);
+  });
+};
+// 浏览器画面。切换账号或槽位前丢弃旧图、延时滚轮和未发送的输入。
+let browserSelectedSlot = 0, frameKey = '', frameGen = 0, frameTimer = 0, frameUrl = '', slotSignature = '';
+let wheelTimer = 0, wheelDelta = 0;
+let browserZoom = 100; // 画面缩放：默认 100%（原始像素 1:1），可调或「适合宽度」
+const expanded = () => $('browserMini').classList.contains('expanded');
+function setBrowserExpanded(value) {
+  const open = !!value && !!frameKey;
+  $('browserMini').classList.toggle('expanded',open);
+  document.body.classList.toggle('locked',open);
+  for (const el of all('header, #runInfo, [data-page], #logTail, .explain')) el.inert = open;
+  $('browserTools').hidden = !open;
+  $('browserExpandBtn').setAttribute('aria-expanded',String(open));
+  text('browserExpandBtn',open ? '收起' : '放大');
+  if (!open) { clearTimeout(wheelTimer); wheelDelta = 0; $('browserText').value = ''; }
+  $('browserExpandBtn').focus({preventScroll:true});
+  updateBrowserMeta();
+  requestAnimationFrame(applyBrowserZoom);
+}
+function clearFrame() {
+  clearTimeout(frameTimer); clearTimeout(wheelTimer); wheelDelta = 0; frameGen++;
+  $('browserText').value = '';
+  $('browserFrame').hidden = true;
+  $('browserFrame').removeAttribute('src');
+  $('browserFrame').style.width = '';
+  $('browserEmpty').hidden = false;
+  if (frameUrl) URL.revokeObjectURL(frameUrl);
+  frameUrl = '';
+}
+function updateBrowserMeta() {
+  const s = state, w = s.queue.workers.find(x => x.slot === browserSelectedSlot);
+  const owner = w ? `槽位 ${w.slot} · ${w.email}` : s.codexBusy ? s.codexAccount : s.email;
+  text('browserViewMeta',frameKey ? [(owner || '当前页面'),expanded() ? '点击 / 滚动操作页面 · Esc 收起' : ('缩放 ' + (browserZoom === 'fit' ? '适合宽度' : browserZoom + '%') + ' · 点击页面可直接操作 · 滚轮上下查看')].join(' · ') : '任务启动后显示画面，可放大查看和操作。');
+}
+function updateBrowserView() {
+  const s = state, workers = s.queue.workers, picker = $('browserSlotPick');
+  const sig = JSON.stringify(workers.map(w => [w.slot,w.status,w.email]));
+  if (sig !== slotSignature) {
+    slotSignature = sig;
+    picker.replaceChildren(...workers.map(w => new Option(`槽位 ${w.slot} · ${workerLabels[w.status] || w.status}`,String(w.slot))));
+  }
+  const w = workers.find(x => x.slot === browserSelectedSlot) || workers[0];
+  browserSelectedSlot = w ? w.slot : 0;
+  picker.hidden = !workers.length;
+  if (w) picker.value = String(w.slot);
+  const visible = online && !document.hidden && !$('workspace').hidden;
+  const open = visible && (s.browserOpen || !!w);
+  const key = open ? (w ? `${w.slot}:${w.itemId}:${w.email}` : `main:${s.id}:${s.codexAccount || s.email}`) : '';
+  $('workspace').classList.toggle('live',!!open);
+  $('browserExpandBtn').disabled = !open;
+  $('browserChrome').hidden = !open;
+  updateBrowserUrl();
+  if (key === frameKey) return;
+  clearFrame(); frameKey = key;
+  updateBrowserMeta();
+  if (!open && expanded()) setBrowserExpanded(false);
+  text('frameHint',open ? '等待浏览器画面…' : '浏览器尚未打开');
+  if (open) frameTimer = setTimeout(() => refreshBrowserFrame(frameGen,browserSelectedSlot),10);
+}
+async function refreshBrowserFrame(gen,slot) {
+  if (!frameKey || gen !== frameGen) return;
+  let delay = 900;
+  try {
+    const r = await fetch('/api/browser/frame?slot=' + slot + '&t=' + Date.now(),{cache:'no-store'});
+    if (!r.ok || r.status === 204) throw new Error('等待浏览器画面…');
+    const blob = await r.blob();
+    if (gen !== frameGen) return;
+    const old = frameUrl;
+    frameUrl = URL.createObjectURL(blob);
+    $('browserFrame').src = frameUrl;
+    $('browserFrame').hidden = false; $('browserEmpty').hidden = true;
+    applyBrowserZoom();
+    if (old) URL.revokeObjectURL(old);
+  } catch {
+    if (gen !== frameGen) return;
+    $('browserFrame').hidden = true; $('browserEmpty').hidden = false;
+    text('frameHint','画面暂不可用，正在重试…'); delay = 1500;
+  } finally {
+    if (gen === frameGen && frameKey) frameTimer = setTimeout(() => refreshBrowserFrame(gen,slot),delay);
+  }
+}
+function browserImgPoint(ev) {
+  const img = $('browserFrame'), r = img.getBoundingClientRect();
+  if (!img.naturalWidth || !img.naturalHeight || !r.width || !r.height) return null;
+  const scale = Math.min(r.width / img.naturalWidth,r.height / img.naturalHeight);
+  const x = (ev.clientX - r.left) / scale, y = (ev.clientY - r.top) / scale;
+  if (x < 0 || y < 0 || x >= img.naturalWidth || y >= img.naturalHeight) return null;
+  return {x:Math.floor(x),y:Math.floor(y)};
+}
+async function browserInput(path, body) {
+  if (!frameKey || $('browserFrame').hidden) return false;
+  try { await request(path,{...body,slot:browserSelectedSlot}); return true; }
+  catch (e) { toast(e.message,true); return false; }
+}
+$('browserFrame').onclick = ev => {
+  const p = browserImgPoint(ev);
+  if (p) browserInput('/api/browser/click',p);
+};
+$('browserFrame').addEventListener('wheel',ev => {
+  if (!expanded()) return;
+  ev.preventDefault();
+  const p = browserImgPoint(ev);
+  if (!p) return;
+  wheelDelta += ev.deltaY; clearTimeout(wheelTimer);
+  wheelTimer = setTimeout(() => { if (wheelDelta) browserInput('/api/browser/wheel',{...p,deltaY:wheelDelta}); wheelDelta = 0; },160);
+},{passive:false});
+$('browserSendBtn').onclick = async () => {
+  const value = $('browserText').value, gen = frameGen;
+  if (value && await browserInput('/api/browser/type',{text:value}) && gen === frameGen && value === $('browserText').value) $('browserText').value = '';
+};
+$('browserText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); $('browserSendBtn').click(); } };
+all('.browserKey').forEach(b => b.onclick = () => browserInput('/api/browser/key',{key:b.dataset.key}));
+$('browserSlotPick').onchange = e => { browserSelectedSlot = Number(e.target.value); updateBrowserView(); };
+$('browserExpandBtn').onclick = () => setBrowserExpanded(!expanded());
+// 像正常浏览器窗口：默认 100% 原始比例、可调缩放、后退 / 前进 / 刷新、显示当前地址。
+function applyBrowserZoom() {
+  const img = $('browserFrame'), box = $('browserViewBox');
+  if (!img || !img.naturalWidth) return;
+  const width = browserZoom === 'fit' ? Math.max(240, box.clientWidth - 2) : Math.round(img.naturalWidth * browserZoom / 100);
+  img.style.width = width + 'px';
+  img.style.height = 'auto';
+  const z = $('browserZoom'); if (z && z.value !== String(browserZoom)) z.value = String(browserZoom);
+}
+function updateBrowserUrl() {
+  const s = state, w = s.queue.workers.find(x => x.slot === browserSelectedSlot);
+  const url = w ? (w.url || '') : (s.url || '');
+  const box = $('browserUrl'), shown = url || 'about:blank';
+  if (box.textContent !== shown) box.textContent = shown;
+  box.title = url || '当前页面地址';
+  $('browserBack').disabled = $('browserForward').disabled = $('browserReload').disabled = !frameKey;
+}
+async function browserNav(action) {
+  if (!frameKey) return;
+  try { await request('/api/browser/nav', { slot: browserSelectedSlot, action }); }
+  catch (e) { toast(e.message, true); }
+}
+$('browserFrame').onload = applyBrowserZoom;
+$('browserZoom').onchange = e => { browserZoom = e.target.value === 'fit' ? 'fit' : Number(e.target.value); applyBrowserZoom(); updateBrowserMeta(); };
+$('browserBack').onclick = () => browserNav('back');
+$('browserForward').onclick = () => browserNav('forward');
+$('browserReload').onclick = () => browserNav('reload');
+window.addEventListener('resize', () => { if (browserZoom === 'fit') applyBrowserZoom(); });
+document.addEventListener('keydown',e => { if (e.key === 'Escape' && expanded()) setBrowserExpanded(false); });
+// 本机账号仓库。状态按邮箱关联 /api/state 的额度记录，兼容未扩展的 /api/vault。
+function metadata(a) {
+  const key = emailKey(a.email), ready = available.get(key), spent = used.get(key);
+  // 「修改记录」只认真正改过 2FA 的标记（twofaChangedAt）。
+  // 导出/回传（exportedAt/quotaUsedAt）是另一回事，不能算作"已改 2FA"。
+  const changedAt = a.twofaChangedAt || ready?.twofaChangedAt || '';
+  const usedAt = a.quotaUsedAt || a.exportedAt || spent?.quotaUsedAt || '';
+  const exportedAt = a.exportedAt || '';
+  const changed = !!changedAt;
+  return {changedAt,usedAt,exportedAt,exportedMode:a.exportedMode || '',changed,quota:usedAt || exportedAt ? 'used' : changedAt ? 'ready' : 'none'};
+}
+async function loadVault() {
+  const version = ++vaultVersion;
+  $('vaultRefreshBtn').disabled = true;
+  try {
+    const data = await request('/api/vault');
+    if (version !== vaultVersion) return;
+    const next = data.accounts || [];
+    if (vaultReady && JSON.stringify(accounts) === JSON.stringify(next)) return;
+    accounts = next; vaultReady = true; vaultError = '';
+    const keys = new Set(accounts.map(a => emailKey(a.email)));
+    for (const key of selected) if (!keys.has(key)) selected.delete(key);
+    renderVault();
+    try { renderQuota(); } catch {}
+  } catch (e) {
+    if (version !== vaultVersion) return;
+    vaultReady = false; vaultError = '读取仓库失败，点击刷新重试。' + e.message; renderVault();
+  } finally {
+    if (version === vaultVersion) $('vaultRefreshBtn').disabled = false;
+  }
+}
+const filterIds = ['vaultSearch','vaultPassword','vaultMfa','vaultChange','vaultQuota'];
+function renderVault() {
+  const search = emailKey($('vaultSearch').value);
+  const match = (id, flag) => !$(id).value || $(id).value === (flag ? 'yes' : 'no');
+  rows = vaultReady ? accounts.filter(a => {
+    const meta = metadata(a);
+    return emailKey(a.email).includes(search) && match('vaultPassword',a.password) && match('vaultMfa',a.secret) && match('vaultChange',meta.changed) && (!$('vaultQuota').value || $('vaultQuota').value === meta.quota);
+  }) : [];
+  text('vaultCount',vaultReady ? `${rows.length} / ${accounts.length}` : '—');
+  $('vaultEmpty').hidden = !!rows.length;
+  text('vaultEmpty',vaultError || (!vaultReady ? '正在读取仓库…' : !accounts.length ? '仓库为空。在单账号页面填写信息后，选择「仅存入仓库」。' : '没有匹配的账号，请更换关键词或重置筛选。'));
+  $('vaultEmpty').classList.toggle('error',!!vaultError);
+  $('vaultRows').innerHTML = rows.map((a,i) => {
+    const m = metadata(a), key = emailKey(a.email), date = stamp(a.updatedAt || a.createdAt,true).split(' ');
+    const quota = m.exportedAt
+      ? `<span class="tag ok" title="${m.exportedMode === 'oauth' ? 'Codex OAuth（含 refresh_token）' : 'Web session'} 导出">已导出</span><br><span class="note">${esc(stamp(m.exportedAt,false))}</span>`
+      : m.quota === 'ready' ? '<span class="tag warn">已改 2FA</span><br><span class="note">未导出</span>'
+      : '<span class="note">未改</span>';
+    const s2 = a.sub2api || {};
+    const s2Status = s2.importedAt
+      ? `<br><span class="tag ${s2.lastError ? 'bad' : 'ok'}" title="Sub2API 导入 ${esc(s2.remoteAccountId || '')}">${s2.lastError ? '导入失败' : '已导入 Sub2API'}</span>`
+      : '';
+    const planName = ({plus:'Plus',pro:'Pro',team:'Team',business:'Business',enterprise:'Enterprise',edu:'Edu',free:'Free',go:'Go'})[String(a.planType || '').toLowerCase()] || (a.planType ? String(a.planType) : '');
+    const planCls = String(a.planType || '').toLowerCase() === 'free' ? 'warn' : (a.planType ? 'ok' : '');
+    const plan = (planName || a.planExpiresAt)
+      ? `${planName ? `<span class="tag ${planCls}" title="会员等级（来自登录令牌）">${esc(planName)}</span>` : ''}${a.planExpiresAt ? `<br><span class="note" title="会员到期：${stamp(a.planExpiresAt,true)}">${esc(stamp(a.planExpiresAt,false))} 到期</span>` : '<br><span class="note">到期时间未知</span>'}`
+      : '<span class="note">未知</span>';
+    return `<tr data-index="${i}">
+      <td><input type="checkbox" class="sub2Pick" aria-label="选择 ${esc(a.email)}" ${selected.has(key) ? 'checked' : ''}></td>
+      <td class="email" title="创建于 ${stamp(a.createdAt,true)}">${esc(a.email)}</td>
+      <td>${plan}</td>
+      <td>${a.password ? '<button class="text quiet" data-vault="password" aria-pressed="false" title="有密码，点击查看">•••••• 显示</button><code class="pw" hidden></code>' : '<span class="tag warn">无密码</span>'}</td>
+      <td>${a.secret || a.otpauth ? `<button class="text" data-vault="detail" title="查看密钥和 otpauth 链接">${a.secret ? '有密钥' : '仅链接'} · 查看</button>` : '<span class="tag warn">无密钥</span>'}</td>
+      <td>${a.phoneVerifiedAt ? `<span class="tag ok" title="手机验证通过：${stamp(a.phoneVerifiedAt,true)}">已接码</span>` : '<span class="note">—</span>'}</td>
+      <td>${m.changed ? `<span class="tag ok" title="${m.changedAt ? '修改于 '+stamp(m.changedAt,true) : '已有回传记录'}">已改 2FA</span>` : '<span class="note">无修改记录</span>'}</td>
+      <td>${quota}${s2Status}</td><td><time>${date[0]}</time><time>${date[1] || ''}</time></td>
+      <td><button class="text" data-vault="fill">填入表单</button><button class="text" data-vault="login" title="登录+退出其他会话+导入 Sub2API（不改 2FA）">登录</button><button class="text quiet" data-vault="export" title="导出 sub2api">导出</button><button class="text danger" data-vault="delete">删除</button></td></tr>`;
+  }).join('');
+  renderSelection();
+  renderPhoneOptions();
+}
+function renderPhoneOptions() {
+  const sel = $('phoneEmail'); if (!sel) return;
+  const list = accounts.filter(a => a.password && a.secret);
+  const sig = list.map(a => emailKey(a.email)).join('|');
+  if (sig === phoneOptionsSig) return;
+  phoneOptionsSig = sig;
+  const cur = sel.value;
+  sel.innerHTML = list.length ? list.map(a => `<option value="${esc(a.email)}">${esc(a.email)}</option>`).join('') : '<option value="">没有可验证的账号（需要密码 + 2FA 密钥）</option>';
+  if (cur && list.some(a => a.email === cur)) sel.value = cur;
+}
+function renderSelection() {
+  const count = rows.filter(a => selected.has(emailKey(a.email))).length;
+  $('selectAll').disabled = !rows.length;
+  $('selectAll').checked = !!rows.length && count === rows.length;
+  $('selectAll').indeterminate = count > 0 && count < rows.length;
+  $('selectionBar').hidden = !selected.size;
+  text('selectionCount', `已选 ${selected.size} 个` + (count < selected.size ? `（含筛选外 ${selected.size-count} 个）` : ''));
+  text('exportCount', selected.size ? `已选择 ${selected.size} 个账号` : '未选择账号');
+  text('sub2PickBox', selected.size ? accounts.filter(a => selected.has(emailKey(a.email))).map(a => a.email).join('\n') : '在账号仓库勾选要导出的账号。');
+  controls();
+}
+function maskPasswords() {
+  clearTimeout(passwordTimer);
+  for (const b of all('[data-vault="password"][aria-pressed="true"]')) {
+    b.setAttribute('aria-pressed','false'); b.textContent = '•••••• 显示';
+    b.nextElementSibling.hidden = true; b.nextElementSibling.textContent = '';
+  }
+}
+function maskPrivate() {
+  maskPasswords();
+  $('secretDetails').open = false;
+  if ($('secretDialog').open) $('secretDialog').close();
+  all('#queueList details[open]').forEach(el => el.open = false);
+}
+function showDetail(a) {
+  text('detailEmail',a.email); text('detailSecret',a.secret || '未保存密钥'); text('detailOtp',a.otpauth || '未保存链接');
+  text('detailTime',`创建 ${stamp(a.createdAt,true)} · 更新 ${stamp(a.updatedAt,true)}`);
+  $('copyVaultSecret').disabled = !a.secret; text('copyVaultSecret','复制密钥');
+  $('secretDialog').showModal();
+}
+$('closeSecret').onclick = () => $('secretDialog').close();
+$('secretDialog').onclose = () => { text('detailSecret',''); text('detailOtp',''); };
+$('copyVaultSecret').onclick = () => copy($('detailSecret').textContent,'copyVaultSecret');
+$('vaultRows').onclick = async e => {
+  const btn = e.target.closest('[data-vault]');
+  if (!btn) return;
+  const a = rows[Number(btn.closest('tr').dataset.index)];
+  if (!a) return;
+  switch (btn.dataset.vault) {
+    case 'password': {
+      const show = btn.getAttribute('aria-pressed') !== 'true';
+      maskPasswords();
+      if (show) {
+        btn.setAttribute('aria-pressed','true'); btn.textContent = '隐藏密码';
+        btn.nextElementSibling.hidden = false; btn.nextElementSibling.textContent = a.password;
+        passwordTimer = setTimeout(maskPasswords,30000);
+      }
+      break;
+    }
+    case 'detail': showDetail(a); break;
+    case 'fill': fillForm(a); navigate('single'); break;
+    case 'login': {
+      const ok = await askConfirm('登录回传', [
+        '账号：' + a.email,
+        '流程：登录 GPT → 退出其他会话（保留当前）→ Codex OAuth → 自动导入 Sub2API。',
+        '不改 2FA。已有 Sub2API 账号会被原地更新。',
+      ], { okText: '开始登录' });
+      if (!ok) break;
+      navigate('login');
+      if ($('loginEmails')) $('loginEmails').value = a.email;
+      setTimeout(() => { if ($('loginStartBtn')) $('loginStartBtn').click(); }, 150);
+      break;
+    }
+    case 'export': selected = new Set([emailKey(a.email)]); renderVault(); navigate('export'); break;
+    case 'delete': askDelete([a]); break;
+  }
+};
+$('phoneVerifyBtn').onclick = async () => {
+  const email = $('phoneEmail').value;
+  const smsLink = $('phoneSmsLink').value.trim();
+  if (!email) return toast('先选择一个有密码和 2FA 密钥的账号。', true);
+  if (smsLinkBad(smsLink)) return toast('接码链接应该以 https:// 开头（多个链接每行一个）。', true);
+  if (!await askConfirm('手机验证', '给 ' + email + ' 做手机验证？会登录这个账号，遇到「添加手机号」时自动接码。')) return;
+  act('/api/phone/verify', { email, smsLink }, r => toast('已开始手机验证 · ' + r.email));
+};
+$('vaultRows').onchange = e => {
+  if (!e.target.matches('.sub2Pick')) return;
+  const key = emailKey(rows[Number(e.target.closest('tr').dataset.index)].email);
+  if (e.target.checked) selected.add(key); else selected.delete(key);
+  renderSelection();
+};
+$('selectAll').onchange = () => {
+  for (const a of rows) {
+    if ($('selectAll').checked) selected.add(emailKey(a.email)); else selected.delete(emailKey(a.email));
+  }
+  renderVault();
+};
+$('deselectBtn').onclick = () => { selected.clear(); renderVault(); };
+$('clearFilters').onclick = () => { filterIds.forEach(id => $(id).value = ''); renderVault(); };
+filterIds.forEach(id => $(id).addEventListener('input',renderVault));
+$('vaultRefreshBtn').onclick = async () => { await loadVault(); if (vaultReady) toast('仓库已刷新'); };
+// 添加账号弹窗：单个账号（独立输入框）/ 批量粘贴，统一走 /api/vault/add
+let vaultAddTab = 'single';
+function openVaultAddDialog() {
+  vaultAddTab = 'single';
+  $('vaEmail').value = ''; $('vaPassword').value = ''; $('vaSecret').value = ''; $('vaBatch').value = '';
+  $('vaultAddMsg').textContent = '';
+  for (const t of all('#vaultAddDialog [data-addtab]')) {
+    const on = t.dataset.addtab === 'single';
+    t.classList.toggle('active', on); t.setAttribute('aria-selected', String(on));
+  }
+  $('vaultAddSingle').hidden = false; $('vaultAddBatch').hidden = true;
+  $('vaultAddDialog').showModal();
+  setTimeout(() => $('vaEmail').focus(), 50);
+}
+for (const t of all('#vaultAddDialog [data-addtab]')) t.onclick = () => {
+  vaultAddTab = t.dataset.addtab;
+  for (const b of all('#vaultAddDialog [data-addtab]')) {
+    const on = b === t; b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on));
+  }
+  $('vaultAddSingle').hidden = vaultAddTab !== 'single';
+  $('vaultAddBatch').hidden = vaultAddTab !== 'batch';
+  $('vaultAddMsg').textContent = '';
+};
+if ($('vaultAddBtn')) $('vaultAddBtn').onclick = openVaultAddDialog;
+if ($('vaultAddClose')) $('vaultAddClose').onclick = () => $('vaultAddDialog').close();
+if ($('vaultAddCancel')) $('vaultAddCancel').onclick = () => $('vaultAddDialog').close();
+$('vaultAddSave').onclick = async () => {
+  let text = '';
+  if (vaultAddTab === 'single') {
+    const email = $('vaEmail').value.trim(), password = $('vaPassword').value, secret = $('vaSecret').value.trim();
+    if (!email || !password) { message('vaultAddMsg', '请填写邮箱和密码。', true); return; }
+    text = [email, password, secret].filter((v, i) => i < 2 || v).join('----');
+  } else {
+    text = $('vaBatch').value.trim();
+    if (!text) { message('vaultAddMsg', '请粘贴账号，每行一个。', true); return; }
+  }
+  const btn = $('vaultAddSave'); btn.disabled = true;
+  message('vaultAddMsg', '正在保存…');
+  try {
+    const r = await request('/api/vault/add', { text });
+    if (!r.ok || !r.added) throw new Error(r.error || '没有可保存的账号');
+    const errs = (r.errors || []).length ? '（' + r.errors.length + ' 行格式不对已跳过）' : '';
+    $('vaultAddDialog').close();
+    toast('已添加 ' + r.added + ' 个账号' + errs);
+    await loadVault();
+  } catch (e) { message('vaultAddMsg', '保存失败：' + e.message, true); }
+  finally { btn.disabled = false; }
+};
+
+// ---------------- 降智测试弹窗（登录账号发测试消息，Copskit 卡片样式） ----------------
+let dtPick = new Set();
+let dtPollTimer = null;
+function dtCardHtml(r) {
+  const ok = !!r.ok;
+  const name = r.email || '—';
+  const body = ok ? (r.text || '（无返回内容）') : (r.error || '失败');
+  const when = r.testedAt && typeof window.fmtLocal === 'function' ? window.fmtLocal(r.testedAt) : (r.testedAt || '');
+  const resp = r.responseMs ? (r.responseMs + 'ms') : '';
+  return `<div class="dt-card">
+    <div class="dt-card-head"><span class="dt-card-name" title="${esc(name)}">${esc(name)}</span></div>
+    <div class="dt-card-body${ok ? '' : ' error'}">${esc(body)}</div>
+    <div class="dt-card-foot"><span class="dt-status ${ok ? 'done' : 'fail'}">${ok ? '已完成' : '失败'}</span><span class="dt-elapsed">${esc(resp)}</span>${r.prompt ? '<span class="dt-elapsed" title="提示词">' + esc(r.prompt) + '</span>' : ''}</div>
+    ${when ? '<div class="dt-card-foot"><span class="dt-elapsed">' + esc(when) + '</span></div>' : ''}
+  </div>`;
+}
+function renderDumbTestResults(list) {
+  const grid = $('dumbTestGrid');
+  if (!grid) return;
+  grid.innerHTML = (list || []).length ? list.map(dtCardHtml).join('') : '<div class="empty">暂无测试结果。勾选账号后点「开始测试」。</div>';
+}
+function renderDumbTestPending(pending) {
+  const box = $('dumbTestPending'); if (!box) return;
+  const list = Array.isArray(pending) ? pending : [];
+  text('dumbTestPendingCount', list.length + ' 个待测试');
+  box.innerHTML = list.length
+    ? list.map(email => `<label><input type="checkbox" class="dt-pending-box" value="${esc(email)}" checked> <span title="${esc(email)}">${esc(email)}</span></label>`).join('')
+    : '<div class="empty">没有剩余账号（正在测试的账号完成后即结束）。</div>';
+}
+async function loadDumbTestStatus() {
+  try {
+    const r = await request('/api/dumb-test/status');
+    if (!r.ok) return;
+    const startBtn = $('dumbTestStart'), pauseBtn = $('dumbTestPause'), resumeBtn = $('dumbTestResume'), bar = $('dumbTestPauseBar');
+    if (r.running) {
+      if (startBtn) { startBtn.hidden = true; }
+      const paused = !!r.paused;
+      if (pauseBtn) pauseBtn.hidden = paused;
+      if (resumeBtn) resumeBtn.hidden = !paused;
+      if (bar) bar.hidden = !paused;
+      if (paused) renderDumbTestPending(r.pending);
+      text('dumbTestProgress', paused
+        ? ('已暂停 · ' + (r.done || 0) + ' / ' + (r.total || 0) + ((r.current || []).length ? ' · 正在测 ' + r.current.length + ' 个' : ''))
+        : ('测试中 ' + (r.done || 0) + ' / ' + (r.total || 0)));
+      renderDumbTestResults(r.results && r.results.length ? r.results : r.history);
+    } else {
+      if (startBtn) { startBtn.hidden = false; startBtn.disabled = false; startBtn.textContent = '▶ 开始测试'; }
+      if (pauseBtn) pauseBtn.hidden = true;
+      if (resumeBtn) resumeBtn.hidden = true;
+      if (bar) bar.hidden = true;
+      text('dumbTestProgress', r.history ? ('共 ' + r.history.length + ' 条结果') : '—');
+      renderDumbTestResults(r.history || []);
+      if (dtPollTimer) { clearInterval(dtPollTimer); dtPollTimer = null; }
+    }
+  } catch {}
+}
+async function openDumbTestDialog() {
+  const dlg = $('dumbTestDialog');
+  if (!dlg) return;
+  dlg.dataset.openView = view; // 记录打开时所在页面，poll 里发现页面变了就自动关闭
+  if (!dlg.open) dlg.showModal();
+  const pick = $('dumbTestPick');
+  if (pick) pick.innerHTML = '<div class="empty">加载账号中…</div>';
+  // 从任意页面打开都要拿到仓库账号，不依赖 accounts 是否已加载
+  let list = Array.isArray(accounts) ? accounts : [];
+  let loadFailed = false;
+  try {
+    const r = await request('/api/vault');
+    if (r && Array.isArray(r.accounts)) list = r.accounts;
+  } catch { loadFailed = true; }
+  // 异步回来时页面可能已切走，弹窗已关，不再写入
+  if (!dlg.open) return;
+  if (pick) {
+    // 有 token 或有密码都可测试（token 免登录优先）
+    const usable = list.filter(a => a && (a.password || a.hasToken));
+    pick.innerHTML = usable.length
+      ? usable.map(a => {
+          const expMs = a.tokenExpiresAt ? Date.parse(a.tokenExpiresAt) : 0;
+          const tokenOk = !!a.hasToken && (!expMs || expMs > Date.now());
+          const tag = a.hasToken
+            ? `<span class="dt-token-tag ${tokenOk ? 'yes' : 'expired'}" title="${tokenOk ? '有可用 token，测试免登录' : 'token 已过期，测试时会自动续期'}">${tokenOk ? '有 token' : 'token 过期'}</span>`
+            : '<span class="dt-token-tag no" title="没有 token，测试需登录">无 token</span>';
+          return `<label><input type="checkbox" class="dt-pick-box" value="${esc(a.email)}" ${dtPick.has(a.email) ? 'checked' : ''}> <span class="dt-pick-name" title="${esc(a.email)}">${esc(a.email)}</span>${tag}</label>`;
+        }).join('')
+      : `<div class="empty">${loadFailed ? '加载账号失败，请关闭后重试。' : '仓库里没有可测试的账号，请先在「添加账号」里录入。'}</div>`;
+  }
+  text('dumbTestPickCount', '已选 ' + dtPick.size + ' 个');
+  // 加载提示词预设到下拉框，并填入当前提示词
+  request('/api/settings').then(s => {
+    const dt = (s && s.dumbTest) || {};
+    const presets = Array.isArray(dt.presets) && dt.presets.length ? dt.presets : ['Ciallo', 'hi', 'Hello, who are you?', '用一句话介绍你自己'];
+    const cur = dt.prompt || 'Ciallo';
+    const sel = $('dtPromptSelect');
+    if (sel) {
+      const opts = presets.slice();
+      if (!opts.includes(cur)) opts.unshift(cur);
+      sel.innerHTML = opts.map(p => `<option value="${esc(p)}"${p === cur ? ' selected' : ''}>${esc(p)}</option>`).join('');
+    }
+    const input = $('dtPromptCustom');
+    if (input) input.value = cur;
+    // 测试模型：跟随设置页默认值
+    const savedModel = String(dt.model || '').trim();
+    const modelSel = $('dtModelSelect'), modelInput = $('dtModelCustom');
+    if (modelSel && modelInput) {
+      const m = savedModel || 'gpt-6.3-astra';
+      const known = Array.from(modelSel.options).some(o => o.value === m);
+      if (known) { modelSel.value = m; modelInput.value = m === '__custom__' ? '' : m; }
+      else { modelSel.value = '__custom__'; modelInput.value = m; }
+      const hint = $('dtModelHint');
+      if (hint) hint.textContent = m ? ('当前：' + m) : '留空用默认 gpt-6.3-astra';
+    }
+  }).catch(() => {});
+  loadDumbTestStatus();
+}
+if ($('loginViewTestsBtn')) $('loginViewTestsBtn').onclick = openDumbTestDialog;
+if ($('vaultDumbTestBtn')) $('vaultDumbTestBtn').onclick = openDumbTestDialog;
+if ($('dumbTestClose')) $('dumbTestClose').onclick = () => $('dumbTestDialog').close();
+if ($('dumbTestDone')) $('dumbTestDone').onclick = () => $('dumbTestDialog').close();
+if ($('dumbTestPick')) $('dumbTestPick').onchange = (e) => {
+  const box = e.target.closest('.dt-pick-box');
+  if (!box) return;
+  if (box.checked) dtPick.add(box.value); else dtPick.delete(box.value);
+  text('dumbTestPickCount', '已选 ' + dtPick.size + ' 个');
+};
+if ($('dtPromptSelect')) $('dtPromptSelect').onchange = (e) => {
+  const input = $('dtPromptCustom'); if (input) input.value = e.target.value;
+};
+if ($('dtModelSelect')) $('dtModelSelect').onchange = (e) => {
+  const input = $('dtModelCustom'); const hint = $('dtModelHint');
+  if (e.target.value === '__custom__') { if (input) { input.value = ''; input.focus(); } if (hint) hint.textContent = '在右侧输入自定义模型 ID'; return; }
+  if (input) input.value = e.target.value === 'auto' ? '' : e.target.value;
+  if (hint) hint.textContent = e.target.value === 'auto' ? '用账号默认模型' : ('当前：' + e.target.value);
+};
+if ($('dtPromptManage')) $('dtPromptManage').onclick = () => {
+  if (window.Sub2UI && typeof window.Sub2UI.openPromptDrawer === 'function') window.Sub2UI.openPromptDrawer();
+};
+if ($('dumbTestPickAll')) $('dumbTestPickAll').onclick = () => {
+  const boxes = Array.from(document.querySelectorAll('.dt-pick-box'));
+  const allOn = boxes.length > 0 && boxes.every(b => b.checked);
+  for (const b of boxes) { b.checked = !allOn; if (!allOn) dtPick.add(b.value); else dtPick.delete(b.value); }
+  text('dumbTestPickCount', '已选 ' + dtPick.size + ' 个');
+};
+/** 把账号凭证填入批量登录页（不自动开始），供用户手动登录后拿 token。 */
+function fillLoginPageForTest(accountsToFill) {
+  const lines = accountsToFill.map(a => [a.email, a.password || '', a.secret || a.otpauth || ''].filter(Boolean).join('----'));
+  navigate('loginbatch');
+  if ($('loginEmails')) $('loginEmails').value = lines.join('\n');
+  if ($('loginMsg')) { $('loginMsg').textContent = '已填入 ' + lines.length + ' 个需登录的账号，请确认后点「开始批量登录」；登录拿到 token 后再做降智测试即可免登录。'; $('loginMsg').classList.remove('error'); }
+}
+
+if ($('dumbTestStart')) $('dumbTestStart').onclick = async () => {
+  if (!dtPick.size) return toast('请先勾选要测试的账号', true);
+  const prompt = String(($('dtPromptCustom') || {}).value || '').trim() || 'Ciallo';
+  const model = String(($('dtModelCustom') || {}).value || '').trim();
+  const picked = Array.from(dtPick);
+  // 取账号详情，区分「需登录」和「可直接测试」
+  let vaultList = [];
+  try { const v = await request('/api/vault'); if (v && Array.isArray(v.accounts)) vaultList = v.accounts; } catch {}
+  const detail = picked.map(email => vaultList.find(a => emailKey(a.email) === emailKey(email)) || { email });
+  // needsLogin 由后端算出；兼容旧缓存：无 needsLogin 时按 hasToken/过期推断
+  const needLogin = detail.filter(a => a.needsLogin === true || (a.needsLogin === undefined && !a.hasToken));
+  const ready = detail.filter(a => !(a.needsLogin === true || (a.needsLogin === undefined && !a.hasToken)));
+  const confirmLines = ['对所选 ' + picked.length + ' 个账号做降智测试？', '提示词："' + prompt + '"，模型："' + (model || '默认') + '"。'];
+  if (ready.length) confirmLines.push('· ' + ready.length + ' 个已有 token，可直接测试。');
+  if (needLogin.length) confirmLines.push('· ' + needLogin.length + ' 个未登录/token 过期，会先跳到登录页填好账号，由你确认后手动登录。');
+  if (!await askConfirm('降智测试', confirmLines, { okText: '继续' })) return;
+  // 有需登录账号：跳登录页填好（不自动开始）
+  if (needLogin.length) {
+    const dlg = $('dumbTestDialog'); if (dlg && dlg.open) dlg.close();
+    if (dtPick.size) { /* 保留勾选，回来可继续 */ }
+    fillLoginPageForTest(needLogin);
+    toast('已填入 ' + needLogin.length + ' 个需登录账号；请先登录拿 token');
+  }
+  // 有可直接测试的账号：启动测试
+  if (ready.length) {
+    const btn = $('dumbTestStart'); btn.disabled = true; btn.textContent = '测试中…';
+    try {
+      const emails = ready.map(a => a.email);
+      const r = await request('/api/dumb-test/start', { emails, prompt, model });
+      if (!r.ok) throw new Error(r.error || '启动失败');
+      toast('已开始降智测试 · ' + r.total + ' 个账号');
+      if (dtPollTimer) clearInterval(dtPollTimer);
+      dtPollTimer = setInterval(loadDumbTestStatus, 1500);
+      loadDumbTestStatus();
+      // 若有账号跳去登录，停留在登录页；否则回到弹窗看结果
+      if (!needLogin.length) { const d = $('dumbTestDialog'); if (d && !d.open) { d.dataset.openView = view; d.showModal(); } }
+    } catch (e) { toast('启动失败：' + e.message, true); btn.disabled = false; btn.textContent = '▶ 开始测试'; }
+  }
+};
+if ($('dumbTestPause')) $('dumbTestPause').onclick = async () => {
+  try {
+    const r = await request('/api/dumb-test/pause', {});
+    if (!r.ok) throw new Error(r.error || '暂停失败');
+    toast('已暂停：正在测的账号跑完后停止');
+    loadDumbTestStatus();
+  } catch (e) { toast('暂停失败：' + e.message, true); }
+};
+if ($('dumbTestResume')) $('dumbTestResume').onclick = async () => {
+  const boxes = Array.from(document.querySelectorAll('.dt-pending-box'));
+  const picked = boxes.filter(b => b.checked).map(b => b.value);
+  // 全选（或没勾选）都传空 → 继续全部剩余；部分勾选 → 只继续所选
+  const sendAll = picked.length === 0 || picked.length === boxes.length;
+  try {
+    const r = await request('/api/dumb-test/resume', sendAll ? {} : { emails: picked });
+    if (!r.ok) throw new Error(r.error || '继续失败');
+    toast(sendAll ? '已继续：剩余账号' : ('已继续：' + picked.length + ' 个指定账号'));
+    loadDumbTestStatus();
+  } catch (e) { toast('继续失败：' + e.message, true); }
+};
+if ($('dumbTestPendingAll')) $('dumbTestPendingAll').onclick = () => {
+  const boxes = Array.from(document.querySelectorAll('.dt-pending-box'));
+  const allOn = boxes.length > 0 && boxes.every(b => b.checked);
+  for (const b of boxes) b.checked = !allOn;
+};
+
+$('exportPicked').onclick = () => navigate('export');
+if ($('batchLoginPicked')) $('batchLoginPicked').onclick = async () => {
+  const picked = accounts.filter(a => selected.has(emailKey(a.email)));
+  if (!picked.length) return toast('请先在仓库选择账号', true);
+  const lines = picked.map(a => [a.email, a.password || '', a.secret || a.otpauth || ''].filter(Boolean).join('----'));
+  const noPwd = picked.filter(a => !a.password).length;
+  const msg = [
+    `对所选 ${picked.length} 个账号执行「批量登录并导入 Sub2API」？`,
+    '流程：登录 GPT → 退出其他会话（保留当前）→ Codex OAuth → 自动导入 Sub2API，不改 2FA。',
+  ];
+  if (noPwd) msg.push(`注意：${noPwd} 个账号仓库里没有密码，将只按邮箱使用已有凭证，可能需要补充密码。`);
+  if (!await askConfirm('批量登录并导入 Sub2API', msg, { okText: '开始批量登录' })) return;
+  navigate('loginbatch');
+  if ($('loginEmails')) $('loginEmails').value = lines.join('\n');
+  setTimeout(() => { if ($('loginStartBtn')) $('loginStartBtn').click(); }, 150);
+};
+$('deletePicked').onclick = () => askDelete(accounts.filter(a => selected.has(emailKey(a.email))));
+function protectedAccount(email) {
+  const key = emailKey(email);
+  return state.queue.workers.some(w => emailKey(w.email) === key) || (state.browserOpen && emailKey(state.email) === key);
+}
+function askDelete(targets) {
+  if (!targets.length) return;
+  if (targets.some(a => protectedAccount(a.email))) return toast('所选账号仍在使用，请先关闭关联的浏览器。',true);
+  deleteTargets = targets.slice();
+  text('deleteTitle',`删除 ${targets.length} 条本机记录？`);
+  text('deleteList',targets.map(a => a.email).join('\n'));
+  text('deleteStatus',''); $('deleteDialog').showModal();
+}
+$('deleteCancel').onclick = () => $('deleteDialog').close();
+$('deleteDialog').oncancel = e => { if (deleting) e.preventDefault(); };
+$('deleteDialog').onclose = () => { deleteTargets = []; text('deleteList',''); };
+$('deleteConfirm').onclick = async () => {
+  if (deleting || !deleteTargets.length) return;
+  deleting = true; $('deleteCancel').disabled = true; controls();
+  let removed = 0;
+  const errors = [];
+  try {
+    for (const a of deleteTargets) {
+      if (!online || state.queue.running || state.codexBusy || state.phase === 'phase1' || state.sub2ExportBusy) break;
+      text('deleteStatus',`正在删除 ${removed+errors.length+1} / ${deleteTargets.length}`);
+      const latest = accounts.find(x => emailKey(x.email) === emailKey(a.email));
+      if (protectedAccount(a.email) || !latest || latest.updatedAt !== a.updatedAt) { errors.push(a.email); continue; }
+      try {
+        const result = await request('/api/vault/delete',{email:a.email});
+        if (result.ok) { removed++; selected.delete(emailKey(a.email)); } else errors.push(a.email);
+      } catch { errors.push(a.email); break; }
+    }
+    const rest = deleteTargets.length - removed;
+    await Promise.all([loadVault(),poll()]);
+    toast(`已删除 ${removed} 条` + (rest ? `，${rest} 条未删除，请刷新核对。` : ''),!!rest);
+  } finally {
+    deleting = false; $('deleteCancel').disabled = false; $('deleteDialog').close(); controls();
+  }
+};
+// sub2api 导出：异步并发池 + 进度 + 文件列表（支持搜索/单个下载/删除）
+let exportSearch = '';
+let pickedFiles = new Set();
+function renderExportFiles(files) {
+  const kw = emailKey(exportSearch);
+  const list = (files || []).filter(f => !kw || emailKey(f.name).includes(kw) || (f.emails || []).some(e => emailKey(e).includes(kw)));
+  // 清理已不存在的选择
+  const names = new Set((files || []).map(f => f.name));
+  for (const n of Array.from(pickedFiles)) if (!names.has(n)) pickedFiles.delete(n);
+  $('exportFiles').innerHTML = list.map(f => {
+    const emails = (f.emails || []).map(esc).join('、');
+    const when = typeof window.fmtLocal === 'function' ? window.fmtLocal(f.mtime) : stamp(f.mtime, true);
+    const checked = pickedFiles.has(f.name) ? 'checked' : '';
+    return `<div class="item"><input type="checkbox" data-pickfile="${esc(f.name)}" ${checked} aria-label="选择 ${esc(f.name)}">
+      <span class="tag ${f.mode === 'oauth' ? 'ok' : ''}">${f.accounts || 0} 个账号</span>
+      <div class="grow"><code>${esc(f.name)}</code><div class="note">${esc(f.mode === 'oauth' ? 'Codex OAuth（可续期）' : 'Web session')} · ${esc(when)} · ${(f.size/1024).toFixed(1)} KB${emails ? '<br>' + emails : ''}</div></div>
+      <div class="actions"><button class="small" data-viewfile="${esc(f.name)}">查看</button><button class="small" data-importfile="${esc(f.name)}" title="把该文件里的账号导入到 Sub2API">导入 Sub2API</button><button class="small" data-file="${esc(f.name)}">下载</button><button class="text danger small" data-removefile="${esc(f.name)}">删除</button></div></div>`;
+  }).join('') || (`<div class="empty">${kw ? '没有匹配的导出文件' : '暂无导出文件'}</div>`);
+  updatePickedCount();
+}
+function updatePickedCount() {
+  const el = $('filesPickedCount');
+  if (el) el.textContent = '已选 ' + pickedFiles.size + ' 个';
+  const all = $('filesCheckAll');
+  if (all) all.checked = pickedFiles.size > 0 && Array.from(document.querySelectorAll('[data-pickfile]')).every(b => b.checked);
+}
+let exportSig = '';
+function showExportStatus(data) {
+  exportBusy = !!data.busy;
+  const ex = data.export || {};
+  if (data.busy && typeof ex.paused === 'boolean') exportPaused = ex.paused;
+  if (!data.busy) exportPaused = false;
+  const files = data.files || [];
+  text('exportState', data.busy ? ('正在导出 ' + ex.done + ' / ' + ex.total + '（并发 ' + ex.active + '）') : '空闲');
+  text('exportState2', data.busy ? ('正在导出 ' + ex.done + ' / ' + ex.total) : '空闲');
+  $('exportProgressWrap').hidden = !data.busy && !ex.total;
+  if (ex.total) {
+    text('exportProgress', '已处理 ' + (ex.done || 0) + ' / ' + ex.total + ' · 成功 ' + (ex.succeeded || 0) + ' · 失败 ' + (ex.failed || 0) + ' · 并发 ' + (ex.active || 0));
+  }
+  renderLogs('sub2Log', data.lines || []);
+  const sig = JSON.stringify(files);
+  if (sig !== exportSig) { exportSig = sig; renderExportFiles(files); }
+  if (exportDoneShown !== ex.finishedAt && ex.finishedAt && !data.busy) {
+    exportDoneShown = ex.finishedAt;
+    const results = ex.results || [];
+    const okN = results.filter(a => a.ok).length;
+    message('sub2Msg', `导出结束：成功 ${okN} 个，失败 ${results.length - okN} 个`, okN !== results.length);
+    const filesOut = ex.files || (ex.file ? [ex.file] : []);
+    $('sub2Result').innerHTML = (filesOut.length ? `<details open><summary>生成文件（${filesOut.length} 个）</summary>` + filesOut.map(f => `<div class="spread" style="margin-top:4px"><code>${esc(f)}</code><button class="small" data-file="${esc(f)}">下载</button></div>`).join('') + '</details>' : '') +
+      results.map(a => `<p class="${a.ok ? 'success' : 'error'}">${esc(a.email)} · ${a.ok ? (esc(a.plan || '已导出') + ' · ' + (a.hasRefresh ? '含 refresh_token 可续期' : '无刷新令牌') + (a.reusedSlot ? ' · 复用槽位' + a.reusedSlot : '')) : esc(a.error || '失败')}</p>`).join('');
+  }
+  controls();
+}
+let exportDoneShown = 0;
+async function loadExportStatus() {
+  const version = ++statusVersion;
+  try {
+    const data = await request('/api/sub2api/status');
+    if (version !== statusVersion) return;
+    showExportStatus(data);
+    if (data.busy) { if (!pollingExport) sub2PollEvents(data.lines.length); } else eventVersion++;
+  } catch (e) {
+    if (version === statusVersion) { exportBusy = !!state.sub2ExportBusy; text('exportState','读取失败，请刷新'); controls(); }
+  }
+}
+let pollingExport = false;
+async function sub2PollEvents(since) {
+  if (pollingExport) return;
+  pollingExport = true;
+  const version = ++eventVersion;
+  let cursor = since;
+  while (version === eventVersion) {
+    try {
+      const result = await request('/api/sub2api/events?since=' + cursor);
+      if (version !== eventVersion || !result.state) break;
+      showExportStatus(result.state);
+      if (!result.state.busy) break;
+      cursor = result.total;
+    } catch { if (version === eventVersion) text('exportState','日志连接中断，可手动刷新'); break; }
+  }
+  pollingExport = false;
+}
+if ($('filesRefreshBtn')) $('filesRefreshBtn').onclick = loadExportStatus;
+if ($('filesImportAllBtn')) $('filesImportAllBtn').onclick = async () => {
+  const all = Array.from(document.querySelectorAll('[data-pickfile]')).map(b => b.dataset.pickfile);
+  await importSub2Files(all, '全部 ' + all.length + ' 个导出文件');
+};
+if ($('exportSearch')) $('exportSearch').oninput = e => { exportSearch = e.target.value.trim(); exportSig = ''; loadExportStatus(); };
+if ($('filesCheckAll')) $('filesCheckAll').onchange = e => {
+  for (const b of document.querySelectorAll('[data-pickfile]')) {
+    b.checked = e.target.checked;
+    if (e.target.checked) pickedFiles.add(b.dataset.pickfile); else pickedFiles.delete(b.dataset.pickfile);
+  }
+  updatePickedCount();
+};
+if ($('filesDownloadPickedBtn')) $('filesDownloadPickedBtn').onclick = async () => {
+  if (!pickedFiles.size) return toast('请先勾选文件', true);
+  for (const f of Array.from(pickedFiles)) await downloadOne(f, null);
+  toast('已下载 ' + pickedFiles.size + ' 个文件');
+};
+if ($('filesDownloadAllBtn')) $('filesDownloadAllBtn').onclick = async () => {
+  const all = Array.from(document.querySelectorAll('[data-pickfile]')).map(b => b.dataset.pickfile);
+  if (!all.length) return toast('没有可下载的文件', true);
+  for (const f of all) await downloadOne(f, null);
+  toast('已下载全部 ' + all.length + ' 个文件');
+};
+if ($('filesDeletePickedBtn')) $('filesDeletePickedBtn').onclick = async () => {
+  if (!pickedFiles.size) return toast('请先勾选文件', true);
+  if (!await askConfirm('删除导出文件', '删除选中的 ' + pickedFiles.size + ' 个导出文件？此操作不可撤销。', { danger: true })) return;
+  for (const f of Array.from(pickedFiles)) {
+    try { await request('/api/sub2api/clear?file=' + encodeURIComponent(f), {}); } catch {}
+  }
+  pickedFiles.clear();
+  toast('已删除选中文件');
+  await loadExportStatus();
+};
+if ($('fileViewClose')) $('fileViewClose').onclick = () => $('fileViewDialog').close();
+if ($('fileViewCopy')) $('fileViewCopy').onclick = () => copy($('fileViewBody').textContent, 'fileViewCopy');
+$('s2PauseBtn').onclick = async () => {
+  const path = exportPaused ? '/api/sub2api/export/resume' : '/api/sub2api/export/pause';
+  exportPaused = !exportPaused;
+  act(path, {}, (r) => {
+    toast(exportPaused ? '已暂停导出' : '已继续导出');
+    controls();
+  });
+};
+$('sub2ExportBtn').onclick = async () => {
+  exportPaused = false;
+  const emails = accounts.filter(a => selected.has(emailKey(a.email))).map(a => a.email);
+  const mode = document.querySelector('input[name="sub2Mode"]:checked').value;
+  const split = (document.querySelector('input[name="sub2Split"]:checked') || {}).value === 'split';
+  const smsLink = $('exportSmsLink').value.trim();
+  if (!emails.length || exporting) return;
+  if (smsLinkBad(smsLink)) return message('sub2Msg','接码链接应该以 https:// 开头（多个链接每行一个）。',true);
+  if (!await askConfirm('导出账号', [
+    '确认使用 ' + (mode === 'oauth' ? 'Codex OAuth' : 'Web session') + ' 登录所选 ' + emails.length + ' 个账号并导出？',
+    (split ? '每个账号单独生成一个 JSON 文件' : '合并为一个 JSON 文件') + '；并发上限 ' + ((state.limits && state.limits.exportSlots) || 5) + '。',
+    '生成的 JSON 含敏感访问凭据。',
+  ])) return;
+  exporting = true; exportDoneShown = 0; controls(); eventVersion++; statusVersion++;
+  message('sub2Msg','导出任务已提交，后台并发执行中…'); text('sub2Result',''); text('sub2Log','等待导出日志…');
+  try {
+    const result = await request('/api/sub2api/export',{emails,mode,split,smsLink});
+    toast('导出已开始 · ' + result.total + ' 个账号 · 并发 ' + result.limit);
+    await loadExportStatus();
+    sub2PollEvents(0);
+  } catch (e) { message('sub2Msg','导出失败，' + e.message,true); }
+  finally { exporting = false; controls(); }
+};
+async function downloadOne(file, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/sub2api/download?file=' + encodeURIComponent(file),{cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await r.blob()); a.download = file;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href),2000);
+  } catch (err) { toast('下载失败，' + err.message,true); }
+  finally { if (btn) btn.disabled = false; }
+}
+// 把本机导出文件里的账号导入到 Sub2API（沿用设置页的默认导入方式与去重配置）
+function sub2ImportMode() {
+  const el = $('s2ImportMode');
+  return (el && el.value) ? el.value : 'data';
+}
+async function importSub2Files(files, label) {
+  if (!Array.isArray(files) || !files.length) { toast('没有可导入的导出文件', true); return; }
+  const mode = sub2ImportMode();
+  const msg = [`确认把${label}导入到 Sub2API？`, `共 ${files.length} 个导出文件，导入方式：${
+    mode === 'codex-session' ? 'Codex 会话导入' : '通用数据导入'}。`, '已有账号将按「导入前自动去重」设置处理。'];
+  if (!await askConfirm('导入到 Sub2API', msg, { okText: '开始导入' })) return;
+  let okFiles = 0, okAccounts = 0, failAccounts = 0; const errs = [];
+  for (const f of files) {
+    try {
+      const r = await request('/api/sub2api/import', { file: f, importMode: mode });
+      if (!r.ok) throw new Error(r.error || '导入失败');
+      okFiles++; okAccounts += (r.succeeded || 0); failAccounts += (r.failed || 0);
+    } catch (e) { errs.push(f + '：' + e.message); }
+  }
+  const detail = `${okFiles}/${files.length} 个文件成功，账号成功 ${okAccounts}、失败 ${failAccounts}`;
+  toast('导入完成 · ' + detail, okFiles !== files.length || failAccounts > 0);
+  if (errs.length) console.warn('[sub2api import]', errs.join('\n'));
+  await loadJobsSafe();
+}
+async function loadJobsSafe() {
+  try { if (window.Sub2UI && typeof window.Sub2UI.loadJobs === 'function') await window.Sub2UI.loadJobs(); } catch {}
+}
+async function viewJson(file) {
+  try {
+    const r = await fetch('/api/sub2api/download?file=' + encodeURIComponent(file),{cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    let text = await r.text();
+    // pretty-print
+    try { text = JSON.stringify(JSON.parse(text), null, 2); } catch {}
+    const box = $('fileViewBody');
+    if (box) box.textContent = text;
+    const title = $('fileViewTitle');
+    if (title) title.textContent = file;
+    if ($('fileViewCopy')) $('fileViewCopy').textContent = '复制';
+    $('fileViewDialog').showModal();
+  } catch (err) { toast('读取失败，' + err.message, true); }
+}
+async function handleFileListClick(e) {
+  const rm = e.target.closest('[data-removefile]');
+  if (rm) {
+    if (!await askConfirm('删除导出文件', '删除本机导出文件 ' + rm.dataset.removefile + ' ？', { danger: true })) return;
+    try { await request('/api/sub2api/clear?file=' + encodeURIComponent(rm.dataset.removefile), {}); pickedFiles.delete(rm.dataset.removefile); toast('已删除'); await loadExportStatus(); } catch (err) { toast('删除失败，' + err.message, true); }
+    return;
+  }
+  const vf = e.target.closest('[data-viewfile]');
+  if (vf) { await viewJson(vf.dataset.viewfile); return; }
+  const imf = e.target.closest('[data-importfile]');
+  if (imf) { await importSub2Files([imf.dataset.importfile], '该文件'); return; }
+  const pick = e.target.closest('[data-pickfile]');
+  if (pick) { if (pick.checked) pickedFiles.add(pick.dataset.pickfile); else pickedFiles.delete(pick.dataset.pickfile); updatePickedCount(); return; }
+  const b = e.target.closest('[data-file]');
+  if (b) await downloadOne(b.dataset.file, b);
+}
+$('exportLayout').addEventListener('click', handleFileListClick);
+if ($('filesCard')) $('filesCard').addEventListener('click', handleFileListClick);
+// 设置与本机诊断。截图只在用户明确确认后生成。
+const siteFields = ['twofaSiteUrl','siteEmail','sitePassword'];
+function setSite(data) {
+  for (const id of siteFields) $(id).value = data[id] || '';
+  if ($('setQueueSlots') && data.queueSlots !== undefined) $('setQueueSlots').value = data.queueSlots;
+  if ($('setExportSlots') && data.exportSlots !== undefined) $('setExportSlots').value = data.exportSlots;
+  if ($('setKeepAlive') && data.keepAliveMinutes !== undefined) $('setKeepAlive').value = data.keepAliveMinutes;
+  savedUrl = data.twofaSiteUrl || ''; siteReady = true;
+}
+async function settings(save = false) {
+  savingSite = true; controls();
+  siteFields.forEach(id => $(id).disabled = true);
+  const num = (id, d) => { const v = parseInt(($(id) || {}).value, 10); return Number.isFinite(v) ? v : d; };
+  const body = save ? {twofaSiteUrl:$('twofaSiteUrl').value.trim(),siteEmail:$('siteEmail').value.trim(),sitePassword:$('sitePassword').value,
+    queueSlots:num('setQueueSlots',5), exportSlots:num('setExportSlots',5), keepAliveMinutes:num('setKeepAlive',30)} : undefined;
+  try {
+    const result = await request('/api/settings',body);
+    setSite(save ? result.settings : result);
+    message('siteMsg',save ? '设置已保存' : '已读取本机配置');
+  } catch (e) { message('siteMsg',(save ? '保存失败，' : '读取失败，') + e.message,true); }
+  finally { savingSite = false; siteFields.forEach(id => $(id).disabled = !siteReady); controls(); }
+}
+siteFields.concat(['setQueueSlots','setExportSlots','setKeepAlive']).forEach(id => $(id).oninput = () => message('siteMsg','有未保存的更改'));
+$('siteSaveBtn').onclick = () => settings(true);
+$('siteReload').onclick = () => settings();
+$('followLogs').onchange = () => { if ($('followLogs').checked) $('log').scrollTop = $('log').scrollHeight; };
+// 日志来源筛选：切换时用最近一次缓存的原始日志重新渲染。
+$('logFilter').onclick = (e) => {
+  const btn = e.target.closest('button[data-source]');
+  if (!btn) return;
+  logFilterSource = btn.dataset.source || 'all';
+  for (const b of all('#logFilter button')) b.classList.toggle('active', b === btn);
+  renderLogs('log', lastLogLines);
+};
+let diagnosing = false;
+$('debugBtn').onclick = async () => {
+  if (!await askConfirm('页面诊断', '诊断主页面（无主页面时使用第一个可用槽位）并覆盖 data/debug.png？截图可能含敏感信息。')) return;
+  diagnosing = true; controls();
+  try {
+    const report = await request('/api/debug');
+    message('debugMsg',(report.title || '当前页面') + ' · 截图保存在 ' + report.shot);
+  } catch (e) { message('debugMsg','诊断失败，' + e.message,true); }
+  finally { diagnosing = false; controls(); }
+};
+$('resetBtn').onclick = async () => {
+  if (await askConfirm('重置任务', '重置将关闭保留的浏览器，清空本次进度、回调链接和运行日志。仓库、队列和设置会保留。确认重置？', { danger: true })) act('/api/reset',{},() => { text('debugMsg',''); toast('任务已重置'); });
+};
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) maskPrivate();
+  updateBrowserView();
+});
+// 所有弹窗：点击屏幕外区域关闭
+all('dialog').forEach(dlg => dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }));
+// 监听页面容器显示/隐藏变化：任何切页（含浏览器前进/后退、bfcache）都关闭降智测试弹窗，避免它浮在其它页面
+(function () {
+  const pages = all('[data-page]');
+  if (!pages.length || typeof MutationObserver === 'undefined') return;
+  // 各弹窗允许的页面：离开则自动关闭
+  const rules = [
+    { el: $('dumbTestDialog'), allowed: ['vault', 'login'] },
+    { el: $('s2TestDialog'), allowed: ['sub2accounts'] },
+  ].filter(r => r.el);
+  const observer = new MutationObserver(() => {
+    for (const r of rules) {
+      if (r.el.open && !r.allowed.includes(view)) r.el.close();
+    }
+  });
+  for (const p of pages) observer.observe(p, { attributes: true, attributeFilter: ['hidden'] });
+})();
+controls();
+settings();
+loadVault();
+setInterval(() => { if (!document.hidden && !deleting && (view === 'vault' || view === 'export')) loadVault(); },3000);
+poll();
+</script>
+<script src="/public/sub2api-ui.js"></script>
+<script src="/public/sub2api-accounts-ui.js"></script>
+<script src="/public/sub2api-proxies-ui.js"></script>
+<script src="/public/sub2api-groups-ui.js"></script>
+<script src="/public/sub2api-revive-ui.js"></script>
+<script src="/public/login-import-ui.js"></script>
+<script src="/public/convert-json-ui.js"></script>
+</body>
+</html>

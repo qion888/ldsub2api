@@ -1,0 +1,458 @@
+/* 2026-12-22 · MP-02/03 · 正式行情与设计稿共用：结构、主题、行反馈和断点。 */
+.atlas:is(.mp-market,.mp-detail) {
+  --mp-panel:#fff; --mp-wash:#f3f7fb; --mp-signal:color-mix(in srgb,var(--accent) 92%,#142f48);
+  --mp-link:color-mix(in srgb,var(--accent) 66%,#102542); --mp-blue:#426fa0;
+  --mp-second:var(--mp-blue); --mp-third:#148476;
+  --mp-good:#078162; --mp-hot:#c24d3f; --mp-faint:color-mix(in srgb,var(--accent) 7%,var(--mp-panel));
+  --mp-corner:var(--accent);
+  --wash:var(--mp-faint); --mp-grid:var(--line2); --mp-pad:clamp(14px,1.7cqi,24px);
+  --mp-gap:var(--ws-gap,clamp(12px,1.35cqi,19px)); color:var(--ink); font-variant-numeric:tabular-nums;
+}
+:root[data-theme=dark] .atlas:is(.mp-market,.mp-detail) {
+  --mp-panel:#111e2e; --mp-wash:#182a3d; --mp-blue:#70c5e6; --mp-third:#5cdec0;
+  --accent:color-mix(in srgb,var(--ui-accent) 77%,white); --mp-signal:var(--accent);
+  --mp-link:color-mix(in srgb,var(--accent) 78%,white); --mp-good:#5cdec0; --mp-hot:#ff9d8e;
+}
+:root:is([data-accent=jade],[data-accent=lagoon],[data-accent=ocean],[data-accent=indigo],[data-accent=ink]) .atlas.mp-market {
+  --mp-second:#ba6220; --mp-third:#a04183;
+}
+:root[data-theme=dark]:is([data-accent=jade],[data-accent=lagoon],[data-accent=ocean],[data-accent=indigo],[data-accent=ink]) .atlas.mp-market {
+  --mp-second:#ffc37a; --mp-third:#f7a6cc;
+}
+.mp-market {container:market/inline-size; min-width:0}
+.mp-layout {display:grid; gap:var(--mp-gap); min-width:0; grid-template-columns:minmax(0,1fr)}
+.mp-layout :is(h1,h2,p) {margin:0}
+.mp-layout h2 {font:720 17px/1.35 var(--face-section); letter-spacing:-.025em; color:var(--ink)}
+.mp-layout .mp-subhead h2::before {content:''; display:inline-block; width:15px; height:11px; margin-right:9px; transform:skew(-19deg); background:repeating-linear-gradient(90deg,var(--accent) 0 3px,transparent 3px 6px)}
+.mp-market :is(button,input):not(:disabled) {touch-action:manipulation}
+.mp-layout :where(button:disabled) {cursor:default; opacity:.55}
+.tide-card-inlay {position:absolute; inset:0; z-index:-1; border-radius:inherit; pointer-events:none; user-select:none;
+  background:var(--tide-card-surface) center/cover no-repeat; opacity:.16; mix-blend-mode:multiply;}
+:root[data-theme=dark] .tide-card-inlay {opacity:.11; mix-blend-mode:screen; filter:invert(1) hue-rotate(180deg) brightness(1.65)}
+.mp-layout :is(button,input,[tabindex]):focus-visible,.mp-detail .mp-grid:focus-visible {outline:2px solid var(--mp-signal);outline-offset:2px}
+.mp-layout :where(.mp-plain,.mp-picks button,.mp-readings>button,.mp-rank button,.mp-ranking footer button,.mp-name,.mp-changes button,.mp-distribution button) {
+  display:flex; align-items:center; gap:7px; padding:0; background:none; border:0; font:inherit; color:inherit; border-radius:0; min-width:0;
+}
+.mp-layout .mp-plain {justify-content:center; min-height:37px; min-width:38px; padding-inline:12px; background:var(--mp-panel); border:1px solid var(--line); font:600 13px var(--face-body); white-space:nowrap}
+.mp-layout .mp-plain:enabled:is(:hover,:focus-visible) {border-color:var(--mp-link); color:var(--mp-link); background:var(--mp-faint)}
+.mp-tools,.mp-picks,.mp-search,.mp-subhead,.mp-ranking footer,.mp-legend,.mp-legend span,.mp-changes,.mp-event {display:flex; align-items:center; gap:9px}
+.mp-tools {margin-left:auto}
+.mp-layout .wh-station {margin:0}
+.mp-layout .tm-scene .mp-pier {bottom:12%; overflow:clip; mask-image:none}
+.mp-layout .mp-meter dd {font-size:clamp(22px,7.1cqi,35px); white-space:nowrap}
+.mp-layout .mp-density {display:block; width:100%; border:0; padding:0; border-radius:0; background:none; color:var(--wh-ink)}
+.mp-layout .mp-meter .mp-density {padding-top:13px; border-top:1px solid var(--ws-line)}
+.mp-density:enabled:is(:hover,:focus-visible) .ws-caption {color:var(--mp-link)}
+.mp-histogram {display:flex; align-items:flex-end; justify-content:center; gap:clamp(2px,.83cqi,5px); height:clamp(28px,9cqi,43px); margin-top:8px;
+  background:repeating-linear-gradient(to top,var(--ws-line) 0 1px,transparent 1px 50%)}
+.mp-histogram i {flex:1; max-width:24px; background:linear-gradient(var(--wh-blue),color-mix(in srgb,var(--wh-blue),transparent 45%))}
+.mp-histogram i[data-peak=true] {background:var(--wh-signal)}
+.mp-density:enabled:is(:hover,:focus-visible) i:not([data-peak=true]) {background:var(--wh-blue)}
+.mp-filter {display:grid; grid-template-columns:minmax(182px,1.7fr) minmax(136px,1fr) minmax(125px,.85fr) minmax(125px,.85fr) auto minmax(154px,1fr); align-items:center; gap:9px}
+.mp-search {height:38px; background:var(--mp-panel); border:1px solid var(--line); gap:8px; padding-inline:12px 6px; color:var(--soft)}
+.mp-search:focus-within {border-color:var(--mp-signal);box-shadow:0 0 0 3px var(--tint)}
+.mp-layout .mp-search input[type=search]:focus-visible {outline:none;box-shadow:none;border-radius:0}
+.mp-search input[type=search] {display:block; min-width:0; width:100%; padding:0; height:100%; background:transparent; border:none; box-shadow:none; outline:none; color:var(--ink); font:500 var(--ws-label,13px) var(--face-body)}
+.mp-search svg {flex:none}
+.mp-search input::placeholder {color:var(--soft)}
+.mp-market .mp-filter button.atlas-choice {background:var(--mp-panel); font-size:var(--ws-label,13px)}
+.mp-market .mp-filter button.atlas-choice[data-active=true] {background:var(--mp-faint); border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.mp-market .mp-filter button.atlas-choice[data-active=true]>svg {color:var(--mp-link)}
+.mp-market .mp-filter button.mp-reset {height:38px; font-weight:500; gap:5px}
+.mp-market .mp-filter .atlas-catalog-switch {width:100%; height:38px; padding:3px; background:var(--mp-panel)}
+.mp-market .mp-filter .atlas-catalog-switch>button {font-size:13px}
+.mp-market .mp-filter button:is(:hover,:focus-visible):enabled {border-color:var(--mp-signal)}
+:root[data-theme=dark] :is(.mp-market,.mp-detail) .atlas-catalog-switch>i {background:#050c18;box-shadow:inset 0 0 0 1px #ffffff2e}
+.mp-picks {flex-wrap:wrap; min-width:0; gap:5px}
+.mp-picks button,.mp-legend .mp-band {display:inline-flex; align-items:center; gap:5px; font:500 12px var(--face-body); color:var(--ink); min-height:26px; padding:0 6px; border:1px solid var(--line2);background:var(--mp-wash); white-space:nowrap}
+.mp-picks button::before {content:''; width:6px; height:6px; transform:rotate(45deg); background:var(--pen,var(--accent))}
+.mp-picks button:hover,.mp-legend .mp-band:hover {background:var(--mp-faint); border-color:var(--mp-signal)}
+.mp-panel {position:relative; min-width:0; border:1px solid var(--line); border-radius:var(--workspace-radius); background:var(--mp-panel); box-shadow:0 3px 9px #0a2d4c03}
+.mp-panel:not(.mp-readings)::after {content:''; position:absolute; bottom:-1px; right:-1px; width:11px; height:11px; border:solid var(--mp-corner); border-width:0 1px 1px 0; border-radius:0; pointer-events:none}
+.mp-readings {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); overflow:hidden}
+.mp-market .mp-readings>button {isolation:isolate; position:relative; display:flex; flex-direction:column; align-items:flex-start; justify-content:center; gap:3px; text-align:left; padding:14px var(--mp-pad) 15px; overflow:hidden; outline-offset:-2px}
+.mp-readings>button+button {border-left:1px solid var(--line2)}
+.mp-readings>button::after {content:''; position:absolute; top:10px; right:11px; width:14px; height:6px; opacity:.7; pointer-events:none;
+  background:repeating-linear-gradient(110deg,var(--line) 0 2px,transparent 2px 5px)}
+.mp-readings>button:is(:hover,:focus-visible,[aria-pressed=true])::after {background:repeating-linear-gradient(110deg,var(--mp-signal) 0 2px,transparent 2px 5px)}
+.mp-market .atlas-frame:is(:hover,:focus-within) .atlas-frame-corner,
+.mp-panel:not(.mp-readings):is(:hover,:focus-within)::after {width:19px; height:19px}
+.mp-market .mp-readings>button:is(:hover,:focus-visible,[aria-pressed=true]) {background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.mp-market .mp-readings>button:is(:hover,:focus-visible,[aria-pressed=true])>span:not(.tide-card-inlay,.atlas-surface),
+.mp-market .mp-plain:is(:hover,:focus-visible):enabled svg,.mp-market .mp-search:is(:hover,:focus-within)>svg,
+.mp-market .mp-ranking button:is(:hover,:focus-visible)>span:first-of-type {color:var(--mp-link)}
+.mp-market .mp-search:hover {border-color:var(--mp-signal)}
+.mp-market .mp-legend button:is(:hover,:focus-visible),.mp-market .mp-changes button:enabled:is(:hover,:focus-visible) {color:var(--mp-link)}
+.mp-readings>button[aria-pressed=true] {box-shadow:inset 0 2px var(--accent)}
+.mp-readings>button>span:not(.atlas-surface,.tide-card-inlay) {display:flex; align-items:center; gap:7px; font:600 var(--ws-label,13px) var(--face-body);color:var(--muted)}
+.mp-readings>button>strong {font:700 clamp(27px,2.7cqi,38px)/1.18 var(--atlas-face); letter-spacing:-.035em; white-space:nowrap}
+.mp-readings>button>small {font:500 var(--ws-caption,12px) var(--face-body); color:var(--muted)}
+.mp-readings>button>div {position:absolute; right:8%; top:39%; width:25%; height:24%; color:var(--mp-link);pointer-events:none}
+.mp-readings>button .atlas-surface {width:68%; height:100%; inset:0 0 auto auto; z-index:-1; --surface-opacity:.67; mask-image:linear-gradient(110deg,transparent,#000 80%)}
+:root[data-theme=dark] .mp-readings>button .atlas-surface {--surface-opacity:.19}
+.mp-readings .mp-spark {color:var(--mp-signal); width:100%; height:100%}
+.mp-towers {display:flex; height:100%; align-items:flex-end; gap:clamp(2px,.34cqi,5px)}
+.mp-towers i {display:block; background:color-mix(in srgb,var(--mp-blue) 52%,var(--mp-panel)); width:10%}
+.mp-towers i:first-child {background:var(--mp-blue)}
+.mp-ratio {width:37px; height:37px; margin:-5px auto 0; border-radius:50%; background:conic-gradient(var(--mp-good) var(--fill),var(--line2) 0); mask:radial-gradient(circle,transparent 44%,#000 47%)}
+.mp-stockmeter {height:70%; width:100%; margin-top:5px; transform:skewX(-11deg); mask:repeating-linear-gradient(90deg,#000 0 4px,transparent 4px 6px); background:linear-gradient(90deg,var(--mp-hot) var(--fill),var(--line2) 0)}
+.mp-board {display:grid; grid-template-columns:minmax(0,1.95fr) minmax(312px,1fr); gap:var(--mp-gap)}
+.mp-plot,.mp-ranking {padding:16px var(--mp-pad) 0; display:flex; flex-direction:column; min-width:0}
+.mp-subhead {position:relative; justify-content:space-between; min-height:34px}
+.mp-plot .mp-subhead .atlas-catalog-switch {width:201px; background:var(--mp-wash)}
+.mp-plot .mp-subhead .atlas-catalog-switch button {font-weight:600}
+.mp-chart,.mp-distribution {container:mp-plot/inline-size; display:flex; flex-direction:column; flex:1; min-height:240px; padding:10px 0 0}
+.mp-chart {position:relative}
+.mp-legend {flex-wrap:wrap; min-height:24px; gap:4px 17px; color:var(--muted); font-size:12px}
+.mp-legend span {gap:6px; white-space:nowrap}
+.mp-legend i {display:block; width:16px; border-top:2px solid var(--pen); position:relative}
+.mp-legend span[data-dash=true] i {border-top-style:dashed}
+.mp-legend span:not([data-dash=true]) i::after {content:'';position:absolute; width:5px; height:5px; top:-3.5px; left:6px; border-radius:50%; background:var(--pen)}
+.mp-legend b {font:700 13px var(--mono); color:var(--ink)}
+.mp-legend time {margin-left:auto; font:500 12px var(--mono)}
+.mp-legend time[data-locked=true] {color:var(--mp-link)}
+.mp-market [data-move=up],.mp-detail [data-move=up] {--mp-tone:var(--mp-hot); color:var(--mp-hot)}
+.mp-market [data-move=down],.mp-detail [data-move=down] {--mp-tone:var(--mp-good); color:var(--mp-good)}
+.mp-market [data-move=flat] {--mp-tone:color-mix(in srgb,var(--soft) 60%,var(--mp-panel)); color:var(--muted)}
+.mp-changes,.mp-ranking footer {border-top:1px solid var(--line2); min-height:46px; justify-content:space-between; font-size:12px; color:var(--muted)}
+.mp-changes {gap:13px}
+.mp-changes>div {flex:1; height:9px; display:flex; gap:2px; background:var(--mp-wash); mask-image:repeating-linear-gradient(90deg,#000 0 5px,transparent 5px 7px)}
+.mp-changes i {background:var(--mp-tone)}
+.mp-market .mp-changes button {min-height:31px; font:500 12px var(--face-body); gap:5px; color:var(--muted)}
+.mp-changes button::before {content:''; width:7px; height:7px; background:var(--mp-tone)}
+.mp-changes button:is(:enabled:hover,:focus-visible,[aria-pressed=true]) {text-decoration:underline; text-underline-offset:4px; text-decoration-color:var(--mp-tone)}
+.mp-changes button b {font:700 13px var(--mono);color:var(--ink)}
+.mp-noplot,.mp-empty {display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px; color:var(--muted); flex:1; min-height:220px}
+.mp-empty {min-height:420px}
+.mp-empty button {margin-top:6px}
+.mp-distribution>div:last-child {flex:1; display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:4px; margin:10px 0 35px; border-bottom:1px solid var(--line); background:repeating-linear-gradient(to top,var(--line2) 0 1px,transparent 1px 25%)}
+.mp-market .mp-distribution button {position:relative; flex-direction:column; justify-content:flex-end; outline-offset:0}
+.mp-distribution button i {display:block; width:58%; max-width:62px; position:relative; background:linear-gradient(var(--mp-blue),color-mix(in srgb,var(--mp-blue) 36%,var(--mp-panel))); transform-origin:bottom}
+.mp-distribution button i::before {content:'';position:absolute;inset:0; background:repeating-linear-gradient(132deg,transparent 0 4px,#ffffff30 4px 5px);box-shadow:inset 0 3px var(--mp-blue)}
+.mp-distribution button:is(:hover,:focus-visible,[aria-pressed=true]) i::before {box-shadow:inset 0 3px var(--mp-link)}
+.mp-distribution button:is(:hover,:focus-visible,[aria-pressed=true]) i {background:var(--mp-signal)}
+.mp-distribution button b,.mp-distribution button span {position:absolute; bottom:calc(100% + 5px); left:50%; transform:translateX(-50%); font:700 13px var(--mono)}
+.mp-distribution button span {bottom:-24px; color:var(--muted); font-size:11px; font-weight:500;white-space:nowrap}
+.mp-ranking {padding-inline:clamp(12px,1.5cqi,20px)}
+.mp-ranking .atlas-choice {width:94px; height:32px; background:var(--mp-panel); font-size:12px}
+.mp-ranking-list {flex:1; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:1fr; margin-block:7px; max-height:382px; overflow-x:hidden;overflow-y:auto; scrollbar-width:thin}
+.mp-rank {display:flex; align-items:center; gap:8px; min-height:35px; padding:0 1px}
+.mp-market .mp-rank button {display:grid; grid-template-columns:22px minmax(70px,1fr) minmax(40px,1.25fr) 57px; flex:1; min-height:32px; text-align:left; font:550 var(--ws-label,13px) var(--face-body); outline-offset:-1px}
+.mp-rank button :is(small,b) {font:600 13px var(--mono); text-align:right; white-space:nowrap}
+.mp-rank button small {color:var(--soft); text-align:center; font:600 11px/20px var(--mono)}
+.mp-rank:nth-child(-n+3) small {background:var(--mp-wash);color:var(--mp-blue);clip-path:polygon(0 0,100% 0,100% 72%,74% 100%,0 100%)}
+.mp-rank button span:first-of-type {white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.mp-track {display:flex; align-items:center; gap:7px}
+.mp-track em {font:500 11px var(--mono); color:var(--muted); white-space:nowrap}
+.mp-track i {flex:1; height:7px; background:var(--line2); mask-image:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 7px)}
+.mp-track i b {display:block; height:100%; background:color-mix(in srgb,var(--mp-blue) 64%,var(--mp-panel)); transform-origin:left}
+.mp-rank:first-child small {color:var(--mp-link);background:var(--mp-faint)}
+.mp-rank:first-child .mp-track i b {background:var(--mp-signal)}
+.mp-rank:nth-child(2) .mp-track i b,.mp-rank:nth-child(3) .mp-track i b {background:var(--mp-blue)}
+.mp-market [data-order='0'] {--pen:var(--mp-signal)}
+.mp-market [data-order='1'] {--pen:var(--mp-second)}
+.mp-market [data-order='2'] {--pen:var(--mp-third)}
+.mp-ranking-list:has([data-picked=true]) .mp-rank[data-picked=false] .mp-track i b {background:color-mix(in srgb,var(--mp-blue) 45%,var(--mp-panel))}
+.mp-rank:is([data-picked=true],:hover,:focus-within) {background:color-mix(in srgb,var(--pen,var(--mp-signal)) 7%,var(--mp-panel))}
+.mp-rank:is([data-picked=true],:hover,:focus-within) .mp-track i b,.mp-rank .atlas-tick input:checked+i {border-color:var(--pen,var(--mp-signal));background:var(--pen,var(--mp-signal))}
+.mp-rank[data-picked=true] small {background:var(--pen);color:var(--mp-panel)}
+.mp-ranking footer button {font-size:12px; font-weight:600; color:var(--mp-link); min-height:30px}
+
+/* The two ledger views use the same rail and never replace the list on a page turn. */
+.mp-ledger .mp-subhead {padding:10px var(--mp-pad); gap:12px}
+.mp-ledger .mp-subhead .atlas-catalog-tabs {width:216px; border:none; flex:none}
+.mp-ledger .mp-subhead .atlas-catalog-tabs button {min-height:38px; gap:7px; font-size:14px; white-space:nowrap}
+.mp-ledger .mp-subhead .atlas-catalog-tabs button[aria-pressed=true] {color:var(--mp-link)}
+.mp-count {font:600 12px var(--mono); color:var(--muted); white-space:nowrap; border-left:1px solid var(--line); padding-left:12px}
+.mp-ledger {scroll-margin-top:12px}
+.mp-ledger .mp-tools {flex:none}
+.mp-ledger .mp-tools .atlas-choice {min-width:154px; font-size:13px; background:var(--mp-panel)}
+.mp-table {width:100%; border-collapse:collapse; font:500 13px/1.45 var(--face-body); color:var(--ink); text-align:left; font-variant-numeric:tabular-nums}
+.mp-table :is(th,td) {padding:7px 10px; text-align:left; border-top:1px solid var(--line2); vertical-align:middle}
+.mp-table :is(th,td):first-child {padding-left:var(--mp-pad); width:29%}
+.mp-table[data-group=store] :is(th,td):first-child {width:24%}
+.mp-table :is(th,td):last-child {padding-right:var(--mp-pad); text-align:right; white-space:nowrap}
+.mp-table th {height:37px; background:var(--mp-wash); color:var(--muted); font:600 12px var(--face-body); white-space:nowrap}
+.mp-table td {height:var(--ws-row,72px)}
+.mp-table tbody tr {cursor:pointer}
+.mp-table tbody tr:is(:hover,:has(:focus-visible)) {background-color:color-mix(in srgb,var(--accent) 5%,var(--mp-panel)); box-shadow:inset 2px 0 var(--accent)}
+.mp-table small {display:block; font:500 var(--ws-caption,12px)/1.5 var(--face-body); color:var(--muted); margin-top:3px}
+.mp-table .mp-name {position:relative; isolation:isolate; overflow:hidden; text-align:left; width:100%; gap:11px; overflow-wrap:anywhere}
+.mp-table .mp-name > * {position:relative; z-index:1}
+.mp-table .mp-emblem {display:grid;place-items:center;flex:none;width:37px;height:37px;background:var(--mp-faint);color:var(--mp-link);clip-path:var(--clip)}
+.mp-name strong {font:650 calc(14px + var(--ws-step,0px))/1.4 var(--face-body)}
+.mp-name img {height:44px; width:44px; object-fit:cover; flex:none; border-radius:min(8px,var(--workspace-radius)); clip-path:var(--clip)}
+.mp-table svg {flex:none; vertical-align:middle}
+.mp-shop-name {white-space:nowrap}
+.mp-shop-name svg {margin:0 6px 2px 0; color:var(--soft)}
+.mp-current,.mp-wave small,.mp-direction,.mp-range,.mp-delta {font:600 13px var(--mono); white-space:nowrap}
+.mp-current strong {font-size:15px}
+.mp-current small {color:var(--mp-hot)}
+.mp-table tbody tr:is(:hover,:has(:focus-visible)) :is(.mp-current strong,.mp-drill,.mp-shop-name svg,.mp-name strong) {color:var(--mp-link)}
+.mp-table tbody tr:is(:hover,:has(:focus-visible)) .mp-emblem {color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--mp-panel))}
+.mp-table tbody tr:active {background-color:color-mix(in srgb,var(--accent) 11%,var(--mp-panel))}
+.mp-delta small {color:inherit; font:500 12px var(--mono)}
+.mp-spark {display:block; width:96px; height:26px; color:var(--mp-blue)}
+.mp-wave small {font:500 11px var(--mono); margin-top:1px}
+.mp-stock {white-space:nowrap}
+.mp-stock span::before {content:'';display:inline-block; margin:0 7px 2px 1px; width:6px; height:6px; background:var(--mp-good); border-radius:50%}
+.mp-stock [data-stock=in]::before {box-shadow:0 0 0 3px color-mix(in srgb,var(--mp-good) 11%,transparent)}
+.mp-item:is(:hover,:has(:focus-visible)) .mp-spark {color:var(--mp-signal)}
+.mp-stock [data-stock=out]::before {background:var(--mp-hot); border-radius:0; transform:rotate(45deg)}
+.mp-stock [data-stock=unknown]::before {background:transparent; outline:1px solid var(--muted)}
+.mp-drill {font-weight:600;color:var(--muted)}
+.mp-drill svg {margin:0 0 2px 4px}
+.mp-ledger .atlas-catalog-pagination {padding:12px var(--mp-pad); border-radius:0 0 var(--workspace-radius) var(--workspace-radius)}
+
+/* Same native, stacked modal and lead line as the journal review. */
+.mp-detail .rc-product img,.mp-detail .rc-product .product-image {width:56px; height:56px; object-fit:cover; clip-path:var(--clip); flex:none}
+.mp-detail .rc-product .product-image.fallback {display:grid; place-items:center; background:var(--mp-wash); border:1px solid var(--line2)}
+.mp-detail-loading {display:flex; min-height:218px; flex-direction:column; align-items:center; justify-content:center; gap:10px; border-bottom:1px solid var(--line2); color:var(--muted); font-size:13px}
+.mp-detail-loading>svg {color:var(--mp-link)}
+.mp-detail-loading .rc-secondary-action {min-height:36px; padding-inline:14px; border:1px solid var(--line2); background:transparent}
+.mp-detail .rc-product strong {font-size:17px}
+.mp-detail .mp-subhead {margin:19px 0 2px; font-size:12px; color:var(--muted)}
+.mp-detail .mp-subhead h3 {color:var(--ink)}
+.mp-detail h3::before {content:''; width:12px; height:10px; background:repeating-linear-gradient(110deg,var(--accent) 0 2px,transparent 2px 4px)}
+.mp-ticket {display:flex; position:relative; isolation:isolate; justify-content:space-between; gap:12px; align-items:center; padding:19px; background:linear-gradient(118deg,var(--mp-faint),var(--mp-wash)); border:1px solid var(--line2); overflow:hidden}
+.mp-ticket > :not(.tide-card-inlay):not(.atlas-surface) {position:relative; z-index:1}
+.mp-ticket .tide-card-inlay {opacity:.13}
+.mp-ticket:hover .tide-card-inlay {opacity:.21}
+.mp-ticket .atlas-surface {z-index:-1; width:67%; height:100%; --surface-opacity:.24}
+.mp-ticket strong {font:700 35px/1.25 var(--atlas-face); letter-spacing:-.04em}
+.mp-ticket dl {margin:0; display:grid; gap:7px; font-size:12px}
+.mp-ticket dl div {display:flex; gap:13px; justify-content:space-between}
+.mp-ticket dt {color:var(--muted)}
+.mp-ticket dd {margin:0; font:700 13px var(--mono)}
+.mp-detail .mp-chart,.mp-detail .mp-noplot {border-bottom:1px solid var(--line2); min-height:218px}
+.mp-event {border-bottom:1px solid var(--line2);min-height:43px; font:500 13px var(--mono); gap:24px}
+.mp-event time {color:var(--muted);position:relative;padding-left:15px}
+.mp-event time::before {content:'';position:absolute;left:1px; top:50%;translate:0 -50%;width:6px;height:6px;rotate:45deg;background:var(--mp-blue)}
+.mp-event:first-of-type time::before,.mp-event:hover time::before {background:var(--mp-signal)}
+.mp-event:hover {background:var(--mp-faint)}
+.mp-event b {margin-left:auto}
+.mp-detail .rc-foot button:first-child {gap:7px; margin-right:auto}
+.mp-detail .mp-fallback {padding:17px 0}
+
+@container market (max-width:980px) {
+  .mp-filter {gap:7px; grid-template-columns:minmax(144px,1.6fr) minmax(125px,1fr) repeat(2,minmax(110px,.9fr)) auto 144px}
+  .mp-filter .mp-search,.mp-market .mp-filter button.atlas-choice,.mp-market .mp-filter .mp-reset {padding-inline:8px;gap:5px}
+  .mp-table :is(td,th) {padding-inline:6px}
+  .mp-table .mp-name {gap:8px}
+  .mp-table :is(td,th):first-child {width:26%}
+  .mp-table .mp-name strong {font-size:13px}
+  .mp-readings>button>div {width:21%;right:7%}
+  .mp-readings>button>small {font-size:11px}
+  .mp-rank button span:first-of-type {font-size:12px}
+  .mp-changes {gap:8px}
+  .mp-ledger .mp-subhead {flex-wrap:wrap}
+  .mp-ledger .mp-picks {order:4; flex-basis:100%}
+}
+@container station (min-width:591px) and (max-width:855px) {
+  .mp-layout .mp-meter {display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:center}
+  .mp-layout .mp-meter dd {font-size:22px}
+  .mp-layout .mp-meter .mp-density {padding:0; margin:0; border:0}
+  .mp-meter .mp-histogram {height:26px}
+}
+@container market (max-width:840px) {
+  .mp-filter {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .mp-filter .mp-search {grid-column:1/3; grid-row:1}
+  .mp-filter .mp-reset {grid-column:3;grid-row:1}
+  .mp-market .mp-filter .atlas-catalog-switch {grid-column:1/-1}
+  .mp-readings>button>div {display:none}
+  .mp-board {grid-template-columns:minmax(0,1.5fr) minmax(272px,1fr)}
+  .mp-plot .mp-subhead .atlas-catalog-switch {width:155px}
+  .mp-plot .mp-subhead button>svg {display:none}
+  .mp-plot .mp-subhead h2 {font-size:15px}
+  .mp-market .mp-rank button {gap:4px}
+  .mp-rank {gap:6px}
+  .mp-changes>div {display:none}
+  .mp-table .mp-shop-name svg {display:none}
+  .mp-table .mp-wave small,.mp-table .mp-range {font-size:10px}
+  .mp-table .mp-name img {width:35px; height:35px}
+  .mp-table .mp-drill {font-size:0}
+  .mp-table th:last-child {color:transparent}
+}
+@container market (min-width:650px) and (max-width:840px) {
+  .mp-filter {grid-template-columns:repeat(3,minmax(0,1fr)) 160px}
+  .mp-filter .mp-search {grid-column:1/4}
+  .mp-filter .mp-reset {grid-column:4}
+  .mp-market .mp-filter .atlas-catalog-switch {grid-column:4}
+  .mp-market .mp-readings>button {padding:12px 9px}
+  .mp-readings>button>strong {font-size:24px}
+  .mp-readings>button>small {font-size:11px;letter-spacing:-.03em}
+  .mp-track em {display:none}
+  .mp-board .mp-subhead h2::before {width:10px; margin-right:6px}
+  .mp-plot .mp-subhead .atlas-catalog-switch {flex:none}
+}
+@container market (max-width:649px) {
+  .mp-board {grid-template-columns:minmax(0,1fr)}
+  .mp-board .mp-plot {min-height:345px}
+  .mp-readings {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mp-market .mp-readings>button {padding:12px 14px; gap:2px}
+  .mp-readings>button:nth-of-type(3) {border-left:none}
+  .mp-readings>button:nth-of-type(n+3) {border-top:1px solid var(--line2)}
+  .mp-readings>button>div {display:block}
+  .mp-rank,.mp-market .mp-rank button {min-height:41px}
+  .mp-rank button span:first-of-type {font-size:14px}
+  .mp-changes>div {display:flex}
+}
+@container market (max-width:745px) {
+  .mp-ledger .mp-subhead {flex-wrap:wrap; gap:8px}
+  .mp-table,.mp-table tbody {display:block; width:100%}
+  .mp-table thead {position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden}
+  .mp-table tbody tr {display:grid;align-items:center; grid-template-columns:minmax(0,1fr) minmax(78px,auto) minmax(95px,auto); gap:7px 10px; padding:15px var(--mp-pad); border-top:1px solid var(--line2)}
+  .mp-table tbody tr td,.mp-table tbody tr td:first-child,.mp-table tbody tr td:last-child,.mp-table[data-group=store] td:first-child {display:block; width:100%; height:auto; padding:0; border:none}
+  .mp-table .mp-name img {width:41px; height:41px}
+  .mp-table tbody tr>td:first-child {grid-column:1/3; grid-row:1}
+  .mp-item .mp-current {grid-area:1/3; text-align:right}
+  .mp-item .mp-shop-name {grid-area:2/1; font-weight:600}
+  .mp-item .mp-shop-name svg {display:inline-block}
+  .mp-item .mp-stock {grid-area:2/2; text-align:right}
+  .mp-item .mp-drill {grid-area:2/3}
+  .mp-item .mp-delta {grid-area:3/3; text-align:right}
+  .mp-item .mp-wave {grid-area:3/1/4/3}
+  .mp-table .mp-wave small {font-size:11px}
+  .mp-item .mp-wave .mp-spark {display:inline-block; margin:0 10px 0 0}
+  .mp-item .mp-wave small {display:inline-block}
+  .mp-table .mp-drill {font-size:12px; color:var(--mp-link)}
+  .mp-store-row .mp-current {grid-area:1/3; text-align:right}
+  .mp-store-row .mp-current::before {display:block;content:'均价'; font:500 11px var(--face-body); color:var(--muted)}
+  .mp-store-row .mp-range {grid-area:2/1/3/3;font-size:12px}
+  .mp-store-row .mp-direction {grid-area:2/3; text-align:right}
+  .mp-store-row .mp-stock::before {content:'缺货 '}
+  .mp-store-row .mp-errors::before {content:'异常 '}
+}
+@container market (max-width:530px) {
+  .mp-layout .tm-scene .mp-pier {inset:-2% -19% 0}
+  .mp-layout .wh-station .wh-tools {display:grid; grid-template-columns:1fr 1fr 40px}
+  .mp-layout .mp-meter .ws-figures>div {gap:4px}
+  .mp-layout .mp-meter dd {font-size:clamp(19px,6.6cqi,27px)}
+  .mp-layout .mp-meter .mp-density {display:none}
+  .mp-filter {grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px}
+  .mp-filter .mp-search {grid-column:1/-1}
+  .mp-filter .mp-reset {grid-column:2; grid-row:3}
+  .mp-market .mp-filter .atlas-catalog-switch {height:41px}
+  .mp-market .mp-filter :is(.mp-search,button.atlas-choice,.mp-reset) {height:40px}
+  .mp-readings>button>div {width:18%;right:8%}
+  .mp-readings>button>strong {font-size:24px}
+  .mp-readings .mp-ratio {width:27px;height:27px; margin:0}
+  .mp-market .mp-readings>button {padding:12px 10px}
+  .mp-readings>button>small {font-size:11px}
+  .mp-changes>div {display:none}
+  .mp-plot,.mp-ranking {padding:12px 12px 0}
+  .mp-market .mp-subhead .atlas-catalog-switch {height:37px}
+  .mp-market .mp-ranking .atlas-choice {height:37px}
+  .mp-ledger .mp-subhead[data-stores=false] .mp-tools {width:100%}
+  .mp-ledger .mp-subhead[data-stores=true] .mp-count {display:none}
+  .mp-ledger .mp-tools .atlas-choice {min-width:0}
+  .mp-ledger .mp-tools .mp-plain {min-width:70px; padding:0 9px}
+  .mp-table tbody tr {grid-template-columns:minmax(0,1fr) 70px 88px; gap:8px 6px}
+  .mp-table .mp-shop-name {font-size:12px}
+  .mp-item .mp-wave .mp-spark {display:block}
+  .mp-ledger .mp-subhead .atlas-catalog-tabs {width:200px}
+  .mp-ledger .mp-subhead .atlas-catalog-tabs button {font-size:13px}
+  .mp-market .mp-rank button {font-size:13px; grid-template-columns:21px minmax(69px,.93fr) minmax(35px,1fr) 54px}
+  .mp-rank button span:first-of-type {font-size:13px}
+}
+@container market (max-width:376px) {
+  .mp-track em {display:none}
+  .mp-plot .mp-subhead h2 {font-size:14px}
+  .mp-market .mp-subhead h2::before {width:10px;margin-right:6px}
+}
+@container market (max-width:345px) {
+  .mp-readings>button>div,.mp-changes>span,.wh-station .wh-tools .wh-refresh svg:first-of-type {display:none}
+  .mp-ledger .mp-subhead .atlas-catalog-tabs {width:176px}
+  .mp-ledger .mp-tools .mp-plain {min-width:58px}
+  .mp-market .mp-filter button.atlas-choice>svg:first-child,.mp-layout .mp-subhead h2::before {display:none}
+  .mp-plot .mp-subhead .atlas-catalog-switch {width:142px}
+  .mp-table tbody tr {grid-template-columns:minmax(0,1fr) 60px 83px}
+  .mp-table .mp-shop-name svg {display:none}
+}
+@container mp-plot (max-width:465px) {
+  .mp-date:is([data-tick='1'],[data-tick='3'],[data-tick='5']) {display:none}
+  .mp-legend {gap:6px 10px; font-size:11px}
+  .mp-legend b {font-size:12px}
+  .mp-legend span {gap:4px}
+  .mp-legend time {font-size:11px}
+  .mp-grid {margin-inline:46px 16px}
+  .mp-gridline {font-size:10px; text-indent:-45px}
+  .mp-extreme b {font-size:11px}
+  .mp-distribution button span {font-size:10px}
+}
+@media (pointer:coarse),(max-width:640px) {
+  .mp-ranking-list {padding-right:5px}
+  .mp-market .mp-rank {min-height:40px}
+}
+@media (max-width:470px) {
+  .mp-ticket {display:grid; grid-template-columns:minmax(0,1fr); padding:14px}
+  .mp-ticket>div {display:grid; grid-template-columns:1fr auto;align-items:center;column-gap:8px}
+  .mp-ticket strong {grid-area:1/2/3/3; font-size:30px}
+  .mp-ticket dl {border-top:1px solid var(--line2); padding-top:10px}
+  .mp-event {gap:10px; font-size:12px}
+  .mp-detail .rc-foot button.atlas-charge {min-width:auto; padding-inline:12px}
+  .mp-detail .rc-product img {width:46px;height:46px}
+  .mp-detail .rc-product strong {font-size:15px}
+}
+@media (max-height:760px) and (min-width:1050px) {
+  .mp-layout {--mp-gap:11px}
+  .mp-layout .wh-station {padding-bottom:9px}
+  .mp-layout .wh-station .wh-name {--mast-size:33px}
+  .mp-layout .wh-station .tm-scene {height:151px}
+  .mp-market .mp-readings>button {padding-block:10px}
+  .mp-rank,.mp-market .mp-rank button {min-height:29px}
+  .mp-plot,.mp-ranking {padding-top:10px}
+  .mp-changes,.mp-ranking footer {min-height:40px}
+}
+:root[data-decoration=quiet] .mp-market :is(.mp-pier,.atlas-surface,.tide-card-inlay),:root[data-decoration=quiet] .mp-detail :is(.atlas-surface,.tide-card-inlay) {visibility:hidden}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off],[data-transition=off]) .mp-grid :is(svg,.mp-halftone) {animation:mp-reveal .55s var(--ease) both}
+  :root:not([data-motion=off]) :is(.mp-track i b,.mp-changes i,.mp-distribution i,.mp-histogram i) {transition:width .32s var(--ease),flex-grow .3s var(--ease),height .32s var(--ease),background-color .18s}
+  :root:not([data-motion=off],[data-button-motion=off]) .mp-layout :is(.mp-plain,.mp-readings button,.mp-rank) {transition:background-color .17s,border-color .17s,color .17s,box-shadow .2s}
+}
+@media (prefers-reduced-motion:no-preference) and (hover:hover) and (pointer:fine) {
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-table tbody tr:hover {
+    background-image:radial-gradient(ellipse 180px 115px at var(--mp-spot,50% 50%),color-mix(in srgb,var(--accent) 8%,transparent),transparent 85%);
+  }
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-layout :is(.mp-search,.mp-plain,.mp-picks button) svg {transition:transform .3s var(--ease)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-search:focus-within>svg {transform:scale(1.1) rotate(-12deg)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-reset:enabled:is(:hover,:focus-visible) svg {transform:rotate(-46deg)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-tools .mp-plain:enabled:is(:hover,:focus-visible) svg {transform:translateY(2px)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-picks button:is(:hover,:focus-visible) svg {transform:rotate(90deg)}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-market .atlas-frame-corner {transition:width .32s var(--ease),height .32s var(--ease)}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-market .mp-panel:not(.mp-readings)::after {transition:width .32s var(--ease),height .32s var(--ease)}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-table :is(tbody tr,.mp-current strong,.mp-drill,.mp-name strong,.mp-emblem,.mp-shop-name svg,.mp-spark) {transition:color .18s,background-color .18s,box-shadow .2s}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-layout :is(.mp-name img,.mp-readings button>div) {transition:transform .32s var(--ease)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-table :is(.mp-drill,.mp-emblem) svg {transition:translate .28s var(--ease)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-table tbody tr:is(:hover,:has(:focus-visible)) .mp-emblem svg {translate:0 -2px}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-table tbody tr:is(:hover,:has(:focus-visible)) .mp-name img {transform:translateY(-2px)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .mp-table tbody tr:is(:hover,:has(:focus-visible)) .mp-drill svg {translate:3px 0}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-readings button:is(:hover,:focus-visible)>div {transform:translateY(-2px)}
+}
+@media (prefers-reduced-motion:reduce) {
+  .mp-market *,.mp-detail * {animation:none!important; transition:none!important}
+}
+@keyframes mp-reveal {from{clip-path:inset(-8px 100% -8px -8px)}to{clip-path:inset(-8px)}}
+
+
+.mp-grid {position:relative; flex:1; min-height:150px; margin:28px 19px 44px 55px; cursor:crosshair; touch-action:pan-y; user-select:none; outline-offset:6px}
+.mp-grid::after {content:''; position:absolute; inset:auto 0 0; height:4px; background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 9px); pointer-events:none}
+.mp-gridline,.mp-date,.mp-grid>svg,.mp-pin,.mp-cross {pointer-events:none; position:absolute}
+.mp-gridline {inset-inline:0; height:0; border-top:1px solid var(--mp-grid); text-indent:-54px; font:500 11px/0 var(--mono); color:var(--muted)}
+.mp-gridline:nth-child(5) {border-top-style:solid; border-color:var(--line)}
+.mp-date {inset-block:0; border-left:1px dashed var(--mp-grid); color:var(--muted); font:500 11px var(--mono)}
+.mp-date span {position:absolute; top:calc(100% + 16px); transform:translateX(-50%)}
+.mp-date::before {content:''; width:1px; height:8px; background:var(--line); position:absolute; bottom:-4px; left:-1px}
+.mp-halftone {position:absolute; pointer-events:none; inset:0; opacity:.15; background:radial-gradient(var(--mp-signal) .65px,transparent .9px) center/6px 6px}
+.mp-grid>svg {inset:0; width:100%; height:100%; overflow:visible}
+.mp-chart[data-compare=true] .mp-grid>svg path:not([stroke]) {opacity:.35}
+.mp-extreme {position:absolute; pointer-events:none; width:7px;height:7px;border-radius:50%; background:var(--mp-panel); border:1.5px solid var(--mp-signal);transform:translate(-50%,-50%)}
+.mp-extreme b {position:absolute; top:6px; left:50%; transform:translateX(var(--align)); color:var(--mp-link); white-space:nowrap; font:650 12px/16px var(--mono); text-shadow:0 0 5px var(--mp-panel)}
+.mp-extreme[data-high=true] b {top:auto;bottom:6px}
+.mp-cross {inset:0; visibility:hidden; z-index:1}
+.mp-cross[data-visible=true] {visibility:visible}
+.mp-cross::before {content:'';position:absolute;left:var(--at);height:100%;border-left:1px dashed var(--mp-link)}
+.mp-cross::after {content:'';position:absolute;left:var(--at);bottom:0;transform:translateX(-50%); border:5px solid transparent; border-bottom:6px solid var(--mp-signal)}
+.mp-cross b {position:absolute; top:calc(100% + 11px); left:clamp(26px,var(--at),100% - 26px); transform:translateX(-50%); font:600 11px/21px var(--mono); color:var(--mp-panel);background:var(--ink); padding:0 7px; white-space:nowrap;clip-path:var(--clip)}
+.mp-grid:has(.mp-cross[data-visible=true]) .mp-date span {opacity:.27}
+.mp-pin {width:9px; height:9px; background:var(--mp-panel); border:2.5px solid var(--pen); border-radius:50%; transform:translate(-50%,-50%); box-shadow:0 0 0 4px color-mix(in srgb,var(--pen) 14%,transparent)}

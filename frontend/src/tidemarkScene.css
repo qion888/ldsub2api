@@ -1,0 +1,68 @@
+/* The art has a physical scale, independent of the surrounding labels and actions. */
+.tm-scene {
+  --accent: var(--ui-accent); --cool: #377cb5; --px: var(--tm-x,0); --py: var(--tm-y,0);
+  --orbit-x: var(--px); --orbit-y: var(--py);
+  position: relative; isolation: isolate; min-width: 0; height: clamp(186px, 15.6cqi, 288px);
+  pointer-events: none; user-select: none;
+}
+:root[data-theme=dark] .tm-scene { --cool:#85c2ef; --accent:color-mix(in srgb,var(--ui-accent) 80%,white); }
+.tm-scene::before {
+  content:''; position:absolute; inset:0; z-index:-1; opacity:.24;
+  background:radial-gradient(circle,var(--cool) .65px,transparent .86px) center / 12px 12px;
+  mask-image:radial-gradient(ellipse 49% 61%,transparent 21%,black 61%,transparent 99%);
+}
+.tm-instrument { position:absolute; inset:-2% -13% 2%; mask-image:linear-gradient(90deg,transparent 6%,#000 20% 80%,transparent 94%); }
+.tm-instrument > svg { display:block; width:100%; height:100%; overflow:visible; }
+.tm-scene[data-offline=true] .tm-instrument { filter:saturate(.4); }
+.tm-scene[data-offline=true] .tm-instrument * { animation-play-state:paused !important; }
+@media (prefers-reduced-motion:no-preference) {
+  .tm-instrument { animation:tm-focus .42s cubic-bezier(.2,.75,.3,1) backwards; }
+}
+@keyframes tm-focus { from {opacity:0;scale:.965;} }
+html:is([data-motion=off],[data-pointer-motion=off]) .tm-scene { --px:0; --py:0; }
+html[data-transition=off] .tm-instrument { animation:none; }
+@media (prefers-reduced-motion:reduce) { .tm-scene { --px:0; --py:0; } }
+.tm-caption {
+  display:flex; align-items:center; justify-content:center; gap:9px; position:absolute; bottom:clamp(1px,.42cqi,9px); width:100%;
+  white-space:nowrap; color:var(--wh-muted);
+  translate:0 clamp(6px,.58cqi,10px);
+  font:550 clamp(9px,.68cqi,10px)/1.25 var(--face-body); letter-spacing:.08em;
+}
+/* Two registration rails, with a single theme-coloured plotted position. */
+.tm-caption i {
+  position:relative; display:block; width:clamp(17px,3.1cqi,48px); height:9px;
+  background:linear-gradient(var(--wh-edge) 0 0) center/100% 1px no-repeat,
+    repeating-linear-gradient(90deg,var(--wh-edge) 0 1px,transparent 1px 4px) right center/12px 5px no-repeat;
+}
+.tm-caption i::before { content:''; position:absolute; left:0; top:2px; width:5px; height:5px; rotate:45deg; background:var(--accent); }
+.tm-caption i:last-child { scale:-1 1; }
+.tm-caption i:last-child::before { background:none; border:1px solid currentColor; box-sizing:border-box; }
+.tm-wake { position:absolute; inset:0 -48%; width:196%; height:100%; z-index:-1;
+  color:var(--cool); opacity:.19;
+  mask-image:linear-gradient(90deg,transparent 4%,#000 32%,transparent 46% 54%,#000 65%,transparent 76%);
+}
+.tm-glint {stroke:var(--accent);}
+@container station (max-width:1030px) {
+  .tm-scene { height:163px; }
+  .tm-instrument { inset:0 -18% 4%; mask-image:linear-gradient(90deg, transparent 10%, #000 22% 78%,transparent 90%); }
+}
+@container station (max-width:855px) {
+  .tm-scene {height:160px;}
+  .tm-instrument {inset:0 0 6%;mask-image:none;}
+  .tm-wake {display:none;}
+}
+@container station (max-width:590px) {
+  .tm-scene {grid-area:1/2;height:clamp(91px,22cqi,122px);overflow:clip; mask-image:linear-gradient(90deg,transparent,#000 11% 90%,transparent);}
+  .tm-instrument {inset:0 -27%;}
+  .tm-caption {display:none;}
+}
+@container station (max-width:402px) {
+  .tm-instrument { inset:0 -42%; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) .tm-glint { animation:tm-sail 15s linear infinite; }
+  html:not([data-motion=off]):not([data-pointer-motion=off]) .tm-wake {
+    translate:calc(var(--px) * -5px) calc(var(--py) * -3px); transition: translate .45s var(--wh-ease);
+  }
+}
+@keyframes tm-sail { to { stroke-dashoffset:-100; } }

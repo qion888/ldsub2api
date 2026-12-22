@@ -1,0 +1,39 @@
+/* 5214 · 2026-12-22 · Batch-only additions to the journal review drawer. */
+.rc-batch .br-range>div {min-width:0}
+.rc-batch .br-range>span:first-child {
+  flex:none; display:grid; place-items:center; width:42px; height:42px;
+  color:var(--rc-link); background:var(--rc-tint); clip-path:var(--clip);
+}
+.rc-batch .br-range>span:last-child {margin-left:auto; white-space:nowrap; color:var(--muted); font-size:12px}
+.rc-batch .br-range b {font:700 22px var(--atlas-face); letter-spacing:-.035em; color:var(--ink)}
+.rc-batch .br-logs {display:flex; align-items:center; justify-content:center}
+.rc-batch .br-progress {background:var(--line)}
+.rc-batch .rc-store .br-progress i {background:var(--rc-link); transition:none; border:0}
+.rc-batch .br-empty {display:flex; align-items:center; gap:14px; min-height:150px}
+.rc-batch .br-empty>div {position:relative}
+.rc-batch .br-empty .atlas-blank {max-width:34%}
+.rc-batch .rc-key {flex-wrap:wrap; gap:6px 8px}
+.rc-batch .rc-day p {font-weight:400; margin-top:2px}
+.rc-batch .rc-safety {margin-bottom:16px}
+.rc-batch :is(.rc-check,.br-empty) h3+p {margin-top:6px}
+.rc-batch .rc-check b {white-space:nowrap; color:var(--ink)}
+.rc-batch .rc-check td {white-space:nowrap}
+.rc-batch .rc-foot {flex-wrap:wrap}
+@media(max-width:520px) {
+  .rc-batch .rc-day {margin-block:12px 4px}
+  .rc-batch .br-range {gap:9px}
+  .rc-batch .br-range>span:first-child {width:36px; height:36px}
+  .rc-batch .rc-check :is(td,th) {padding-inline:5px; font-size:12px}
+  .rc-batch .rc-check :is(td,th):last-child {padding-right:23px}
+  .rc-batch .rc-check td svg {right:4px}
+}
+@media(max-width:359px) {
+  .rc-batch .rc-estimate strong {font-size:29px}
+  .rc-batch .rc-estimate>span {font-size:11px; gap:5px}
+  .rc-batch .rc-key span {display:grid; grid-template-columns:auto 1fr; gap:3px 6px}
+  .rc-batch .rc-key b {grid-column:1/-1}
+  .rc-batch .rc-head h2 {font-size:16px}
+  .rc-batch .rc-head>span:not(.at-lead) {font-size:11px}
+  .rc-batch .rc-foot button:not(.atlas-action) {padding-inline:8px}
+  .rc-batch .rc-check :is(td,th) {font-size:11px; padding-left:2px}
+}

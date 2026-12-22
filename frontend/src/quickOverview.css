@@ -1,0 +1,259 @@
+/* Keep the workspace's drawer stack. Only the content below the quote meter scrolls. */
+.drawer-backdrop.qo-scrim { touch-action: none; overscroll-behavior: none; }
+.product-overview-drawer.qo-drawer {
+  inset: 0 0 0 auto;
+  width: min(752px, calc(100vw - 32px)); max-width: 100%; height: 100dvh;
+  overflow: clip; overscroll-behavior: none;
+  border-left: 1px solid var(--ui-border); box-shadow: -18px 0 64px #091a342b;
+  transition: transform .32s cubic-bezier(.18,.82,.25,1), visibility 0s linear .32s;
+}
+/* The child owns the sole active scrim. Keep the parent scroller in place. */
+.product-overview-drawer.qo-drawer[data-covered] { pointer-events: none; }
+/* Hide after sliding out, but make the close button focusable on the opening frame. */
+.product-overview-drawer.qo-drawer.open {
+  visibility: visible; transition-delay: 0s;
+}
+@media (max-width: 740px) {
+  .product-overview-drawer.qo-drawer { width: 100%; border-left: 0; }
+}
+.qo-drawer > .atlas.qo-shell {
+  --ink: #132239; --muted: #51657c; --soft: #61748a;
+  --solid: #fff; --paper: #f4f7fa; --line: #122e5033; --line2: #1633541b;
+  --accent: var(--ui-accent, #f44d1b); --right: #067d62; --warn: #a65019;
+  --hot: color-mix(in srgb, var(--accent) 66%, var(--ink));
+  --wash: color-mix(in srgb, var(--accent) 7%, var(--solid));
+  --ui-surface: var(--solid);
+  --pad: clamp(12px, 3.1cqw, 24px);
+  container: quick-overview / inline-size;
+  display: flex; flex-direction: column; height: 100%; min-width: 0;
+  color: var(--ink); background: var(--solid); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .qo-drawer > .atlas.qo-shell {
+  --ink: #eef5ff; --muted: #b4c5d9; --soft: #9fb2ca;
+  --solid: #101b2a; --paper: #17273b; --line: #bfddff3d; --line2: #bfddff20;
+  --accent: color-mix(in srgb, var(--ui-accent, #f44d1b) 68%, white);
+  --right: #52dcb4; --warn: #ffba84;
+}
+.qo-shell :where(button) { border: 0; padding: 0; background: none; color: inherit; font: inherit; }
+.qo-shell :where(button:focus-visible, [tabindex]:focus-visible) { outline: 2px solid var(--hot); outline-offset: -2px; }
+.qo-shell :where(button, input, select) { -webkit-tap-highlight-color: transparent; }
+.qo-shell :where(.qo-tools, .qo-advanced, .qo-hits) [hidden] { display: none; }
+.qo-scroll {
+  flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain;
+  scrollbar-color: var(--line) transparent; scrollbar-width: thin;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* The live count and its calibrated line share one row with the unclipped minimum. */
+.qo-head {
+  flex: none; display: grid; grid-template-columns: minmax(136px, 1fr) minmax(108px, 1.12fr) fit-content(36%) 36px;
+  align-items: center; gap: clamp(12px, 4cqw, 30px);
+  padding: calc(14px + env(safe-area-inset-top)) var(--pad) 14px;
+  border-bottom: 1px solid var(--line2);
+  background: radial-gradient(ellipse 58% 210% at 12% 0, var(--wash), transparent), var(--solid);
+  position: relative; isolation: isolate;
+}
+.qo-head::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(var(--line) .65px, transparent .95px) 0 0 / 9px 9px;
+  mask-image: linear-gradient(105deg, #0004, #0007 22%, transparent 51%);
+}
+.qo-identity, .qo-low, .qo-gauge { min-width: 0; }
+.qo-identity > div, .qo-service, .qo-close, .qo-gauge, .qo-state, .qo-state > span, .qo-actions,
+.qo-action, .qo-buy, .qo-toggle, .qo-reset, .qo-search, .qo-choice, .qo-note, .qo-note button, .qo-empty button {
+  display: flex; align-items: center;
+}
+.qo-identity > div { gap: 12px; flex-wrap: wrap; row-gap: 2px; }
+.qo-identity h2 { font-size: 20px; font-weight: 820; line-height: 1.25; letter-spacing: -.025em; margin: 0; }
+.qo-service, .qo-source, .qo-gauge, .qo-low > span { color: var(--muted); font-size: 12px; }
+.qo-service { gap: 6px; font-size: 11px; }
+.qo-service i, .qo-state i { flex: none; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.qo-service i { color: var(--warn); box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 13%, transparent); }
+.qo-service[data-online="true"] i { color: var(--right); }
+.qo-source { display: block; margin-top: 3px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.qo-source svg { margin: 0 5px 2px 0; }
+.qo-gauge { flex-wrap: wrap; gap: 6px 8px; justify-content: space-between; }
+.qo-gauge b { font: 700 15px var(--mono); color: var(--ink); }
+.qo-ruler {
+  position: relative; width: 100%; height: 10px;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 5px) left center / 100% 6px no-repeat;
+}
+.qo-ruler i { display: block; position: relative; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 5px); }
+.qo-ruler i::after {
+  content: ''; position: absolute; right: -3px; top: 2px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px var(--solid);
+}
+.qo-low { text-align: right; }
+.qo-low strong, .qo-price strong { display: block; font: 750 19px/1.2 var(--mono); letter-spacing: -.035em; overflow-wrap: anywhere; }
+.qo-low strong { color: var(--hot); font-size: clamp(20px, 3.5cqw, 26px); }
+.qo-close { width: 36px; height: 36px; justify-content: center; background: var(--solid); border: 1px solid var(--line); }
+.qo-close:hover { background: var(--ink); color: var(--solid); }
+
+/* One control line; the stock counts themselves are the second, interactive axis. */
+.qo-filters { padding: 12px var(--pad) 0; }
+.qo-tools, .qo-advanced { display: grid; gap: 8px; }
+.qo-tools { grid-template-columns: minmax(0, 1fr) 25% auto 76px; }
+.qo-advanced:not([hidden]) { margin-top: 8px; grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); }
+.qo-advanced[hidden] { display: none; }
+.qo-choice, .qo-search, .qo-toggle, .qo-reset {
+  position: relative; min-width: 0; min-height: 36px; gap: 7px; font-size: 12px; font-weight: 620;
+  color: var(--muted); border: 1px solid var(--line); padding: 0 10px; background: var(--solid);
+}
+.qo-choice > span { margin: 0; flex: 1; min-width: 0; color: var(--ink); font: inherit; }
+.qo-choice > span, .qo-hits button > span, .qo-applied button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qo-shell button.qo-choice { height:36px; font:620 12px/1.4 var(--atlas-face); gap:6px; padding-inline:8px; }
+.qo-shell button.qo-choice[data-active="true"] { color: var(--hot); border-color: color-mix(in srgb, var(--accent) 54%, var(--line)); background: var(--wash); }
+.qo-search { padding-right: 0; background: var(--paper); border-color: transparent; }
+.qo-shell .qo-search > input {
+  flex: 1; width: 100%; min-width: 0; height: 34px; padding: 0 6px 0 0; border: 0; box-shadow: none;
+  color: var(--ink); font-size: 13px; font-weight: 500; background: transparent; outline: 0; border-radius: 0;
+}
+.qo-shell .qo-search input::placeholder { color: var(--soft); }
+.qo-choice:hover, .qo-search:hover { border-color: var(--soft); }
+.qo-shell button.qo-choice:focus-within, .qo-search:focus-within {
+  background: var(--solid); border-color: var(--hot); box-shadow: 0 0 0 2px var(--wash); color: var(--hot);
+}
+.qo-search > button { display: grid; place-items: center; width: 32px; height: 32px; flex: none; color: var(--muted); }
+.qo-hits {
+  position: absolute; z-index: 5; top: calc(100% + 5px); left: -1px;
+  width: max(100%, min(324px, 86cqw)); padding: 4px; border: 1px solid var(--line);
+  background: var(--solid); box-shadow: 0 10px 24px #07162826;
+}
+.qo-hits button {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 36px; padding-inline: 9px; color: var(--ink); text-align: left;
+}
+.qo-hits button:is(:hover, [aria-selected="true"]) { color: var(--hot); background: var(--wash); }
+.qo-hits small { color: var(--muted); font-size: 11px; flex: none; }
+.qo-toggle, .qo-reset { justify-content: center; gap: 5px; white-space: nowrap; }
+.qo-toggle { color: var(--ink); background: var(--paper); border-color: transparent; clip-path: var(--clip); }
+.qo-toggle[data-applied="true"] { color: var(--hot); background: var(--wash); }
+.qo-toggle:is(:hover, [aria-expanded="true"]) { background: var(--ink); color: var(--solid); }
+.qo-toggle[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.qo-reset { border: 0; padding-inline: 0; }
+.qo-reset:enabled, .qo-reset:enabled:hover, .qo-action:enabled:hover, .qo-note button:hover, .qo-search > button:hover { color: var(--hot); }
+.qo-reset:enabled:hover { background: var(--wash); }
+.qo-reset b, .qo-toggle b { font: 700 12px var(--mono); }
+.qo-applied { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.qo-applied button { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; color: var(--hot); background: var(--wash); font-size: 12px; }
+.qo-applied button:hover { box-shadow: inset 0 -1px var(--accent); }
+.qo-shell .atlas-catalog-tabs { margin-top: 8px; }
+.qo-shell .atlas-catalog-tabs > button { min-height: 36px; gap: 2px 7px; }
+.qo-shell .atlas-catalog-tabs > button[aria-pressed="true"] { color: var(--hot); }
+.qo-shell .atlas-catalog-tabs small { font-size: 12px; }
+
+/* A stable-order index on a broken rule. Only product text is clamped, never a price. */
+.qo-list:focus-visible { outline: none; box-shadow: inset 0 2px var(--accent); }
+.qo-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: clamp(10px, 2.4cqw, 18px);
+  align-items: center; padding: 0 var(--pad); border-bottom: 1px solid var(--line2);
+}
+.qo-row:focus-within { background: var(--paper); }
+.qo-row[data-selected="true"] { background: linear-gradient(105deg, var(--wash), transparent); box-shadow: inset 3px 0 var(--accent); }
+.qo-detail {
+  min-width: 0; display: grid; grid-template-columns: 25px 46px minmax(0, 1fr) minmax(120px, 30%);
+  align-items: center; column-gap: 12px; text-align: left;
+}
+.qo-index {
+  align-self: stretch; display: grid; place-content: center; color: var(--soft); font: 650 11px var(--mono);
+  background: linear-gradient(var(--line),var(--line)) center top / 1px calc(50% - 13px) no-repeat,
+              linear-gradient(var(--line),var(--line)) center bottom / 1px calc(50% - 13px) no-repeat;
+}
+.qo-row[data-selected="true"] .qo-index { color: var(--hot); --line: var(--accent); }
+.qo-shell .qo-detail > .product-image {
+  display: grid; place-items: center; width: 46px; height: 46px; border-radius: 2px;
+  object-fit: cover; border: 1px solid var(--line2); box-shadow: none; background: var(--paper); color: var(--soft);
+}
+.qo-copy { display: grid; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 3px; padding: 12px 0; }
+.qo-copy strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: inherit; font-size: 14px; font-weight: 720; line-height: 1.38; }
+.qo-meta { color: var(--muted); font-size: 12px; line-height: 1.45; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.qo-meta i { display: inline-block; width: 1px; height: 10px; margin: 0 8px; vertical-align: middle; background: var(--line); }
+.qo-state { flex-wrap: wrap; gap: 2px 9px; font-size: 12px; line-height: 1.4; color: var(--muted); }
+.qo-state > span { gap: 5px; min-width: 0; }
+.qo-state [data-stock="in"] { color: var(--right); }
+.qo-state [data-stock="out"], .qo-state em { color: var(--warn); }
+.qo-state [data-stock="unknown"] i { background: none; border: 1px solid currentColor; }
+.qo-state [data-stock="off"] i { border-radius: 0; height: 2px; }
+.qo-state em { font-style: normal; font-weight: 650; }
+.qo-price { min-width: 0; text-align: right; padding: 10px 0; }
+.qo-price small { display: flex; flex-wrap: wrap; gap: 1px 5px; align-items: baseline; justify-content: end; margin-top: 5px; color: var(--muted); font-size: 11px; }
+.qo-price b { min-width: 0; font: 600 12px var(--mono); overflow-wrap: anywhere; }
+.qo-price[data-lowest="true"] small { color: var(--right); }
+.qo-actions { gap: 2px; }
+.qo-action, .qo-buy { justify-content: center; gap: 4px; height: 34px; font-weight: 650; font-size: 12px; }
+.qo-action { width: 34px; color: var(--muted); }
+.qo-action span { display: none; }
+.qo-action:enabled:hover { background: var(--wash); }
+.qo-buy { min-width: 92px; margin-left: 3px; color: var(--hot); background: var(--wash); clip-path: var(--clip); }
+.qo-buy:disabled { color: var(--muted); background: var(--paper); }
+.qo-buy:enabled:is(:hover, :focus-visible) { color: var(--solid); background: var(--ink); }
+.qo-shell .atlas-catalog-pagination { padding: 12px var(--pad); border-top: 0; }
+.qo-shell .atlas-catalog-pagination button[aria-current="page"] { clip-path: polygon(0 0,100% 0,100% calc(100% - 6px),calc(100% - 6px) 100%,0 100%); }
+.qo-note { justify-content: space-between; gap: 16px; padding: 13px var(--pad); border-top: 1px solid var(--line2); color: var(--muted); background: var(--paper); font-size: 11px; line-height: 1.65; }
+.qo-note button, .qo-empty button { flex: none; gap: 5px; min-height: 34px; font-size: 12px; font-weight: 650; color: var(--ink); }
+.qo-empty { display: grid; justify-items: center; text-align: center; gap: 12px; padding: clamp(36px, 12dvh, 96px) var(--pad); color: var(--muted); }
+.qo-empty strong { font-size: 16px; color: var(--ink); }
+.qo-empty button { padding: 0 14px; color: var(--hot); background: var(--wash); }
+
+@container quick-overview (max-width: 642px) {
+  .qo-row { grid-template-columns: minmax(0, 1fr); padding-bottom: 9px; }
+  .qo-detail { grid-template-columns: 24px 46px minmax(0, 1fr) minmax(120px, 28%); gap: 9px; }
+  .qo-actions { gap: 6px; justify-content: end; }
+  .qo-action { width: auto; padding-inline: 9px; }
+  .qo-action span { display: inline; }
+  .qo-buy { margin-left: 0; }
+  .qo-copy { padding: 10px 0; }
+  .qo-tools { grid-template-columns: minmax(0, 1fr) 28% auto 36px; gap: 6px; }
+  .qo-toggle > svg:last-child, .qo-reset > span, .qo-reset > b { display: none; }
+  .qo-advanced { gap: 6px; }
+  .qo-choice { gap: 5px; padding: 0 7px; }
+}
+@container quick-overview (max-width: 520px) {
+  .qo-head {
+    grid-template-columns: minmax(0, 1fr) fit-content(41%) 36px; grid-template-areas: 'title price close' 'count price close';
+    gap: 3px 9px; padding-block: calc(10px + env(safe-area-inset-top)) 10px;
+  }
+  .qo-identity { grid-area: title; }
+  .qo-identity h2 { font-size: 18px; }
+  .qo-low { grid-area: price; }
+  .qo-gauge { grid-area: count; justify-content: start; gap: 2px 9px; font-size: 11px; }
+  .qo-gauge b { font-size: 12px; }
+  .qo-close { grid-area: close; }
+  .qo-source, .qo-ruler, .qo-toggle span { display: none; }
+  .qo-filters { padding-top: 9px; }
+  .qo-tools { grid-template-columns: minmax(0, 1fr) 29% 36px 34px; gap: 5px; }
+  .qo-toggle { padding: 0; }
+  .qo-toggle b { position: absolute; top: 0; right: 1px; font-size: 10px; }
+  .qo-advanced:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qo-advanced .qo-choice:first-child { grid-column: 1 / -1; }
+  .qo-search { gap: 5px; padding-left: 7px; }
+  .qo-shell .atlas-catalog-tabs { margin-top: 6px; }
+  .qo-shell .atlas-catalog-tabs > button { min-height: 42px; }
+  .qo-note { flex-wrap: wrap; gap: 4px; }
+}
+@container quick-overview (max-width: 445px) {
+  .qo-detail { grid-template-columns: 44px minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 3px 11px; padding-top: 12px; }
+  .qo-shell .qo-detail > .product-image { grid-area: 1 / 1; width: 44px; height: 44px; align-self: end; }
+  .qo-index { grid-area: 2 / 1; align-self: start; line-height: 16px; background: none; }
+  .qo-copy { grid-area: 1 / 2 / 3; padding: 0; }
+  .qo-price { grid-area: 3 / 1 / 4 / -1; display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; text-align: left; padding: 5px 0; }
+  .qo-price small { margin-top: 0; justify-content: start; }
+  .qo-actions { gap: 3px; justify-content: space-between; }
+  .qo-action { padding-inline: 4px; }
+  .qo-action, .qo-buy { height: 38px; }
+  .qo-buy { min-width: 84px; }
+  .qo-tools .qo-choice > svg:first-child { display: none; }
+  .qo-low strong { font-size: 18px; }
+  .qo-shell .atlas-catalog-pagination > div { gap: 2px; }
+}
+@media (hover: hover) {
+  .qo-row:not([data-selected="true"]):hover { background: var(--paper); }
+  .qo-detail:hover .qo-copy strong { color: var(--hot); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .qo-ruler i { transition: width .32s var(--ease); }
+  .qo-toggle > svg:last-child { transition: transform .24s var(--ease); }
+  .qo-shell :is(.qo-row, .qo-detail strong, .qo-action, .qo-buy, .qo-toggle, .qo-choice, .qo-close) { transition: color .18s var(--ease), background-color .18s var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drawer-backdrop.qo-scrim, .product-overview-drawer.qo-drawer, .qo-shell * { transition: none; animation: none; }
+}

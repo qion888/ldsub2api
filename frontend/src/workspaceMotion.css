@@ -1,0 +1,132 @@
+/* Atlas D15 · 2026-12-20 · workspace arrival + ThemeStudio proof. */
+html, html[data-pace='normal'] { --scene-time: 300ms; }
+html[data-pace='fast'] { --scene-time: 180ms; }
+html[data-pace='slow'] { --scene-time: 420ms; }
+
+/* One opaque old frame behind the new one. No white canvas or individually fading controls. */
+html[data-theme-swap], html[data-theme-swap] *, html[data-theme-swap] *::before,
+html[data-theme-swap] *::after, html[data-theme-swap] dialog::backdrop { transition:none !important; }
+html[data-theme-swap]::view-transition { pointer-events:none; }
+html[data-theme-swap]::view-transition-group(root),
+html[data-theme-swap]::view-transition-old(root),
+html[data-theme-swap]::view-transition-new(root) { animation:none; mix-blend-mode:normal; }
+@media (prefers-reduced-motion:no-preference) {
+  html[data-theme-swap]::view-transition-new(root) {
+    animation:atlas-theme-wash var(--scene-time) cubic-bezier(.32,.08,.26,1) both;
+  }
+}
+@keyframes atlas-theme-wash { from { opacity:0; } to { opacity:1; } }
+
+/* One sheet. Never transform, clip, filter or re-position the main scroll surface. */
+@keyframes atlas-scene-enter { from { opacity: var(--scene-start, .78); } }
+@keyframes atlas-scene-glide { from { translate: -10px 0; } }
+@keyframes atlas-scene-trace {
+  from { opacity: .8; background-position: 0% 50%, 3px 50%; background-size: 7px 7px, 0 1px; }
+  55% { opacity: 1; }
+  to { opacity: 0; background-position: 100% 50%, 3px 50%; background-size: 7px 7px, calc(100% - 7px) 1px; }
+}
+/* Tide cuts a shallow fan from the leading edge. Only the decorative ink is clipped. */
+@keyframes atlas-scene-tide {
+  from { opacity: 0; clip-path: polygon(0 0, 0 0, -8% 100%, -8% 100%); background-position: -100% 0, 0 0; }
+  42% { opacity: .82; clip-path: polygon(0 0, 72% 0, 64% 100%, -8% 100%); }
+  to { opacity: 0; clip-path: polygon(98% 0, 108% 0, 100% 100%, 90% 100%); background-position: 200% 0, 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-workspace-enter] { animation: atlas-scene-enter var(--scene-time) var(--at-ease, ease-out); }
+  [data-workspace-enter='fade'] { --scene-start: .3; animation-timing-function: ease-out; }
+  [data-workspace-enter='glide'] { --scene-start: .62; }
+  [data-workspace-glide], .ap-scene[data-workspace-enter='glide'] > :is(.ap-scene-copy,.ap-scene-art) {
+    animation: atlas-scene-glide var(--scene-time) var(--at-ease, ease-out);
+  }
+  /* Static-position origin in the workspace gutter; no new containing block on main. */
+  :is([data-workspace-enter='trace'], [data-workspace-enter='tide'])::before {
+    content: ''; position: absolute; pointer-events: none; z-index: 2;
+    margin-top: -14px; opacity: 0; color: var(--ui-accent, #f44d1b);
+  }
+  [data-workspace-enter='trace']::before {
+    width: min(52vw, 34rem); height: 7px;
+    background-image: radial-gradient(circle closest-side, currentColor 62%, transparent 88%),
+      linear-gradient(90deg, transparent, currentColor 96%);
+    background-repeat: no-repeat;
+    animation: atlas-scene-trace var(--scene-time) cubic-bezier(.25,.62,.32,1);
+  }
+  .ap-scene[data-workspace-enter='trace']::before { top: 1px; left: 0; width: 90%; margin: 0; }
+  [data-workspace-enter='tide'] { --scene-start: 1; }
+  [data-workspace-enter='tide']::before {
+    --tide-shade: color-mix(in srgb, currentColor 46%, var(--at-ink, #112441));
+    width: min(62vw, 42rem); height: clamp(32px, 3.3vw, 46px); z-index: 1;
+    background:
+      linear-gradient(112deg, transparent 42%, #fff 50%, transparent 58%) no-repeat 0 0 / 50% 100%,
+      linear-gradient(114deg, currentColor 24%, transparent 24% 25%, var(--tide-shade) 25% 53%, transparent 53% 54%, currentColor 54%);
+    mask-image: radial-gradient(ellipse 106% 134% at 0 -66%,
+      #0005 55%, #0001 72%, transparent 73% 79%, #000 80% 81%, transparent 82% 89%, #0007 90% 91%, transparent 92%);
+    animation: atlas-scene-tide var(--scene-time) cubic-bezier(.26,.48,.45,1);
+  }
+  .ap-scene[data-workspace-enter='tide']::before { top: 0; left: 0; width: 100%; height: 26%; margin: 0; }
+}
+html[data-transition='off'] :is([data-workspace-enter],[data-workspace-glide]),
+html[data-transition='off'] [data-workspace-enter]::before { animation: none !important; }
+
+/* The old per-panel and per-row arrivals would also run on first paint, page changes
+   and lazy resolution. Keep interactive popups, feedback and loading states separate. */
+.workspace .wh-heading::before,
+.workspace :is(.wh-name,.wh-index,.wh-heading .at-path,.catalog-identity,.catalog-stage,.catalog-metrics,
+  .catalog-metrics .atlas-count-in,.catalog-layout .atlas-frame,.catalog-row,.catalog-focus,.catalog-empty,
+  .ms-studio .watch-composer,.ms-studio .shop-overview,.ms-studio .content-layout,.ms-sources,
+  .ms-source-sale > i > i,.at-lead > i,.at-lead > b,.ls-sheet,.ls-stream,.ls-empty,
+  .atlas-grid > .atlas-main,.atlas-grid > .atlas-monitor,.atlas-grid > .atlas-aside,.atlas-guide,.os-slip) {
+  animation: none !important;
+}
+
+html[data-skeleton='still'] .ms-skeleton > *,
+html[data-skeleton='still'] .wl-body::after { animation: none !important; }
+html[data-icon-motion='off'] :is(.atlas-glyph,.atlas-icon,.spin,.atlas-charge-loader,.watch-mark svg,.atlas-title-beacon,.toast-icon svg),
+html[data-icon-motion='off'] :is(.atlas-glyph,.atlas-icon,.watch-mark) :is(path,circle) {
+  animation: none !important; transition: none !important;
+}
+
+/* Stop interpolation, not the selected tab, checked knob, focus ring or busy state. */
+html:is([data-motion='off'], [data-button-motion='off']) {
+  & button::before, & button::after, & .ps-switch input::before, & .aep-lock i::before,
+  & :is(button, .ap-swatches button span, .atlas-btn .face, .atlas-charge-rail, .watch-toggle > span,
+    .atlas-more > svg, .at-choice-arrow, .atlas-tick > i, .atlas-switch span, .atlas-switch i,
+    .switch span, .ds-switch span, .ps-switch input, .atlas-catalog-tabs > i, .atlas-catalog-switch > i,
+    .ps-cursor, .os-status-rail > i, .at-choice-track > i, .watch-plane) { transition: none !important; }
+  & .atlas-catalog-pagination button::after, & .atlas-glide-on-hover::after,
+  & .catalog-filter-tags button { animation: none !important; }
+  & :is(.atlas-charge-rail, .atlas-btn .glide) { display: none !important; }
+  & .atlas-charge:enabled:hover { letter-spacing: inherit !important; }
+  & :is(.ap-swatches button span, .atlas-action, .atlas-switch > span > i, .atlas-tick > i,
+    .ms-commands > button, .watch-toggle > span, .pi-button svg, .pdd-close) { scale: none !important; }
+  & .order-studio :is(button, a):active { translate: none !important; }
+  /* Only these controls use transform for press/lift. The rail toggle uses it for layout. */
+  & :is(.atlas-btn, .wh-tools button, .catalog-key, .ms-studio :is(.button, .icon-button),
+    .atlas-catalog-tabs button, .atlas-catalog-switch button, .atlas-catalog-pagination button,
+    .ls-key, .ls-text-key, .ls-picker-key, .pj-button, .pj-pages button, .pj-index-toggle,
+    .order-status-tabs button, .order-row-actions :is(.button, .icon-button), .atlas-log-filter-chip
+  ):is(:hover, :active) { transform: none !important; }
+}
+
+html:is([data-motion='off'],[data-pointer-motion='off']) .at-lead { --lead-x: 28px !important; }
+html:is([data-motion='off'],[data-pointer-motion='off']) .catalog-stage { --orbit-x: 0 !important; --orbit-y: 0 !important; }
+html:is([data-motion='off'],[data-pointer-motion='off']) .pdd-plate { --lens-x: 0 !important; --lens-y: 0 !important; }
+html:is([data-motion='off'],[data-pointer-motion='off']) .asl { --pointer: 0deg !important; --aim: 0deg !important; }
+html:is([data-motion='off'],[data-pointer-motion='off']) :is(.atlas-filament-edge,.atlas-filament-glow,.watch-pilot),
+html:is([data-motion='off'],[data-pointer-motion='off']) .catalog-row::before { display: none !important; }
+
+html[data-motion='off'] { --scene-time: 0ms; }
+html[data-motion='off'], html[data-motion='off'] *, html[data-motion='off'] *::before,
+html[data-motion='off'] *::after, html[data-motion='off'] dialog::backdrop {
+  animation: none !important; transition: none !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { --scene-time: 0ms !important; }
+  *, *::before, *::after, dialog::backdrop {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+  .ap-swatches button span, .ms-commands > button, .watch-toggle > span, .pdd-close { scale: none !important; }
+  :is(.atlas-btn, .wh-tools button, .catalog-key, .ms-studio :is(.button, .icon-button),
+    .order-status-tabs button, .atlas-log-filter-chip):is(:hover, :active) { transform: none !important; }
+  .atlas-charge-rail, .atlas-btn .glide { display: none !important; }
+  .atlas-filament-edge, .atlas-filament-glow, .watch-pilot, .catalog-row::before { display: none !important; }
+}

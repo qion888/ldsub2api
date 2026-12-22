@@ -1,0 +1,24 @@
+/* D06 · 信标透镜 · 2026-12-20 */
+.asl {
+  --asl-ink: var(--ui-text); --asl-dark: color-mix(in srgb, var(--ui-accent) 67%, #102139);
+  display: grid; grid-template-columns: minmax(180px, .6fr) minmax(0, 1fr); align-items: center;
+  min-width: 0; position: relative; color: var(--ui-accent); container: lens / inline-size;
+}
+.asl-plate { width: 100%; height: 155px; display: block; overflow: visible; pointer-events: none; mask-image: linear-gradient(90deg,transparent,#000 13%,#000 87%,transparent); }
+.asl-light,.asl-bearing { transform-box: view-box; transform-origin: 152px 41px; transform: rotate(calc(var(--aim) + var(--pointer, 0deg))); transition: transform .54s cubic-bezier(.18,.82,.25,1); }
+.asl-bearing { transform-origin: 152px 74px; transform: rotate(calc(var(--aim) * 3 + var(--pointer, 0deg))); }
+.asl-readings { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); min-width: 0; }
+.asl-readings button { display: grid; text-align: left; align-content: center; gap: 6px; min-width: 0; position: relative; color: var(--asl-ink); padding: 12px clamp(9px,1.35cqi,22px); background: none; border: 0; border-left: 1px solid var(--ui-border); border-radius: 0; transition: background-color .22s,color .22s; }
+.asl-readings button::before { position: absolute; content: ''; height: 2px; bottom: 0; left: 0; width: 100%; background: var(--ui-accent); transform-origin: left; transform: scaleX(0); transition: transform .35s cubic-bezier(.18,.82,.25,1); }
+.asl-readings button>span { display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 650; }
+.asl-readings button>strong { font: 750 clamp(24px,3.5cqi,38px)/1.06 'Cascadia Mono',Consolas,monospace; letter-spacing: -.06em; }
+.asl-readings button>small { font-size: 11px; color: var(--ui-text-muted); }
+.asl-target { margin-left: auto; opacity: .44; transition: transform .3s, opacity .3s; }
+.asl-readings button:is(:enabled:hover,:focus-visible,[aria-pressed=true]) { color: var(--ui-accent); background: color-mix(in srgb,var(--ui-accent) 6%,transparent); }
+.asl-readings button:is(:enabled:hover,:focus-visible,[aria-pressed=true])::before { transform: scaleX(1); }
+.asl-readings button:is(:hover,:focus-visible) .asl-target { transform: translate(2px,-2px); opacity: 1; }
+.asl-readings button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+@container lens (max-width: 734px) { .asl-readings { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 8px; } .asl-readings button { padding: 5px 10px; gap: 4px; } }
+@container lens (max-width: 475px) { .asl-plate { grid-column: 1 / -1; height: 110px; } .asl-readings { grid-column: 1 / -1; padding-bottom: 10px; } }
+@media(prefers-reduced-motion: reduce) { .asl *, .asl *::before { transition: none !important; } .asl-light, .asl-bearing { transform: none; } }
+.asl > .asl-readings:only-child { grid-column:1/-1; }

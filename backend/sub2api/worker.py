@@ -34,20 +34,18 @@ class Sub2ApiAutomationWorker(threading.Thread):
             return self._run_cycle()
         except Exception as exc:
             previous = self._state_loader()
-            state = {
+            # Preserve every existing field (including revive_* and historical
+            # card-code fields) instead of rewriting the state in card semantics.
+            state = dict(previous)
+            state.update({
                 "last_run": self._now(),
                 "last_error": str(exc)[:500],
                 "last_result": previous.get("last_result"),
-                "pending_card_codes": previous.get("pending_card_codes", []),
-                "retryable_card_codes": previous.get("retryable_card_codes", []),
-                "reclaim_attempts": previous.get("reclaim_attempts", {}),
-                "attempt_limited_card_codes": previous.get("attempt_limited_card_codes", []),
-                "imported_order_nos": previous.get("imported_order_nos", []),
                 "run_history": (
-                    previous.get("run_history", [])
+                    (previous.get("run_history") if isinstance(previous.get("run_history"), list) else [])
                     + [{"run_at": self._now(), "status": "error", "error": str(exc)[:500]}]
                 )[-20:],
-            }
+            })
             self._store_state(state)
             return {"ok": False, "detail": state["last_error"], "state": state}
         finally:
@@ -67,7 +65,7 @@ class Sub2ApiAutomationWorker(threading.Thread):
                     pass
             interval = (
                 min(settings["interval_seconds"], 10)
-                if state["pending_card_codes"]
+                if state.get("pending_card_codes")
                 else settings["interval_seconds"]
             )
             if time.time() - last_run >= interval:

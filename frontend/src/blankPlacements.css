@@ -1,0 +1,36 @@
+/* D17 · 2026-12-21. The plate owns its palette and motion; placements only fit the host. */
+.ms-studio .product-list .empty-state {
+  color: var(--ms-soft);
+  text-align: center;
+  padding-inline: 12px;
+}
+.ms-studio .product-list .empty-state > strong { color: var(--ms-ink); }
+/* The legacy hint rule targets every span, including the two layers of the artwork. */
+.ms-studio .empty-state :is(.atlas-blank, .atlas-blank span) { margin-top: 0; }
+.ms-studio .ms-source-blank { padding-block: 20px; }
+.ms-studio .purchase-items .cart-empty > .atlas-blank { max-width: min(100%, 42cqi); }
+@container monitor (max-width: 400px) {
+  .ms-studio .ms-source-blank { flex-direction: column; gap: 6px; }
+}
+
+.catalog-board .catalog-empty > .atlas-blank { display: block; margin-inline: auto; }
+.qo-shell .qo-empty { grid-template-columns: minmax(0, 1fr); }
+/* Only suppress the old decorative bag immediately following a cart plate. */
+.catalog-receipt .receipt-empty > .atlas-blank + svg.atlas-glyph[aria-hidden="true"] { display: none; }
+
+/* Dialog copy selectors also match span-based artwork in the lazy order chunk. */
+.order-studio :is(.order-detail-loading-state, .order-detail-empty, .order-complaint-loading,
+  .order-history-state, .order-history-empty) > .atlas-blank {
+  max-width: 100%;
+  flex: none;
+  line-height: 0;
+}
+.order-studio .os-blank > [role="alert"] { overflow-wrap: anywhere; }
+
+.auth-boot-state.error > span:not(.atlas-blank) {
+  max-width: min(360px, 100vw - 32px);
+  overflow-wrap: anywhere;
+}
+.workspace-load .wl-error > .atlas-blank { max-width: clamp(56px, 18cqi, 104px); }
+/* Keep the chart error label's accent on the label, not on the illustration. */
+.wl-surface[role="alert"] > .atlas-blank { padding: 0; border: 0; background: none; }

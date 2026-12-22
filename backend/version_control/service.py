@@ -28,6 +28,11 @@ MAX_GITHUB_ARCHIVE_BYTES = 100 * 1024 * 1024
 _GITHUB_SLUG = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 
 
+def _version_tuple(value: str) -> tuple[int, ...] | None:
+    parts = re.findall(r"\d+", str(value or "").lstrip("vV"))
+    return tuple(int(part) for part in parts[:4]) if parts else None
+
+
 def _github_slug(repository_url: str) -> str:
     value = str(repository_url or "").strip()
     if value.startswith("git@github.com:"):
@@ -72,15 +77,15 @@ class RepositoryConfig:
 
     @classmethod
     def from_environment(cls, root: Path) -> "RepositoryConfig":
-        branch = str(os.environ.get("LDXP_UPDATE_BRANCH", DEFAULT_BRANCH)).strip()
+        branch = str(os.environ.get("TIDEMARK_UPDATE_BRANCH", DEFAULT_BRANCH)).strip()
         if not re.fullmatch(r"[A-Za-z0-9._/-]+", branch) or branch.startswith(("-", "/")):
             branch = DEFAULT_BRANCH
-        remote = str(os.environ.get("LDXP_UPDATE_REMOTE", "origin")).strip()
+        remote = str(os.environ.get("TIDEMARK_UPDATE_REMOTE", "origin")).strip()
         if not re.fullmatch(r"[A-Za-z0-9._-]+", remote) or remote.startswith("-"):
             remote = "origin"
         return cls(
             root=Path(root).resolve(),
-            repository_url=str(os.environ.get("LDXP_UPDATE_REPOSITORY", DEFAULT_REPOSITORY_URL)).strip(),
+            repository_url=str(os.environ.get("TIDEMARK_UPDATE_REPOSITORY", DEFAULT_REPOSITORY_URL)).strip(),
             branch=branch,
             remote=remote,
         )
@@ -146,7 +151,7 @@ class VersionControlService:
                 retryable=True,
             ) from exc
         if check and result.returncode != 0:
-            detail = str(result.stderr or result.stdout or "Git 操作失败").strip()[:300]
+            detail = str(result.stderr or result.stdout or "Git 操作失败，请检查网络、代理与 Git 配置后重试").strip()[:300]
             raise VersionControlError(
                 detail,
                 code="git_command_failed",
@@ -348,7 +353,7 @@ class VersionControlService:
             "User-Agent": "LDXPLocalMonitor-VersionUpdater",
             "X-GitHub-Api-Version": "2022-11-28",
         }
-        token = str(os.environ.get("LDXP_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
+        token = str(os.environ.get("TIDEMARK_GITHUB_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
         if token:
             headers["Authorization"] = f"Bearer {token}"
         request = Request(url, headers=headers, method="GET")
@@ -488,16 +493,8 @@ class VersionControlService:
         if state["installation_mode"] == "archive":
             return self._check_archive_updates(state)
         branch = quote(self.config.branch, safe="")
-        self._fetch_remote()
-        remote_commit = self._remote_commit().lower()
-        if not re.fullmatch(r"[0-9a-f]{40}", remote_commit):
-            raise VersionControlError(
-                "GitHub 远端引用不是有效提交",
-                code="git_invalid_remote_commit",
-                status=502,
-                retryable=True,
-            )
-        latest_commit = remote_commit
+        # 2026-12-23 · 以 GitHub API 为主核对版本与最新提交（与 Sub2API 更新一致），
+        # git fetch 只作为可选增强；梯子关闭或 git 代理异常时仍能查看远端版本。
         github_commit = ""
         try:
             latest = self._github_json(f"commits/{branch}")
@@ -505,6 +502,7 @@ class VersionControlService:
                 github_commit = str(latest["sha"]).lower()
         except VersionControlError:
             latest = None
+        release = None
         try:
             release = self._github_json("releases/latest", allow_not_found=True)
         except VersionControlError:
@@ -521,32 +519,64 @@ class VersionControlService:
                 "url": str(release.get("html_url") or "").strip(),
             }
         if not latest_version:
-            latest_version = self._remote_version_file()
-        if not latest_version:
             try:
                 latest_version = self._latest_version_file()
             except VersionControlError:
                 latest_version = ""
         latest_version = latest_version or state["current_version"]
 
-        local_ahead_by, remote_ahead_by = self._commit_distance(
-            state["current_commit"].lower(), remote_commit
-        )
-        if state["current_commit"].lower() == remote_commit:
+        remote_commit = github_commit
+        local_ahead_by = 0
+        remote_ahead_by = 0
+        comparison_source = "github-api"
+        fetch_error = ""
+        try:
+            self._fetch_remote()
+            fetched = self._remote_commit().lower()
+            if re.fullmatch(r"[0-9a-f]{40}", fetched):
+                remote_commit = fetched
+                local_ahead_by, remote_ahead_by = self._commit_distance(
+                    state["current_commit"].lower(), remote_commit
+                )
+                comparison_source = "git-fetch"
+        except VersionControlError as exc:
+            fetch_error = str((exc.payload() or {}).get("detail") or "")
+
+        current_commit = state["current_commit"].lower()
+        if comparison_source == "git-fetch":
+            if current_commit == remote_commit:
+                check_status = "up_to_date"
+                message = "当前已是 GitHub 最新版本"
+            elif remote_ahead_by > 0 and local_ahead_by == 0:
+                check_status = "update_available"
+                message = f"发现 {remote_ahead_by} 个可用更新提交，升级前将自动备份数据"
+            elif local_ahead_by > 0 and remote_ahead_by == 0:
+                check_status = "local_ahead"
+                message = "本地版本领先于 GitHub 主分支"
+            elif local_ahead_by > 0 and remote_ahead_by > 0:
+                check_status = "diverged"
+                message = "本地分支与 GitHub 主分支已分叉，无法自动更新"
+            else:
+                check_status = "comparison_unavailable"
+                message = "发现版本差异，但 GitHub 无法确认快进关系"
+        elif github_commit and github_commit == current_commit:
             check_status = "up_to_date"
-            message = "当前已是 GitHub 最新版本"
-        elif remote_ahead_by > 0 and local_ahead_by == 0:
-            check_status = "update_available"
-            message = f"发现 {remote_ahead_by} 个可用更新提交，升级前将自动备份数据"
-        elif local_ahead_by > 0 and remote_ahead_by == 0:
-            check_status = "local_ahead"
-            message = "本地版本领先于 GitHub 主分支"
-        elif local_ahead_by > 0 and remote_ahead_by > 0:
-            check_status = "diverged"
-            message = "本地分支与 GitHub 主分支已分叉，无法自动更新"
+            message = "当前已是 GitHub 最新版本（GitHub API 核对）"
+        elif latest_version and latest_version.lstrip("vV") != state["current_version"].lstrip("vV"):
+            current_parts = _version_tuple(state["current_version"])
+            latest_parts = _version_tuple(latest_version)
+            if current_parts and latest_parts and current_parts > latest_parts:
+                check_status = "local_ahead"
+                message = f"本地版本 {state['current_version']} 高于 GitHub 最新版本 {latest_version}"
+            else:
+                check_status = "update_available"
+                message = f"GitHub 发现新版本 {latest_version}，升级前将自动备份数据"
+        elif github_commit:
+            check_status = "comparison_unavailable"
+            message = "GitHub 主分支有新提交，恢复 Git 网络后可确认快进关系"
         else:
             check_status = "comparison_unavailable"
-            message = "发现版本差异，但 GitHub 无法确认快进关系"
+            message = "GitHub API 暂时不可用，请检查网络后重试"
 
         update_available = check_status == "update_available"
         return {
@@ -555,15 +585,16 @@ class VersionControlService:
             "status": check_status,
             "message": message,
             "update_available": update_available,
-            "update_ready": bool(update_available and state["can_update"]),
+            "update_ready": bool(update_available and state["can_update"] and comparison_source == "git-fetch"),
             "latest_version": latest_version,
-            "latest_commit": latest_commit,
-            "latest_short_commit": latest_commit[:8],
+            "latest_commit": remote_commit,
+            "latest_short_commit": (remote_commit or "")[:8],
             "ahead_by": remote_ahead_by,
             "behind_by": local_ahead_by,
             "remote_ahead_by": remote_ahead_by,
             "local_ahead_by": local_ahead_by,
-            "comparison_source": "git-fetch",
+            "comparison_source": comparison_source,
+            "fetch_error": fetch_error or None,
             "github_commit": github_commit or None,
             "release": release_info,
             "checked_at": self._now().isoformat(timespec="seconds"),

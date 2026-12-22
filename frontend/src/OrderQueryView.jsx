@@ -1,36 +1,14 @@
+import {usePagerAnchor} from './usePagerAnchor.js';
+import {AtlasCharge} from './AtlasActions.jsx';
+import {AtlasBlank} from './AtlasBlank.jsx';
+import {AtlasSelect} from './AtlasChoice.jsx';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  AlertCircle,
-  ArrowUpRight,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Clipboard,
-  Database,
-  Eye,
-  EyeOff,
-  ExternalLink,
-  FileUp,
-  Image,
-  ImagePlus,
-  KeyRound,
-  Link2,
-  Maximize2,
-  MessageSquareWarning,
-  MessagesSquare,
-  Package,
-  ReceiptText,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  Search,
-  Send,
-  ShieldCheck,
-  Store,
-  Trash2,
-  TriangleAlert,
-  X,
-} from 'lucide-react';
+  AlertCircle, ArrowUpRight, Check, ChevronDown, ChevronLeft, ChevronRight, Clipboard,
+  Eye, EyeOff, Image, ImagePlus, KeyRound, Link2, Maximize2, MessageSquareWarning,
+  MessagesSquare, Package, ReceiptText, RefreshCw, RotateCcw, Save, Search, Send, Settings2,
+  ShieldCheck, Store, Trash2, Upload, X,
+} from './AtlasGlyphs.jsx';
 import {
   COMPLAINT_REASON_OPTIONS,
   ORDER_STATUS_OPTIONS,
@@ -53,9 +31,24 @@ import {
   validateComplaintPayload,
   verificationLabel,
 } from './orderQueryModel.js';
+
+import {AtlasButton, AtlasProvider, Contours, EchoDot, Filament, ScanLine} from './atlas.js';
 import './orderQuery.css';
+import './orderStudio.css';
+
+const ORDER_SEARCH_TIMEOUT_MS = 75_000;
+const MAX_AUTO_WAF_STARTS = 2;
 
 const EMPTY_RESULT = {orders: [], pagination: {page: 1, page_size: 10, total: 0, pages: 1}};
+const ORDER_PAGE_SIZES = [10, 20, 50, 100].map(value => ({value, label: value > 50 ? `${value}（接口上限 50）` : String(value), disabled: value > 50}));
+const PROFILE_STORAGE_OPTIONS = [
+  {value: 'local', label: '本机数据库'},
+  {value: 'browser', label: '浏览器缓存'},
+];
+const COMPLAINT_REASON_CHOICES = [
+  {value: '', label: '请选择投诉类型'},
+  ...COMPLAINT_REASON_OPTIONS.map(reason => ({value: reason, label: reason})),
+];
 const COMPLAINT_ACCEPT = '.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp';
 const COMPLAINT_PHASES = new Set(['loading', 'error', 'edit', 'confirm', 'submitting', 'success']);
 
@@ -105,36 +98,80 @@ function OrderImage({order}) {
   return <img className="order-product-image" src={order.goods_image} alt="" onError={() => setFailed(true)}/>;
 }
 
-function VerificationPanel({busy, verification, captcha, captchaCode, onCaptchaCode, onRefresh, onSubmit, expiresIn, waf, wafBusy, onStartWaf, onCompleteWaf}) {
+// A request in flight is not proof of validation. Keep the last snapshot separate.
+function lookupSignal({busy, wafBusy, waf, error, verification, hasQueried, sessionId}) {
+  if (busy || wafBusy) {
+    const label = busy === 'refresh' ? '正在刷新验证码' : busy === 'manual' ? '正在核对验证码'
+      : busy ? '正在查询订单' : wafBusy === 'start' ? '正在打开验证窗口' : '正在同步订单';
+    return {phase: 'busy', label, hint: '请等待本次请求完成', preparing: busy === 'refresh' || (!busy && wafBusy === 'start')};
+  }
+  if (error) return {phase: 'error', label: '查询未完成', hint: hasQueried ? '下方保留上次查询结果' : '请核对条件后重试'};
+  if (waf?.status === 'required' || waf?.status === 'awaiting_verification') {
+    return {phase: 'waf', label: '等待浏览器验证', hint: waf.status === 'required' ? '请按下方提示继续' : '请在独立窗口完成验证'};
+  }
+  if (verification?.status === 'manual_required') return {phase: 'manual', label: verificationLabel(verification), hint: '请输入下方图片中的验证码'};
+  if (hasQueried && verification?.status === 'verified') return {phase: 'verified', label: verificationLabel(verification), hint: '已收到订单查询结果'};
+  if (hasQueried) return {phase: 'received', label: '已收到查询结果', hint: sessionId ? '未返回验证状态' : '无有效会话，请重新查询'};
+  return {phase: 'idle', label: '等待查询', hint: '提交后自动验证，需要时再手动确认'};
+}
+
+function LookupBar({inputRef, profileTrigger, keywords, pendingKeywords, onChange, savedContact, onSubmit, busy, profileOpen, onToggleProfile}) {
+  const fill = value => {
+    onChange(value);
+    inputRef.current?.focus();
+  };
+  return <div className="os-entry">
+    <div className="os-entry-label">
+      <label htmlFor="order-lookup">联系方式或订单号</label>
+      <button ref={profileTrigger} className="os-text-action" type="button" aria-expanded={profileOpen} aria-controls="order-preferences"
+        onClick={onToggleProfile}><Settings2 size={15}/>购买配置<ChevronDown size={13}/></button>
+    </div>
+    <form className="order-search-form" role="search" aria-label="查找购买订单" onSubmit={onSubmit}>
+      <div className="os-input">
+        <Search size={20}/>
+        <input id="order-lookup" ref={inputRef} value={keywords} onChange={event => onChange(event.target.value)}
+          placeholder="邮箱、手机号、QQ 或订单号" autoComplete="off" spellCheck="false" enterKeyHint="search"
+          onKeyDown={event => {
+            if (event.key !== 'Escape' || event.nativeEvent.isComposing || !keywords) return;
+            event.preventDefault();
+            fill('');
+          }}/>
+        {keywords && <QueryIconButton label="清空输入（Esc）" onClick={() => fill('')}><X size={15}/></QueryIconButton>}
+      </div>
+      <AtlasCharge type="submit" disabled={Boolean(busy) || !keywords.trim()}>
+        {busy === 'search' ? <><RefreshCw className="spin"/>正在查询</> : <><ShieldCheck/>自动验证并查询<kbd aria-hidden="true">Enter</kbd></>}
+      </AtlasCharge>
+    </form>
+    {pendingKeywords ? <button className="os-text-action os-fill" type="button" onClick={() => fill(pendingKeywords)}>
+      <RotateCcw size={14}/><span>恢复已提交条件：<bdi>{pendingKeywords}</bdi></span>
+    </button> : savedContact && savedContact !== keywords.trim() && <button className="os-text-action os-fill" type="button"
+      onClick={() => fill(savedContact)}><RotateCcw size={14}/>填入已保存的联系方式</button>}
+  </div>;
+}
+
+function VerificationPanel({signal, busy, verification, captcha, captchaCode, onCaptchaCode, onRefresh, onSubmit, expiresIn, waf, wafBusy, onStartWaf, onCompleteWaf}) {
   const manualRequired = verification?.status === 'manual_required';
   const attempts = Number(verification?.attempts || 0);
-  const state = busy ? 'busy' : manualRequired ? 'manual' : verification?.status === 'verified' ? 'verified' : 'idle';
-  const stateLabel = busy
-    ? busy === 'refresh' ? '正在刷新验证码' : busy === 'manual' ? '正在核对验证码' : '正在自动识别并查询'
-    : verificationLabel(verification);
   const imageSource = captcha?.image_data_url || captcha?.image_url || '';
-
   const wafPending = waf?.status === 'awaiting_verification';
   const wafRequired = waf?.status === 'required' || wafPending;
-  return <section className={`order-verification ${state} ${wafRequired ? 'waf-required' : ''}`} aria-live="polite">
-    <div className="order-verification-head">
-      <span className="order-verification-icon">{state === 'busy' ? <RefreshCw className="spin" size={18}/> : state === 'verified' ? <Check size={18}/> : state === 'manual' ? <TriangleAlert size={18}/> : <ShieldCheck size={18}/>}</span>
-      <div><span>CAPTCHA SESSION</span><strong>{stateLabel}</strong></div>
-      {attempts > 0 && <em>尝试 {attempts} 次</em>}
+  return <>
+    <div className="os-signal" data-phase={signal.phase} role="status" aria-atomic="true">
+      <Contours/>
+      <div className="os-signal-readout">
+        <EchoDot active={signal.phase === 'busy'}/><strong>{signal.label}</strong>
+        {attempts > 0 && (signal.phase === 'manual' || signal.phase === 'verified') && <small>尝试 {attempts} 次</small>}
+      </div>
+      <span>{signal.hint}</span>
     </div>
-    {!manualRequired ? <div className="order-verification-flow" aria-label="验证码处理流程">
-      <span className={state !== 'idle' ? 'done' : ''}>获取挑战</span>
-      <span className={state === 'verified' ? 'done' : state === 'busy' ? 'active' : ''}>自动识别</span>
-      <span className={state === 'verified' ? 'done' : ''}>官网校验</span>
-      <span className={state === 'verified' ? 'done' : ''}>读取订单</span>
-    </div> : <form className="order-captcha-form" onSubmit={onSubmit}>
+    {manualRequired && <form className="order-captcha-form" onSubmit={onSubmit}>
       <div className="order-captcha-preview">
         {imageSource ? <img src={imageSource} alt="链动小铺验证码"/> : <span><Image size={22}/>验证码图片待刷新</span>}
         <QueryIconButton label="刷新验证码" onClick={onRefresh} disabled={Boolean(busy)}><RefreshCw size={15} className={busy === 'refresh' ? 'spin' : ''}/></QueryIconButton>
       </div>
       <label><span>验证码</span><input value={captchaCode} onChange={event => onCaptchaCode(event.target.value.replace(/[^A-Za-z0-9]/g, '').slice(0, 4))} placeholder="4 位字母或数字" autoComplete="off" spellCheck="false" inputMode="text" pattern="[A-Za-z0-9]{4}" maxLength={4} autoFocus/></label>
       <button className="button primary" type="submit" disabled={Boolean(busy) || !/^[A-Za-z0-9]{4}$/.test(captchaCode)}><ShieldCheck size={15}/>{busy === 'manual' ? '正在验证' : '验证并继续'}</button>
-      <small>{expiresIn ? `当前验证会话约 ${Math.max(1, Math.ceil(Number(expiresIn) / 60))} 分钟内有效` : '自动识别未通过，请确认图片内容'}</small>
+      <small>{expiresIn ? `获取时会话约有 ${Math.max(1, Math.ceil(Number(expiresIn) / 60))} 分钟有效期` : '自动识别未通过，请确认图片内容'}</small>
     </form>}
     {wafRequired && <div className="order-waf-panel" role="status">
       <div className="order-waf-copy"><span className="order-waf-icon"><ShieldCheck size={17}/></span><div><strong>需要完成阿里云 WAF 验证</strong><small>{wafPending ? '独立浏览器已打开，完成滑块后系统会自动检测并同步订单' : (waf?.detail || '订单接口暂时拦截了当前请求')}</small></div></div>
@@ -142,7 +179,7 @@ function VerificationPanel({busy, verification, captcha, captchaCode, onCaptchaC
         {!wafPending ? <button className="button secondary" type="button" onClick={onStartWaf} disabled={Boolean(wafBusy) || Boolean(busy)}><ArrowUpRight size={14}/>{wafBusy === 'start' ? '正在打开浏览器' : '打开浏览器验证'}</button> : <button className="button primary" type="button" onClick={onCompleteWaf} disabled={Boolean(wafBusy) || Boolean(busy)}><ShieldCheck size={14}/>{wafBusy === 'complete' ? '正在同步订单' : '立即检查验证'}</button>}
       </div>
     </div>}
-  </section>;
+  </>;
 }
 
 function SellerAvatar({seller}) {
@@ -154,6 +191,15 @@ function SellerAvatar({seller}) {
 
 function DetailCopyButton({label, value, onCopy}) {
   return <QueryIconButton label={`复制${label}`} onClick={() => onCopy(value, label)} disabled={!value}><Clipboard size={13}/></QueryIconButton>;
+}
+
+function OrderDialogHead({id, title, icon: Icon, closeLabel, onClose, disabled = false, step = null}) {
+  return <div className="modal-head os-dialog-head">
+    <div className="os-dialog-mark"><Icon size={19}/></div>
+    <h2 id={id}>{title}</h2>
+    {step && <span className="os-step" aria-label={`第 ${step} 步，共 2 步`} data-step={step}>{step} / 2</span>}
+    <QueryIconButton label={closeLabel} onClick={onClose} disabled={disabled}><X size={18}/></QueryIconButton>
+  </div>;
 }
 
 function OrderDetailDialog({
@@ -176,7 +222,6 @@ function OrderDetailDialog({
 }) {
   const showingDetail = Boolean(detail);
   const dialogTitle = showingDetail || !passwordRequired ? '订单详情' : '安全密码验证';
-  const dialogKicker = showingDetail || !passwordRequired ? 'ORDER DETAIL' : 'SECURE ORDER';
   const seller = detail?.seller || {};
   const sellerContacts = detail ? [
     {label: '卖家 QQ', value: seller.contact_qq},
@@ -207,14 +252,12 @@ function OrderDetailDialog({
       ref={dialogRef}
       tabIndex={-1}
     >
-      <div className="modal-head order-dialog-head">
-        <div><span>{dialogKicker}</span><h2 id="order-detail-dialog-title">{dialogTitle}</h2></div>
-        <QueryIconButton label="关闭订单详情" onClick={onClose}><X size={17}/></QueryIconButton>
-      </div>
+      <OrderDialogHead id="order-detail-dialog-title" title={dialogTitle} icon={showingDetail || !passwordRequired ? ReceiptText : KeyRound}
+        closeLabel="关闭订单详情" onClose={onClose}/>
 
       {!showingDetail && passwordRequired ? <form className="order-password-form" onSubmit={onSubmit}>
         <div className="order-password-context">
-          <span className="order-password-context-icon"><KeyRound size={20}/></span>
+          <OrderImage order={order}/>
           <div><strong>{order.goods_name}</strong><small>{order.trade_no}</small></div>
           <span className={`order-status ${order.status_tone}`}>{order.status_label}</span>
         </div>
@@ -237,9 +280,9 @@ function OrderDetailDialog({
           />
           <QueryIconButton label={passwordVisible ? '隐藏安全密码' : '显示安全密码'} onClick={onTogglePassword} disabled={busy || sessionExpired}>{passwordVisible ? <EyeOff size={15}/> : <Eye size={15}/>}</QueryIconButton>
         </div>
-        {error && <div className="order-password-error" id="order-password-error" role="alert"><TriangleAlert size={15}/><span>{error}</span></div>}
+        {error && <div className="order-password-error" id="order-password-error" role="alert"><AlertCircle size={15}/><span>{error}</span></div>}
         <div className="order-dialog-foot">
-          <span>{sessionExpired ? <TriangleAlert size={14}/> : <ShieldCheck size={14}/>} {sessionExpired ? '查询验证会话已失效' : '密码仅用于本次订单验证'}</span>
+          <span>{sessionExpired ? <AlertCircle size={14}/> : <ShieldCheck size={14}/>} {sessionExpired ? '查询验证会话已失效' : '密码仅用于本次订单验证'}</span>
           <div>
             <button className="button secondary" type="button" onClick={onClose}>取消</button>
             {sessionExpired
@@ -248,58 +291,59 @@ function OrderDetailDialog({
           </div>
         </div>
       </form> : !showingDetail ? <div className="order-detail-loading-state" aria-live="polite">
-        <div className="order-detail-loading-icon">{busy ? <RefreshCw className="spin" size={22}/> : error ? <AlertCircle size={22}/> : <ReceiptText size={22}/>}</div>
+        {!busy && error ? <AtlasBlank kind={sessionExpired ? 'expired' : 'error'} size={104}/>
+          : <div className="order-detail-loading-icon">{busy ? <RefreshCw className="spin" size={22}/> : <ReceiptText size={22}/>}</div>}
         <strong>{busy ? '正在读取订单详情' : error ? '订单详情读取失败' : '准备读取订单详情'}</strong>
         <span>{error || '正在读取订单金额、状态和交付内容'}</span>
         <div className="order-dialog-foot order-detail-loading-foot">
-          <span>{sessionExpired ? <TriangleAlert size={14}/> : <ShieldCheck size={14}/>} {sessionExpired ? '查询验证会话已失效' : '无需安全密码'}</span>
+          <span>{sessionExpired ? <AlertCircle size={14}/> : <ShieldCheck size={14}/>} {sessionExpired ? '查询验证会话已失效' : '无需安全密码'}</span>
           <div>
             <button className="button secondary" type="button" onClick={onClose}>关闭</button>
             {sessionExpired && <button className="button primary" type="button" onClick={onRequery}><RefreshCw size={15}/>关闭并重新查询</button>}
           </div>
         </div>
       </div> : <>
-        <div className="order-detail-scroll">
+        <div className="order-detail-scroll" role="region" aria-label="订单与交付内容" tabIndex={0}>
           <section className="order-detail-identity">
             <OrderImage order={order}/>
             <div><span>{detail.goods_type_label}</span><strong>{detail.goods_name}</strong><small>{detail.trade_no}</small></div>
             <span className={`order-status ${detail.status_tone}`}>{detail.status_label}</span>
           </section>
 
-          <section className="order-detail-section">
-            <div className="order-detail-section-head"><div><span>ORDER INFORMATION</span><h3>订单信息</h3></div></div>
-            <dl className="order-detail-facts">
-              {detailFacts.map(item => <div key={item.label}><dt>{item.label}</dt><dd><span>{item.value}</span>{item.copy && <DetailCopyButton label={item.label} value={item.value} onCopy={onCopy}/>}</dd></div>)}
-            </dl>
-          </section>
-
-          {hasSeller && <section className="order-detail-section">
-            <div className="order-detail-section-head"><div><span>SELLER</span><h3>卖家信息</h3></div>{seller.shop_url && <a className="icon-button" href={seller.shop_url} target="_blank" rel="noreferrer" aria-label="打开卖家店铺" title="打开卖家店铺"><ExternalLink size={14}/></a>}</div>
-            <div className="order-seller-row"><SellerAvatar seller={seller}/><div><strong>{seller.nickname || '链动小铺卖家'}</strong><small>{sellerContacts.length ? '可通过以下方式联系卖家' : '卖家店铺信息'}</small></div></div>
-            {sellerContacts.length > 0 && <dl className="order-seller-contacts">{sellerContacts.map(item => <div key={item.label}><dt>{item.label}</dt><dd><span>{item.value}</span><DetailCopyButton label={item.label} value={item.value} onCopy={onCopy}/></dd></div>)}</dl>}
-          </section>}
-
-          {(detail.instructions.text || detail.instructions.links.length > 0) && <section className="order-detail-section">
-            <div className="order-detail-section-head"><div><span>INSTRUCTIONS</span><h3>使用说明</h3></div></div>
-            {detail.instructions.text && <p className="order-detail-rich-text">{detail.instructions.text}</p>}
-            {detail.instructions.links.length > 0 && <div className="order-detail-links">{detail.instructions.links.map((link, index) => <a href={link.url} target="_blank" rel="noreferrer" key={`${link.url}-${index}`}><Link2 size={14}/><span>{link.label}</span><ExternalLink size={12}/></a>)}</div>}
-          </section>}
-
           <section className="order-detail-section order-delivery-section">
-            <div className="order-detail-section-head"><div><span>DELIVERY</span><h3>{orderDeliveryKindLabel(delivery.kind)}</h3></div><div className="order-detail-section-actions">
+            <div className="order-detail-section-head"><div><h3>{orderDeliveryKindLabel(delivery.kind)}</h3></div><div className="order-detail-section-actions">
               {delivery.api_status !== null && delivery.api_status !== undefined && <em>接口状态 {delivery.api_status}</em>}
               {delivery.cards?.length > 0 && <button className="button secondary order-copy-all" type="button" onClick={() => onCopy(formatOrderCardsForCopy(delivery.cards), '全部卡密')}><Clipboard size={14}/>复制全部</button>}
             </div></div>
             {delivery.message && <div className="order-delivery-message"><ShieldCheck size={15}/><span>{delivery.message}</span></div>}
             {delivery.cards?.length > 0 && <div className="order-card-list">{delivery.cards.map((card, index) => <div key={`${card}-${index}`}><span>卡密 {index + 1}</span><code>{card}</code><DetailCopyButton label={`卡密 ${index + 1}`} value={card} onCopy={onCopy}/></div>)}</div>}
             {delivery.content && <p className="order-detail-rich-text delivery-content">{delivery.content}</p>}
-            {delivery.links?.length > 0 && <div className="order-detail-links">{delivery.links.map((link, index) => <a href={link.url} target="_blank" rel="noreferrer" key={`${link.url}-${index}`}><Link2 size={14}/><span>{link.label}</span><ExternalLink size={12}/></a>)}</div>}
-            {!hasDelivery && <div className="order-detail-empty"><ReceiptText size={20}/><strong>暂无可展示的交付内容</strong><span>订单详情已读取，但没有返回卡密、正文或资源链接</span></div>}
-            {delivery.truncated && <div className="order-detail-truncated"><TriangleAlert size={14}/><span>交付内容较长，当前仅显示部分结果</span></div>}
+            {delivery.links?.length > 0 && <div className="order-detail-links">{delivery.links.map((link, index) => <a href={link.url} target="_blank" rel="noreferrer" key={`${link.url}-${index}`}><Link2 size={14}/><span>{link.label}</span><ArrowUpRight size={12}/></a>)}</div>}
+            {!hasDelivery && <div className="order-detail-empty"><AtlasBlank kind="document" size={88}/><strong>暂无可展示的交付内容</strong><span>订单详情已读取，但没有返回卡密、正文或资源链接</span></div>}
+            {delivery.truncated && <div className="order-detail-truncated"><AlertCircle size={14}/><span>交付内容较长，当前仅显示部分结果</span></div>}
           </section>
+
+          <section className="order-detail-section">
+            <div className="order-detail-section-head"><div><h3>订单信息</h3></div></div>
+            <dl className="order-detail-facts">
+              {detailFacts.map(item => <div key={item.label}><dt>{item.label}</dt><dd><span>{item.value}</span>{item.copy && <DetailCopyButton label={item.label} value={item.value} onCopy={onCopy}/>}</dd></div>)}
+            </dl>
+          </section>
+
+          {hasSeller && <section className="order-detail-section">
+            <div className="order-detail-section-head"><div><h3>卖家信息</h3></div>{seller.shop_url && <a className="icon-button" href={seller.shop_url} target="_blank" rel="noreferrer" aria-label="打开卖家店铺" title="打开卖家店铺"><ArrowUpRight size={14}/></a>}</div>
+            <div className="order-seller-row"><SellerAvatar seller={seller}/><div><strong>{seller.nickname || '链动小铺卖家'}</strong><small>{sellerContacts.length ? '可通过以下方式联系卖家' : '卖家店铺信息'}</small></div></div>
+            {sellerContacts.length > 0 && <dl className="order-seller-contacts">{sellerContacts.map(item => <div key={item.label}><dt>{item.label}</dt><dd><span>{item.value}</span><DetailCopyButton label={item.label} value={item.value} onCopy={onCopy}/></dd></div>)}</dl>}
+          </section>}
+
+          {(detail.instructions.text || detail.instructions.links.length > 0) && <section className="order-detail-section">
+            <div className="order-detail-section-head"><div><h3>使用说明</h3></div></div>
+            {detail.instructions.text && <p className="order-detail-rich-text">{detail.instructions.text}</p>}
+            {detail.instructions.links.length > 0 && <div className="order-detail-links">{detail.instructions.links.map((link, index) => <a href={link.url} target="_blank" rel="noreferrer" key={`${link.url}-${index}`}><Link2 size={14}/><span>{link.label}</span><ArrowUpRight size={12}/></a>)}</div>}
+          </section>}
         </div>
         <div className="order-dialog-foot order-detail-foot">
-          <span><ShieldCheck size={14}/>安全密码已验证</span>
+          <span><ShieldCheck size={14}/>{passwordRequired ? '安全密码已验证' : '此订单无需安全密码'}</span>
           <button className="button primary" type="button" onClick={onClose}>关闭</button>
         </div>
       </>}
@@ -320,6 +364,7 @@ function ComplaintDropZone({label, hint, multiple = false, disabled = false, inv
   };
   return <label
     className={`order-complaint-drop ${dragging ? 'dragging' : ''} ${disabled ? 'disabled' : ''}`}
+    role="button"
     tabIndex={disabled ? -1 : 0}
     aria-disabled={disabled}
     aria-invalid={invalid}
@@ -346,7 +391,7 @@ function ComplaintUploadItem({item, label, onRetry, onRemove, onPreview}) {
       ? <ComplaintImageButton src={item.previewUrl} alt={`${label}预览`} label={`查看${label}`} onOpen={onPreview}/>
       : <span className="complaint-image-placeholder" aria-hidden="true"><Image size={18}/></span>}
     <div><strong title={item.name}>{label}</strong><span>{item.status === 'uploading' ? '上传中' : item.status === 'done' ? '已上传' : '上传失败'}</span></div>
-    {item.status === 'uploading' && <RefreshCw className="spin" size={15} role="progressbar" aria-label={`${label}正在上传`}/>}
+    {item.status === 'uploading' && <RefreshCw className="spin" size={15} role="progressbar" aria-hidden={false} aria-label={`${label}正在上传`}/>}
     {item.status === 'error' && <QueryIconButton label={`重试上传${label}`} onClick={() => onRetry(item)}><RotateCcw size={14}/></QueryIconButton>}
     <QueryIconButton label={`删除${label}`} onClick={() => onRemove(item)}><Trash2 size={14}/></QueryIconButton>
     {item.error && <small role="alert">{item.error}</small>}
@@ -363,7 +408,7 @@ function readComplaintFile(file) {
 }
 
 function ComplaintDialog({
-  order, draft, errors, error, phase, uploads, snapshot, dialogRef, onChange, onFiles,
+  order, draft, errors, error, phase, uploads, snapshot, dialogRef, covered, onChange, onFiles,
   onRetryUpload, onRemoveUpload, onEditSubmit, onConfirmSubmit, onRetryContext,
   onBack, onClose, onCopyOrder, resultMessage, submissionUnknown, onPreview,
 }) {
@@ -371,33 +416,31 @@ function ComplaintDialog({
   const phaseKnown = COMPLAINT_PHASES.has(phase);
   const title = phase === 'confirm' || submitting ? '确认售后申请' : phase === 'success' ? '售后申请已提交' : '申请售后';
   const uploadBusy = [...uploads.evidence, ...uploads.collect].some(item => item.status === 'uploading');
-  return <div className="modal-backdrop order-complaint-backdrop" onMouseDown={event => event.target === event.currentTarget && !submitting && onClose()}>
+  return <div className="modal-backdrop order-complaint-backdrop" inert={covered} onMouseDown={event => event.target === event.currentTarget && !submitting && onClose()}>
     <div ref={dialogRef} className="checkout-modal order-complaint-modal" role="dialog" aria-modal="true" aria-labelledby="order-complaint-title" tabIndex={-1}>
-      <div className="modal-head order-complaint-head">
-        <div><span>AFTER-SALES REQUEST</span><h2 id="order-complaint-title">{title}</h2></div>
-        <QueryIconButton label="关闭售后弹窗" onClick={onClose} disabled={submitting}><X size={17}/></QueryIconButton>
-      </div>
-
+      <OrderDialogHead id="order-complaint-title" title={title} icon={phase === 'success' ? Check : MessageSquareWarning}
+        closeLabel="关闭售后弹窗" onClose={onClose} disabled={submitting}
+        step={phase === 'edit' ? 1 : phase === 'confirm' || submitting ? 2 : undefined}/>
       <div className="order-complaint-order">
-        <div><span>当前订单</span><strong>{order.goods_name}</strong><small>{order.trade_no}</small></div>
+        <Package size={19}/><div><strong>{order.goods_name}</strong><small>{order.trade_no}</small></div>
         <QueryIconButton label={`复制订单号 ${order.trade_no}`} onClick={() => onCopyOrder(order.trade_no)}><Clipboard size={14}/></QueryIconButton>
       </div>
 
       {(phase === 'loading' || phase === 'error' || !phaseKnown) && <div className={`order-complaint-loading ${phase === 'error' || !phaseKnown ? 'error' : ''}`} data-complaint-phase-focus tabIndex={-1} role={phase === 'loading' ? 'status' : 'alert'} aria-busy={phase === 'loading'}>
-        {phase === 'loading' && <RefreshCw className="spin" size={20}/>} {phase !== 'loading' && <TriangleAlert size={20}/>}<strong>{phase === 'loading' ? '正在读取官方售后状态' : '售后状态暂时无法确认'}</strong><span>{phase === 'loading' ? '确认订单是否仍可申请售后' : '请刷新订单状态后重试'}</span>{error && <small>{error}</small>}{(phase !== 'loading' || error) && <button className="button secondary" type="button" onClick={onRetryContext}><RotateCcw size={15}/>重试</button>}
+        {phase === 'loading' ? <RefreshCw className="spin" size={20}/> : <AtlasBlank kind="error" size={104}/>}
+        <strong>{phase === 'loading' ? '正在读取官方售后状态' : '售后状态暂时无法确认'}</strong><span>{phase === 'loading' ? '确认订单是否仍可申请售后' : '请刷新订单状态后重试'}</span>{error && <small>{error}</small>}{(phase !== 'loading' || error) && <button className="button secondary" type="button" onClick={onRetryContext}><RotateCcw size={15}/>重试</button>}
       </div>}
 
       {phase === 'edit' && <form className="order-complaint-form" onSubmit={onEditSubmit} noValidate>
-        <div className="order-complaint-notice"><ShieldCheck size={17}/><p>官方售后通道已确认，图片会先上传到平台，最终申请将在二次确认后提交。</p></div>
-        {error && <div className="order-complaint-error" role="alert"><TriangleAlert size={15}/><span>{error}</span></div>}
+        <div className="order-complaint-notice"><ShieldCheck size={17}/><p>选择图片后会立即上传到平台。核对并确认后才会提交申请。</p></div>
+        {error && <div className="order-complaint-error" role="alert"><AlertCircle size={15}/><span>{error}</span></div>}
 
         <div className="order-complaint-fields">
           <label className="order-complaint-reason">
             <span>投诉类型</span>
-            <select value={draft.reason} onChange={event => onChange('reason', event.target.value)} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'complaint-reason-error' : undefined} data-complaint-form-focus>
-              <option value="">请选择投诉类型</option>
-              {COMPLAINT_REASON_OPTIONS.map(reason => <option value={reason} key={reason}>{reason}</option>)}
-            </select>
+            <AtlasSelect label="投诉类型" value={draft.reason} options={COMPLAINT_REASON_CHOICES}
+              onChange={value => onChange('reason', value)} data-complaint-form-focus
+              aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'complaint-reason-error' : undefined}/>
             <ComplaintFieldError id="complaint-reason-error" message={errors.reason}/>
           </label>
 
@@ -407,16 +450,16 @@ function ComplaintDialog({
             <ComplaintFieldError id="complaint-contact-error" message={errors.contact}/>
           </label>
 
-          <label className="order-complaint-content">
-            <span>补充说明 <em>{draft.content.length} / 200</em></span>
-            <textarea value={draft.content} onChange={event => onChange('content', event.target.value)} placeholder="请输入补充说明及凭证" maxLength={200} rows={4} aria-invalid={Boolean(errors.content)} aria-describedby={errors.content ? 'complaint-content-error' : undefined}/>
-            <ComplaintFieldError id="complaint-content-error" message={errors.content}/>
-          </label>
-
           <label>
             <span>投诉查询密码</span>
             <input type="password" value={draft.query_pwd} onChange={event => onChange('query_pwd', event.target.value.replace(/[^0-9]/g, '').slice(0, 6))} placeholder="6 位数字" inputMode="numeric" autoComplete="new-password" pattern="[0-9]{6}" maxLength={6} aria-invalid={Boolean(errors.query_pwd)} aria-describedby={errors.query_pwd ? 'complaint-password-error' : undefined}/>
             <ComplaintFieldError id="complaint-password-error" message={errors.query_pwd}/>
+          </label>
+
+          <label className="order-complaint-content">
+            <span>补充说明 <em>{draft.content.length} / 200</em></span>
+            <textarea value={draft.content} onChange={event => onChange('content', event.target.value)} placeholder="请输入补充说明及凭证" maxLength={200} rows={4} aria-invalid={Boolean(errors.content)} aria-describedby={errors.content ? 'complaint-content-error' : undefined}/>
+            <ComplaintFieldError id="complaint-content-error" message={errors.content}/>
           </label>
 
           <fieldset className="order-complaint-images">
@@ -435,14 +478,14 @@ function ComplaintDialog({
         </div>
 
         <div className="modal-foot order-complaint-foot">
-          <span><FileUp size={14}/>{uploadBusy ? '图片正在上传' : '图片经本地服务上传'}</span>
+          <span><Upload size={14}/>{uploadBusy ? '图片正在上传' : '图片经本地服务上传'}</span>
           <div className="modal-foot-actions"><button className="button secondary" type="button" onClick={onClose}>取消</button><button className="button primary" type="submit" disabled={uploadBusy}><ShieldCheck size={15}/><span>核对并继续</span></button></div>
         </div>
       </form>}
 
       {(phase === 'confirm' || submitting) && <div className="order-complaint-confirm" aria-live="polite">
-        <div className="order-complaint-confirm-warning" data-complaint-phase-focus tabIndex={-1}><TriangleAlert size={18}/><div><strong>提交后本订单不能再次申请</strong><span>请确认投诉类型、说明、邮箱和图片无误。</span></div></div>
-        {error && <div className="order-complaint-error" role="alert"><TriangleAlert size={15}/><span>{error}</span>{submissionUnknown && <button className="button secondary" type="button" onClick={onRetryContext}><RotateCcw size={14}/>刷新状态</button>}</div>}
+        <div className="order-complaint-confirm-warning" data-complaint-phase-focus tabIndex={-1}><AlertCircle size={18}/><div><strong>提交后本订单不能再次申请</strong><span>请确认投诉类型、说明、邮箱和图片无误。</span></div></div>
+        {error && <div className="order-complaint-error" role="alert"><AlertCircle size={15}/><span>{error}</span>{submissionUnknown && <button className="button secondary" type="button" onClick={onRetryContext}><RotateCcw size={14}/>刷新状态</button>}</div>}
         <dl className="order-complaint-confirm-facts"><div><dt>投诉类型</dt><dd>{snapshot.reason}</dd></div><div><dt>通知邮箱</dt><dd>{snapshot.contact}</dd></div><div className="wide"><dt>补充说明</dt><dd>{snapshot.content}</dd></div><div><dt>图片凭证</dt><dd>{snapshot.images.length} 张</dd></div><div><dt>退款二维码</dt><dd>{snapshot.collect_image ? '已上传' : '未上传'}</dd></div></dl>
         {(uploads.evidence.length > 0 || uploads.collect.length > 0) && <div className="order-complaint-confirm-images">{[...uploads.evidence, ...uploads.collect].filter(item => item.status === 'done').map(item => <ComplaintImageButton src={item.previewUrl} alt="待提交图片" label="查看待提交图片" onOpen={onPreview} key={item.id}/>)}</div>}
         <div className="modal-foot order-complaint-foot">
@@ -451,7 +494,7 @@ function ComplaintDialog({
         </div>
       </div>}
 
-      {phase === 'success' && <div className="order-complaint-success" aria-live="polite" data-complaint-phase-focus tabIndex={-1}><Check size={24}/><strong>售后申请已提交</strong><span>{resultMessage}</span><button className="button primary" type="button" onClick={onClose}>完成</button></div>}
+      {phase === 'success' && <div className="order-complaint-success" aria-live="polite" data-complaint-phase-focus tabIndex={-1}><Check size={28}/><span>{resultMessage}</span><button className="button primary" type="button" onClick={onClose}>完成</button></div>}
     </div>
   </div>;
 }
@@ -459,6 +502,7 @@ function ComplaintDialog({
 function ComplaintHistoryDialog({
   order,
   history,
+  covered,
   phase,
   password,
   passwordVisible,
@@ -482,42 +526,40 @@ function ComplaintHistoryDialog({
   const waiting = phase === 'loading' || busy;
   const showPassword = phase === 'password';
   const showError = phase === 'error';
-  return <div className="modal-backdrop order-history-backdrop" onMouseDown={event => event.target === event.currentTarget && !waiting && onClose()}>
+  return <div className="modal-backdrop order-history-backdrop" inert={covered} onMouseDown={event => event.target === event.currentTarget && !waiting && onClose()}>
     <div ref={dialogRef} className="checkout-modal order-history-modal" role="dialog" aria-modal="true" aria-labelledby="order-history-title" tabIndex={-1}>
-      <div className="modal-head order-history-head">
-        <div><span>AFTER-SALES HISTORY</span><h2 id="order-history-title">售后记录</h2></div>
-        <QueryIconButton label="关闭售后记录" onClick={onClose} disabled={waiting}><X size={17}/></QueryIconButton>
-      </div>
-
+      <OrderDialogHead id="order-history-title" title="售后记录" icon={MessagesSquare}
+        closeLabel="关闭售后记录" onClose={onClose} disabled={waiting}/>
       <div className="order-history-order">
-        <div><span>当前订单</span><strong>{order?.goods_name || '订单'}</strong><small>{order?.trade_no || history?.trade_no || '--'}</small></div>
+        <Package size={19}/><div><strong>{order?.goods_name || '订单'}</strong><small>{order?.trade_no || history?.trade_no || '--'}</small></div>
         {complaint?.status_label && <span className={`order-status ${complaint.status_tone}`}>{complaint.status_label}</span>}
       </div>
 
       {waiting && <div className="order-history-state" data-history-phase-focus tabIndex={-1} role="status" aria-live="polite" aria-busy="true"><RefreshCw className="spin" size={21}/><strong>正在读取售后记录</strong><span>正在从官方售后通道获取对话和凭证</span></div>}
 
       {showPassword && <form className="order-history-password" onSubmit={onSubmit}>
-        <div className="order-history-state compact" data-history-phase-focus tabIndex={-1}><KeyRound size={21}/><strong>需要订单安全密码</strong><span>该订单的售后记录受安全密码保护</span></div>
-        {error && <div className="order-password-error" role="alert"><TriangleAlert size={15}/><span>{error}</span></div>}
+        <div className="order-history-state compact" id="os-history-hint" data-history-phase-focus tabIndex={-1}><span>请输入订单安全密码以查看售后记录。</span></div>
+        {error && <div className="order-password-error" id="os-history-error" role="alert"><AlertCircle size={15}/><span>{error}</span></div>}
         <label className="order-password-label" htmlFor="order-history-password">安全密码</label>
         <div className={`order-password-control ${error ? 'invalid' : ''}`}>
           <KeyRound size={16}/>
-          <input id="order-history-password" ref={passwordInputRef} type={passwordVisible ? 'text' : 'password'} value={password} onChange={event => onPassword(event.target.value)} autoComplete="off" maxLength={160} aria-invalid={Boolean(error)} disabled={busy}/>
+          <input id="order-history-password" ref={passwordInputRef} type={passwordVisible ? 'text' : 'password'} value={password} onChange={event => onPassword(event.target.value)} autoComplete="off" maxLength={160} aria-invalid={Boolean(error)} aria-describedby={error ? 'os-history-error' : 'os-history-hint'} disabled={busy}/>
           <QueryIconButton label={passwordVisible ? '隐藏安全密码' : '显示安全密码'} onClick={onTogglePassword} disabled={busy}>{passwordVisible ? <EyeOff size={15}/> : <Eye size={15}/>}</QueryIconButton>
         </div>
         <div className="order-history-actions"><button className="button secondary" type="button" onClick={onClose}>取消</button><button className="button primary" type="submit" disabled={busy || !password.trim()}><ShieldCheck size={15}/>{busy ? '正在验证' : '验证并查看'}</button></div>
       </form>}
 
       {showError && <div className="order-history-state error" data-history-phase-focus tabIndex={-1} role="alert">
-        <TriangleAlert size={21}/><strong>{sessionExpired ? '查询会话已失效' : error?.includes('接口') ? '售后记录接口不可用' : '售后记录暂时不可用'}</strong><span>{error || '售后记录读取失败，请重试'}</span>
+        <AtlasBlank kind={sessionExpired ? 'expired' : 'error'} size={104}/>
+        <strong>{sessionExpired ? '查询会话已失效' : error?.includes('接口') ? '售后记录接口不可用' : '售后记录暂时不可用'}</strong><span>{error || '售后记录读取失败，请重试'}</span>
         <div className="order-history-actions">{sessionExpired ? <button className="button primary" type="button" onClick={onRequery}><RefreshCw size={15}/>关闭并重新查询</button> : <button className="button secondary" type="button" onClick={onRetry}><RotateCcw size={15}/>重试</button>}<button className="button secondary" type="button" onClick={onClose}>关闭</button></div>
       </div>}
 
-      {phase === 'ready' && <div className="order-history-scroll">
-        {!complaint && <div className="order-history-empty" data-history-phase-focus tabIndex={-1}><MessagesSquare size={24}/><strong>暂无售后记录</strong><span>该订单当前没有可展示的售后对话或凭证</span></div>}
+      {phase === 'ready' && <div className="order-history-scroll" role="region" aria-label="售后记录内容" data-history-phase-focus tabIndex={0}>
+        {!complaint && <div className="order-history-empty"><AtlasBlank kind="support" size={140}/><strong>暂无售后记录</strong><span>该订单当前没有可展示的售后对话或凭证</span></div>}
         {complaint && <>
           {hasSummary && <section className="order-history-summary">
-            <div className="order-history-section-head"><div><span>REQUEST</span><h3>申请信息</h3></div>{complaint.created_at && <time>{formatOrderDateTime(complaint.created_at)}</time>}</div>
+            <div className="order-history-section-head"><div><h3>申请信息</h3></div>{complaint.created_at && <time>{formatOrderDateTime(complaint.created_at)}</time>}</div>
             <dl className="order-history-facts">
               {complaint.reason && <div><dt>投诉类型</dt><dd>{complaint.reason}</dd></div>}
               {complaint.contact && <div><dt>通知邮箱</dt><dd>{complaint.contact}</dd></div>}
@@ -527,14 +569,12 @@ function ComplaintHistoryDialog({
               {evidence.map((src, index) => <ComplaintImageButton src={src} alt={`售后凭证 ${index + 1}`} label={`查看售后凭证 ${index + 1}`} onOpen={onPreview} key={`${src}-${index}`}/>) }
             </div>}
             <div className="order-history-refund-qr">
-              <div className="order-history-refund-head"><div><span>REFUND QR</span><strong>买家退款二维码</strong></div><em>{complaint.collect_image ? '点击图片查看' : '未上传'}</em></div>
-              {complaint.collect_image
-                ? <ComplaintImageButton src={complaint.collect_image} alt="退款二维码" label="查看退款二维码" onOpen={onPreview} className="collect"/>
-                : <div className="order-history-no-image"><Image size={18}/><span>暂无退款二维码</span></div>}
+              <div className="order-history-refund-head"><div><strong>买家退款二维码</strong></div><em>{complaint.collect_image ? '点击图片查看' : '未上传'}</em></div>
+              {complaint.collect_image && <ComplaintImageButton src={complaint.collect_image} alt="退款二维码" label="查看退款二维码" onOpen={onPreview} className="collect"/>}
             </div>
           </section>}
           <section className="order-history-conversation" aria-live="polite">
-            <div className="order-history-section-head"><div><span>CONVERSATION</span><h3>协商记录</h3></div><span className="order-history-count">{messages.length} 条</span></div>
+            <div className="order-history-section-head"><div><h3>协商记录</h3></div><span className="os-message-count">{messages.length} 条</span></div>
             {messages.length > 0 ? <div className="order-history-messages">{messages.map((message, index) => <article className={`order-history-message ${message.identity || 'unknown'}`} key={`${message.created_at || 'message'}-${index}`}>
               <div className="order-history-message-meta"><strong>{message.identity_label || '协商方'}</strong>{message.created_at && <time>{formatOrderDateTime(message.created_at)}</time>}</div>
               {message.content_type === 'image' ? <ComplaintImageButton src={message.content} alt={`${message.identity_label || '协商方'}发送的图片`} label={`查看${message.identity_label || '协商方'}发送的图片`} onOpen={onPreview} className="message-image"/> : <p>{message.content}</p>}
@@ -548,29 +588,137 @@ function ComplaintHistoryDialog({
   </div>;
 }
 
+// Arrow keys only move the cursor. Switching tabs makes a real request, so commit
+// on click, Enter or Space rather than fetching every intermediate status.
+function OrderStatusRail({value, busy, onChange}) {
+  const [cursor, setCursor] = useState(null);
+  const active = ORDER_STATUS_OPTIONS.findIndex(option => option.value === value);
+  const move = event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || busy) return;
+    const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
+    const index = tabs.indexOf(event.target);
+    const next = {ArrowLeft: (index + tabs.length - 1) % tabs.length, ArrowRight: (index + 1) % tabs.length,
+      Home: 0, End: tabs.length - 1}[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    tabs[next].focus();
+  };
+  return <div className="os-status-rail" role="tablist" aria-label="订单状态" onKeyDown={move}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCursor(null); }}
+    style={{'--os-stops': ORDER_STATUS_OPTIONS.length, '--os-selected': active}}>
+    <i aria-hidden="true"/>
+    {ORDER_STATUS_OPTIONS.map(({value: key, label}) => <button key={key} id={`os-tab-${key}`} type="button" role="tab"
+      aria-controls="os-orders" aria-selected={value === key} tabIndex={(cursor ?? value) === key ? 0 : -1} aria-disabled={busy}
+      onFocus={() => setCursor(key)} onClick={() => { if (!busy) onChange(key); }}>{label}</button>)}
+  </div>;
+}
+
 function OrderRow({order, onCopy, onOpenProtectedDetail, onComplaint, onComplaintHistory}) {
   const complaintAction = complaintActionForOrder(order);
-  return <tr>
-    <td data-label="商品">
-      <div className="order-product-cell"><OrderImage order={order}/><span><strong>{order.goods_name}</strong><small>{formatOrderDateTime(order.created_at)}</small></span></div>
+  return <tr role="row">
+    <td role="cell" className="os-product"><div>
+      <OrderImage order={order}/>
+      <div><strong>{order.goods_name}</strong><small>{order.goods_type_label}
+        {order.need_query_password && <span><KeyRound size={12}/>需安全密码</span>}</small></div>
+    </div></td>
+    <td role="cell" className="os-reference">
+      <div><bdi>{order.trade_no || '--'}</bdi>
+        <QueryIconButton label={`复制订单号 ${order.trade_no}`} onClick={() => onCopy(order.trade_no)} disabled={!order.trade_no}><Clipboard size={14}/></QueryIconButton>
+      </div>
+      <small>{formatOrderDateTime(order.created_at)}</small>
     </td>
-    <td data-label="订单号"><div className="order-number"><strong title={order.trade_no}>{order.trade_no || '--'}</strong><QueryIconButton label={`复制订单号 ${order.trade_no}`} onClick={() => onCopy(order.trade_no)} disabled={!order.trade_no}><Clipboard size={13}/></QueryIconButton></div></td>
-    <td data-label="金额 / 数量"><div className="order-amount"><strong>{formatOrderMoney(order.total_amount)}</strong><small>共 {order.quantity} 件</small></div></td>
-    <td data-label="状态"><span className={`order-status ${order.status_tone}`}>{order.status_label}</span></td>
-    <td data-label="商品类型"><div className="order-type"><strong>{order.goods_type_label}</strong>{order.need_query_password && <small><ShieldCheck size={11}/>权益需安全密码</small>}</div></td>
-    <td data-label="操作"><div className="order-row-actions">
-      {order.detail_url && <a className="icon-button" href={order.detail_url} target="_blank" rel="noreferrer" aria-label="打开官方订单详情" title="打开官方订单详情"><ExternalLink size={14}/></a>}
-      {canOpenProtectedOrderDetail(order) && <button className="button secondary order-result-link order-password-button" type="button" onClick={event => onOpenProtectedDetail(order, event.currentTarget)}><KeyRound size={14}/>安全密码</button>}
-      {canOpenOrderDetail(order) && <button className="button secondary order-result-link order-detail-button" type="button" onClick={event => onOpenProtectedDetail(order, event.currentTarget)}><ReceiptText size={14}/>{order.goods_action_label}</button>}
-      {complaintAction.kind === 'apply' && <button className="button secondary order-complaint-button" type="button" onClick={event => onComplaint(order, event.currentTarget)}><MessageSquareWarning size={14}/>{complaintAction.label}</button>}
-      {complaintAction.kind === 'history' && <button className={`button secondary order-complaint-button history ${complaintAction.status.tone}`} type="button" onClick={event => onComplaintHistory(order, event.currentTarget)}><MessagesSquare size={14}/>{complaintAction.label}</button>}
-      {complaintAction.kind === 'history' && complaintAction.canReapply && <button className="button secondary order-complaint-button" type="button" onClick={event => onComplaint(order, event.currentTarget)}><MessageSquareWarning size={14}/>{complaintAction.reapplyLabel}</button>}
+    <td role="cell" className="os-state">
+      <span className={`order-status ${order.status_tone}`}>{order.status_label}</span>
+      {complaintAction.kind === 'history' && complaintAction.status.key !== 1 && <small>{complaintAction.status.label}</small>}
+    </td>
+    <td role="cell" className="os-amount"><strong>{formatOrderMoney(order.total_amount)}</strong><small>共 {order.quantity} 件</small></td>
+    <td role="cell" className="os-operations"><div className="order-row-actions">
+      {canOpenProtectedOrderDetail(order) && <button className="button secondary order-result-link order-password-button" type="button"
+        aria-label="验证安全密码并查看订单" aria-haspopup="dialog" onClick={event => onOpenProtectedDetail(order, event.currentTarget)}><KeyRound size={14}/>验证查看</button>}
+      {canOpenOrderDetail(order) && <button className="button secondary order-result-link order-detail-button" type="button"
+        aria-haspopup="dialog" onClick={event => onOpenProtectedDetail(order, event.currentTarget)}><ReceiptText size={14}/>{order.goods_action_label}</button>}
+      {complaintAction.kind === 'apply' && <button className="button secondary order-complaint-button" type="button"
+        aria-haspopup="dialog" onClick={event => onComplaint(order, event.currentTarget)}><MessageSquareWarning size={14}/>{complaintAction.label}</button>}
+      {complaintAction.kind === 'history' && <button className={`button secondary order-complaint-button history ${complaintAction.status.tone}`} type="button"
+        aria-haspopup="dialog" onClick={event => onComplaintHistory(order, event.currentTarget)}><MessagesSquare size={14}/>{complaintAction.label}</button>}
+      {complaintAction.kind === 'history' && complaintAction.canReapply && <button className="button secondary order-complaint-button" type="button"
+        aria-haspopup="dialog" onClick={event => onComplaint(order, event.currentTarget)}><MessageSquareWarning size={14}/>{complaintAction.reapplyLabel}</button>}
       {complaintAction.kind === 'status' && <span className={`order-complaint-state ${complaintAction.status.tone}`}>{complaintAction.label}</span>}
+      {order.detail_url && <a className="icon-button" href={order.detail_url} target="_blank" rel="noreferrer" aria-label="打开官方订单详情" title="打开官方订单详情"><ArrowUpRight size={16}/></a>}
     </div></td>
   </tr>;
 }
 
-export default function OrderQueryView({request, notify, initialKeywords = '', checkoutProfile = null, onSaveCheckout = null}) {
+function OrderSummary({summary, keywords, queriedAt, status, past, edited, completeAmount}) {
+  return <div className="os-summary" role="status" aria-label="订单摘要">
+    <div className="os-snapshot">
+      <strong><ReceiptText size={16}/><bdi>{keywords}</bdi></strong>
+      <small>{past ? `上次结果 · ${status} · ` : '查询于 '}{formatOrderDateTime(queriedAt)}</small>
+      {edited && <span>输入已更改，尚未重新查询</span>}
+    </div>
+    <div><small>匹配订单</small><strong>{summary.total}<em>笔</em></strong></div>
+    {summary.pageCount > 0 && <>
+      <div><small>本页订单</small><strong>{summary.pageCount}<em>笔</em></strong></div>
+      <div className="os-page-amount"><small>本页金额</small><strong>{completeAmount ? formatOrderMoney(summary.pageAmount) : '金额不全'}</strong></div>
+    </>}
+  </div>;
+}
+
+function OrderPager({pagination: {page, pages, page_size}, disabled, onChange}) {
+  const {pagerRef, anchorPage} = usePagerAnchor({page, pageSize:page_size, busy:disabled});
+  const go = next => { if (next !== page && !disabled) anchorPage(() => onChange(next)); };
+  const start = Math.max(1, Math.min(page - 1, pages - 2));
+  const nearby = Array.from({length: Math.min(3, pages)}, (_, i) => start + i);
+  return <nav className="os-pager" aria-label="订单分页" ref={pagerRef}>
+    <span aria-live="polite">第 <b>{page}</b> / {pages} 页</span>
+    {(page > 1 || pages > 1) && <div>
+      <QueryIconButton label="上一页" onClick={() => go(page - 1)} disabled={disabled || page <= 1}><ChevronLeft size={16}/></QueryIconButton>
+      {nearby.map(n => <button key={n} className="icon-button" type="button" aria-label={`第 ${n} 页`} aria-current={page === n ? 'page' : undefined}
+        onClick={() => go(n)} disabled={disabled}>{n}</button>)}
+      <QueryIconButton label="下一页" onClick={() => go(page + 1)} disabled={disabled || page >= pages}><ChevronRight size={16}/></QueryIconButton>
+    </div>}
+  </nav>;
+}
+
+function OrderBlank({signal, error, hasQueried, hasInput, filtered, emptyPage, onFocus, onAll, onRetry}) {
+  const waiting = signal.phase === 'busy';
+  const challenge = signal.phase === 'waf' || signal.phase === 'manual';
+  let kind = 'waiting';
+  let title = hasInput ? '核对输入后即可查询' : '订单会显示在这里';
+  let detail = '用购买时预留的联系方式查找多笔订单。只查一笔，输入完整订单号。';
+  if (waiting) {
+    title = signal.preparing ? '正在准备验证' : '正在等待查询结果';
+    detail = signal.preparing ? '完成验证后即可继续查询。' : '结果返回后将在这里显示。';
+  } else if (error) {
+    kind = 'error';
+    title = '未能获取订单';
+    detail = error;
+  } else if (challenge) {
+    kind = 'verification';
+    title = '还差一步验证';
+    detail = '完成上方验证后，订单会显示在这里。';
+  } else if (hasQueried) {
+    kind = filtered && !emptyPage ? 'filter' : 'orders';
+    title = emptyPage ? '本页没有订单' : '没有匹配的订单';
+    detail = emptyPage ? '请切换页码，或刷新当前订单。' : filtered
+      ? '试试查看全部状态，或核对下单时使用的联系方式。' : '请核对购买时预留的联系方式或完整订单号。';
+  }
+  return <div className="os-blank" data-phase={signal.phase}>
+    <Contours/>
+    {waiting ? <div className="os-slip" aria-hidden="true">
+      <div className="os-slip-paper"><ReceiptText size={39}/><i/></div>
+      <div className="os-slip-seal"><RefreshCw size={22} className="spin"/></div>
+    </div> : <AtlasBlank kind={kind} size={164}/>}
+    <div role={error ? 'alert' : 'status'}><h3>{title}</h3><p>{detail}</p></div>
+    {!waiting && !challenge && <div className="os-blank-actions">
+      {error ? <button className="button secondary" type="button" onClick={onRetry}><RotateCcw size={15}/>重试查询</button>
+        : hasQueried && filtered && <button className="button secondary" type="button" onClick={onAll}>查看全部状态</button>}
+      <button className="os-text-action" type="button" onClick={onFocus}><Search size={14}/>{hasInput ? '修改查询条件' : '填写查询条件'}</button>
+    </div>}
+  </div>;
+}
+
+export default function OrderQueryView({request, notify, initialKeywords = '', checkoutProfile = null, onSaveCheckout = null, renderHeading}) {
   const [keywords, setKeywords] = useState(initialKeywords || '');
   const [submittedKeywords, setSubmittedKeywords] = useState('');
   const [activeStatus, setActiveStatus] = useState(999);
@@ -618,7 +766,11 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   const [historyError, setHistoryError] = useState('');
   const [historySessionExpired, setHistorySessionExpired] = useState(false);
   const [imagePreview, setImagePreview] = useState(null);
+  const lookupInput = useRef(null);
+  const profileTrigger = useRef(null);
+  const [profileOpen, setProfileOpen] = useState(false);
   const requestVersion = useRef(0);
+  const orderSearchInFlight = useRef(false);
   const detailRequestVersion = useRef(0);
   const detailAbortController = useRef(null);
   const detailDialogRef = useRef(null);
@@ -642,6 +794,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   const runSearchRef = useRef(null);
   const wafRequestRef = useRef(null);
   const wafAutoStartRef = useRef('');
+  const wafAutoStartAttemptsRef = useRef(0);
   const wafRecoveryAttemptsRef = useRef(0);
   const imagePreviewDialog = useRef(null);
   const imagePreviewTrigger = useRef(null);
@@ -905,7 +1058,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       }
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && (document.activeElement === first || !detailDialogRef.current.contains(document.activeElement))) {
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === detailDialogRef.current || !detailDialogRef.current.contains(document.activeElement))) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (document.activeElement === last || !detailDialogRef.current.contains(document.activeElement))) {
@@ -930,7 +1083,10 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       dialog?.querySelector(selector)?.focus();
     });
     const handleDialogKey = event => {
+      // The preview owns Escape and Tab until it returns focus to its thumbnail.
+      if (imagePreviewDialog.current) return;
       if (event.key === 'Escape') {
+        if (event.defaultPrevented || event.isComposing || event.repeat) return;
         event.preventDefault();
         if (complaintPhase !== 'submitting') closeComplaint();
         return;
@@ -977,7 +1133,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       else dialog?.querySelector('[data-history-phase-focus]')?.focus();
     });
     const handleDialogKey = event => {
-      if (imagePreview) return;
+      if (imagePreviewDialog.current) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (!historyBusy) closeComplaintHistory();
@@ -1005,7 +1161,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       document.body.classList.remove('order-history-open');
       window.removeEventListener('keydown', handleDialogKey);
     };
-  }, [closeComplaintHistory, historyBusy, historyOpen, historyPhase, imagePreview]);
+  }, [closeComplaintHistory, historyBusy, historyOpen, historyPhase]);
 
   useEffect(() => {
     if (historyOpen || !historyTrigger.current) return;
@@ -1021,7 +1177,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     const dialog = imagePreviewDialog.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const focusFrame = window.requestAnimationFrame(() => dialog?.focus());
+    const focusFrame = window.requestAnimationFrame(() => dialog?.querySelector('button')?.focus());
     const handleLightboxKey = event => {
       if (event.key === 'Escape') {
         event.preventDefault();
@@ -1063,7 +1219,14 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     setVerification(response.verification || null);
     setSubmittedKeywords(normalizedKeywords);
     setResult(normalized);
-    resultContext.current = {keywords: normalizedKeywords, status: Number(status), pageSize: Number(pageSize)};
+    // Pagination falls back to the page length; that fallback isn't a reported total.
+    const rawTotal = response.pagination?.total;
+    const total = typeof rawTotal === 'string' && /^\d+$/.test(rawTotal.trim()) ? Number(rawTotal) : rawTotal;
+    resultContext.current = {
+      keywords: normalizedKeywords, status: Number(status), pageSize: Number(pageSize),
+      hasOrderList: Array.isArray(response.orders),
+      hasTotal: Number.isSafeInteger(total) && total >= normalized.orders.length,
+    };
     setCaptcha(null);
     setCaptchaCode('');
     setHasQueried(true);
@@ -1075,19 +1238,20 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     return normalized;
   };
 
-  const sendSearch = async (payload, allowExpiredRetry = true) => {
+  const sendSearch = async (payload, allowExpiredRetry = true, signal = undefined) => {
     try {
       return await request('/order-query/search', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify(payload),
+        signal,
       });
     } catch (requestError) {
       if (allowExpiredRetry && requestError.status === 410 && payload.session_id) {
         const retryPayload = {...payload};
         delete retryPayload.session_id;
         delete retryPayload.captcha_code;
-        return sendSearch(retryPayload, false);
+        return sendSearch(retryPayload, false, signal);
       }
       throw requestError;
     }
@@ -1109,9 +1273,14 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       notify('请输入预留联系方式或订单号', 'error');
       return false;
     }
+    // React state updates are asynchronous, so a double click can otherwise
+    // occupy both backend query slots before `busy` becomes visible.
+    if (orderSearchInFlight.current) return false;
+    orderSearchInFlight.current = true;
     if (!autoRecovery) {
       wafRecoveryAttemptsRef.current = 0;
       wafAutoStartRef.current = '';
+      wafAutoStartAttemptsRef.current = 0;
     }
 
     const version = requestVersion.current + 1;
@@ -1161,8 +1330,10 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     if (manualCode) payload.captcha_code = manualCode;
     if (refreshCaptcha) payload.refresh_captcha = true;
 
+    const searchController = new AbortController();
+    const searchTimeout = window.setTimeout(() => searchController.abort(), ORDER_SEARCH_TIMEOUT_MS);
     try {
-      const response = await sendSearch(payload);
+      const response = await sendSearch(payload, true, searchController.signal);
       if (version !== requestVersion.current) return false;
       setSessionId(String(response.session_id || ''));
       setExpiresIn(Number(response.expires_in || 0));
@@ -1187,6 +1358,12 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     } catch (requestError) {
       if (version !== requestVersion.current) return false;
       clearStaleResult();
+      if (searchController.signal.aborted || requestError?.name === 'AbortError') {
+        const timeoutError = '订单查询响应超时，请稍后重试';
+        setError(timeoutError);
+        notify(timeoutError, 'error');
+        return false;
+      }
       if (requestError.code === 'waf_verification_required' || requestError.payload?.code === 'waf_verification_required') {
         setError('');
         // Preserve the session created before the upstream WAF response so
@@ -1213,6 +1390,8 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       notify(requestError.message || '订单查询失败', 'error');
       return false;
     } finally {
+      window.clearTimeout(searchTimeout);
+      orderSearchInFlight.current = false;
       if (version === requestVersion.current) setBusy('');
     }
   };
@@ -1266,6 +1445,8 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       });
       return true;
     } catch (requestError) {
+      // Do not let the required state reopen a browser after a failed start.
+      wafAutoStartRef.current = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}:failed`;
       if (requestError.status === 410) {
         if (wafRecoveryAttemptsRef.current < 1) {
           wafRecoveryAttemptsRef.current += 1;
@@ -1303,8 +1484,10 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     const requestSpec = wafRequestRef.current;
     if (!requestSpec) return;
     const key = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}`;
-    if (wafAutoStartRef.current === key) return;
+    if (wafAutoStartRef.current === key || wafAutoStartRef.current === `${key}:failed`) return;
+    if (wafAutoStartAttemptsRef.current >= MAX_AUTO_WAF_STARTS) return;
     wafAutoStartRef.current = key;
+    wafAutoStartAttemptsRef.current += 1;
     runOrderWafVerification('start');
   }, [busy, sessionId, submittedKeywords, wafBusy, wafVerification]);
 
@@ -1338,6 +1521,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
         }
       } catch (requestError) {
         if (cancelled) return;
+        wafAutoStartRef.current = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}:failed`;
         if (requestError.status === 410) {
           if (wafRecoveryAttemptsRef.current < 1) {
             wafRecoveryAttemptsRef.current += 1;
@@ -1832,77 +2016,117 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     }
   };
 
-  const emptyMessage = busy && !result.orders.length
-    ? {icon: <RefreshCw className="spin" size={22}/>, title: '正在自动验证并读取订单', detail: '结果返回后会显示在这里'}
-    : error && !result.orders.length
-      ? {icon: <AlertCircle size={22}/>, title: '订单查询未完成', detail: error}
-      : hasQueried
-        ? {icon: <Database size={22}/>, title: '没有查询到订单', detail: '请核对联系方式、订单号或切换订单状态'}
-        : {icon: <ReceiptText size={22}/>, title: '尚未查询订单', detail: '输入购买时预留的联系方式或订单号'};
+  const lookup = lookupSignal({busy, wafBusy, waf: wafVerification, error, verification, hasQueried, sessionId});
+  const updating = lookup.phase === 'busy';
+  const hasRows = result.orders.length > 0;
+  const edited = submittedKeywords !== keywords.trim();
+  const lastStatus = ORDER_STATUS_OPTIONS.find(option => option.value === resultContext.current.status)?.label;
+  const showingPrevious = updating || Boolean(error || wafVerification || manualRequired) || resultContext.current.status !== activeStatus;
+  const retry = () => runSearch({pageValue: result.pagination.page || 1});
+  const focusQuery = () => {
+    lookupInput.current?.focus();
+    lookupInput.current?.select();
+  };
 
-  return <section className="order-query-view">
-    <section className="order-query-console">
-      <div className="order-query-form-panel">
-        <div className="order-section-heading"><div><span>LDXP ORDER LOOKUP</span><h2>链动小铺订单查询</h2><p>使用购买时预留的联系方式或订单号查询</p></div><span className="order-query-badge"><ShieldCheck size={14}/>安全查询</span></div>
-        <form className="order-search-form" onSubmit={submitSearch}>
-          <label><span>联系方式 / 订单号</span><div><Search size={16}/><input value={keywords} onChange={event => setKeywords(event.target.value)} placeholder="邮箱、手机号、QQ 或订单号" autoComplete="off" spellCheck="false"/></div></label>
-          <button className="button primary" type="submit" disabled={Boolean(busy) || !keywords.trim()}><ShieldCheck size={16}/>{busy === 'search' ? '正在查询' : '自动验证并查询'}</button>
-        </form>
-        <form className="order-profile-form" onSubmit={saveProfile}>
-          <div><span>购买配置</span><input value={profileContact} onChange={event => setProfileContact(event.target.value)} placeholder="联系方式" autoComplete="email"/><input type="password" value={profilePassword} onChange={event => setProfilePassword(event.target.value)} placeholder="安全密码（可选）" autoComplete="off"/><select value={profileStorageMode} onChange={event => setProfileStorageMode(event.target.value)}><option value="local">本机数据库</option><option value="browser">浏览器缓存</option></select><button className="button secondary" type="submit" disabled={profileBusy || !profileContact.trim()}><Save size={14}/>{profileBusy ? '正在保存' : '保存配置'}</button></div>
-          <small>保存后可在商品购买页面直接复用</small>
-        </form>
-        {error && <div className="order-query-error"><TriangleAlert size={15}/><span>{error}</span><button type="button" onClick={() => runSearch({pageValue: result.pagination.page || 1})}>重试</button></div>}
-      </div>
-      <VerificationPanel
-        busy={busy}
-        verification={verification}
-        captcha={captcha}
-        captchaCode={captchaCode}
-        onCaptchaCode={setCaptchaCode}
-        onRefresh={() => runSearch({refreshCaptcha: true, quiet: true})}
-        onSubmit={submitManualCaptcha}
-        expiresIn={expiresIn}
-        waf={wafVerification}
-        wafBusy={wafBusy}
-        onStartWaf={() => runOrderWafVerification('start')}
-        onCompleteWaf={() => runOrderWafVerification('complete')}
-      />
-    </section>
+  const covered = Boolean(detailOrder || complaintOpen || historyOpen || imagePreview);
+  const previous = hasQueried && (showingPrevious || edited || resultContext.current.pageSize !== pageSize);
+  const pageCount = hasQueried && resultContext.current.hasOrderList ? summary.pageCount : null;
+  const total = hasQueried && resultContext.current.hasTotal ? summary.total : null;
+  const scope = hasQueried ? lastStatus : ORDER_STATUS_OPTIONS.find(option => option.value === activeStatus)?.label;
+  const incomplete = hasQueried && (pageCount === null || total === null);
+  const pendingVerification = Boolean(wafVerification || manualRequired);
+  const reason = updating ? '更新中' : error ? '查询失败' : pendingVerification ? '待验证' : '条件已改';
+  const signal = {
+    status: !hasQueried ? lookup.label : previous ? `${reason} · 上次结果` : incomplete ? '结果不全' : '查询完成',
+    stamp: hasQueried ? queriedAt?.toISOString() : undefined,
+    tone: updating ? 'neutral' : previous || error || pendingVerification || incomplete ? 'warn' : hasQueried ? 'good' : 'neutral',
+    action: {label: '填写查询', icon: Search, disabled: covered, onClick: () => { if (!covered) lookupInput.current?.focus(); }},
+    readings: [
+      {label: '筛选范围', value: scope ?? null},
+      {label: '匹配总数', value: total},
+      hasQueried ? {label: '本页订单', value: pageCount, accent: true} : {label: '每页条数', value: pageSize, accent: false},
+    ],
+    scale: {label: '本页订单占比', value: pageCount, total, empty: !hasQueried ? '暂无结果' : total === 0 ? '无匹配订单' : '数据不全'},
+  };
 
-    <section className={`order-results-panel ${busy && result.orders.length ? 'updating' : ''}`}>
-      <div className="order-results-head">
-        <div><span>ORDER LIST</span><h2>购买订单</h2><p>{hasQueried ? `${submittedKeywords} · 共 ${result.pagination.total} 笔` : '查询完成后按订单状态查看结果'}</p></div>
-        <div className="order-results-actions">
-          <label><span>每页</span><select value={pageSize} onChange={event => changePageSize(event.target.value)} disabled={!hasQueried || Boolean(busy)}><option value="10">10</option><option value="20">20</option><option value="50">50</option></select></label>
-          <QueryIconButton label="刷新当前订单" onClick={() => runSearch({pageValue: result.pagination.page, quiet: true})} disabled={!submittedKeywords || Boolean(busy)}><RefreshCw size={16} className={busy ? 'spin' : ''}/></QueryIconButton>
+  return <>
+    {renderHeading?.(signal)}
+    <AtlasProvider className="atlas-order-query order-studio" role="region" aria-label="订单工作台">
+    <div className="order-query-view" inert={covered}>
+      <Filament className="os-dock">
+        <LookupBar inputRef={lookupInput} profileTrigger={profileTrigger} keywords={keywords} onChange={setKeywords} savedContact={checkoutProfile?.contact}
+          pendingKeywords={!hasQueried && edited ? submittedKeywords : ''}
+          onSubmit={submitSearch} busy={busy} profileOpen={profileOpen} onToggleProfile={() => setProfileOpen(open => !open)}/>
+        <VerificationPanel
+          signal={lookup}
+          busy={busy}
+          verification={verification}
+          captcha={captcha}
+          captchaCode={captchaCode}
+          onCaptchaCode={setCaptchaCode}
+          onRefresh={() => runSearch({refreshCaptcha: true, quiet: true})}
+          onSubmit={submitManualCaptcha}
+          expiresIn={expiresIn}
+          waf={wafVerification}
+          wafBusy={wafBusy}
+          onStartWaf={() => {
+            wafAutoStartAttemptsRef.current = 0;
+            wafAutoStartRef.current = '';
+            runOrderWafVerification('start');
+          }}
+          onCompleteWaf={() => runOrderWafVerification('complete')}
+        />
+        <div id="order-preferences" hidden={!profileOpen}>
+          {profileOpen && <form className="order-profile-form" aria-label="购买配置" onSubmit={saveProfile}
+            onKeyDown={event => {
+              if (event.key !== 'Escape' || event.defaultPrevented || event.nativeEvent.isComposing || event.repeat) return;
+              event.preventDefault();
+              setProfileOpen(false);
+              profileTrigger.current?.focus();
+            }}>
+            <label>购买联系方式<input autoFocus value={profileContact} onChange={event => setProfileContact(event.target.value)} placeholder="联系方式" autoComplete="email"/></label>
+            <label>安全密码（可选）<input type="password" value={profilePassword} onChange={event => setProfilePassword(event.target.value)} placeholder="安全密码" autoComplete="off"/></label>
+            <label>保存位置<AtlasSelect label="保存位置" value={profileStorageMode} options={PROFILE_STORAGE_OPTIONS}
+              onChange={setProfileStorageMode}/></label>
+            <button className="button secondary" type="submit" disabled={!onSaveCheckout || profileBusy || !profileContact.trim()}>
+              {profileBusy ? <RefreshCw size={15} className="spin"/> : <Save size={15}/>}{profileBusy ? '正在保存' : '保存配置'}
+            </button>
+            <small>保存后可在商品购买页面复用。修改查询条件不会更改购买配置。</small>
+          </form>}
         </div>
-      </div>
+      </Filament>
 
-      <div className="order-status-tabs" role="tablist" aria-label="订单状态">
-        {ORDER_STATUS_OPTIONS.map(option => <button type="button" role="tab" aria-selected={activeStatus === option.value} className={activeStatus === option.value ? 'active' : ''} key={option.value} onClick={() => changeStatus(option.value)} disabled={Boolean(busy)}>{option.label}</button>)}
-      </div>
-
-      {hasQueried && <div className="order-summary-strip">
-        <div><span>订单总数</span><strong>{summary.total}</strong></div>
-        <div><span>当前页</span><strong>{summary.pageCount}</strong></div>
-        <div><span>本页金额</span><strong>{formatOrderMoney(summary.pageAmount)}</strong></div>
-        <div><span>验证状态</span><strong>{verificationLabel(verification)}</strong><small>{queriedAt ? formatOrderDateTime(queriedAt) : '--'}</small></div>
-      </div>}
-
-      <div className="order-table-wrap">
-        <table className="order-query-table">
-          <thead><tr><th>商品 / 下单时间</th><th>订单号</th><th>金额 / 数量</th><th>状态</th><th>商品类型</th><th>操作</th></tr></thead>
-          <tbody>{result.orders.length ? result.orders.map((order, index) => <OrderRow order={order} onCopy={copyOrderNumber} onOpenProtectedDetail={openProtectedOrderDetail} onComplaint={openComplaint} onComplaintHistory={openComplaintHistory} key={order.trade_no || `${order.goods_key}-${index}`}/>) : <tr className="order-empty-row"><td colSpan="6"><div className="order-empty-state">{emptyMessage.icon}<strong>{emptyMessage.title}</strong><span>{emptyMessage.detail}</span></div></td></tr>}</tbody>
-        </table>
-      </div>
-
-      <div className="order-pagination">
-        <span>第 {result.pagination.page} / {result.pagination.pages} 页 · 共 {result.pagination.total} 笔</span>
-        <div><QueryIconButton label="上一页" onClick={() => changePage(Math.max(1, result.pagination.page - 1))} disabled={Boolean(busy) || result.pagination.page <= 1}><ChevronLeft size={16}/></QueryIconButton><QueryIconButton label="下一页" onClick={() => changePage(Math.min(result.pagination.pages, result.pagination.page + 1))} disabled={Boolean(busy) || result.pagination.page >= result.pagination.pages}><ChevronRight size={16}/></QueryIconButton></div>
-      </div>
-      {busy && result.orders.length > 0 && <div className="order-update-indicator"><RefreshCw className="spin" size={14}/>正在更新订单</div>}
-    </section>
+      <section className="os-ledger" aria-label="购买订单" tabIndex={-1}>
+        <div className="os-toolbar">
+          <OrderStatusRail value={activeStatus} busy={Boolean(busy)} onChange={changeStatus}/>
+          {submittedKeywords ? <div className="os-results-tools">
+            {hasQueried && <label>每页<AtlasSelect label="每页条数" value={pageSize} options={ORDER_PAGE_SIZES}
+              onChange={changePageSize} disabled={Boolean(busy)}/></label>}
+            <QueryIconButton label="刷新当前订单" onClick={() => runSearch({pageValue: result.pagination.page, quiet: true})}
+              disabled={!submittedKeywords || Boolean(busy)}><RefreshCw size={16} className={busy ? 'spin' : ''}/></QueryIconButton>
+          </div> : <small>可先选择订单状态</small>}
+        </div>
+        <div id="os-orders" role="tabpanel" aria-labelledby={`os-tab-${activeStatus}`} aria-busy={updating}>
+          {hasQueried && <OrderSummary summary={summary} keywords={submittedKeywords} queriedAt={queriedAt}
+            status={lastStatus} past={showingPrevious} edited={edited}
+            completeAmount={result.orders.every(({total_amount: amount}) => amount != null && amount !== '' && Number.isFinite(Number(amount)))}/>}
+          {error && hasRows && <div className="os-error" role="alert"><AlertCircle size={17}/><span>{error}</span>
+            <button type="button" className="os-text-action" onClick={retry} disabled={Boolean(busy)}><RotateCcw size={14}/>重试</button>
+          </div>}
+          {updating && <div className="os-updating" aria-hidden="true"><ScanLine/></div>}
+          {hasRows ? <table className="os-table" role="table" aria-label="订单列表">
+            <thead role="rowgroup"><tr role="row">
+              {['商品 / 类型', '订单号 / 下单时间', '状态', '金额 / 数量', '操作'].map(text => <th role="columnheader" scope="col" key={text}>{text}</th>)}
+            </tr></thead>
+            <tbody role="rowgroup">{result.orders.map((order, index) => <OrderRow key={order.trade_no || `${order.goods_key}-${index}`}
+              order={order} onCopy={copyOrderNumber} onOpenProtectedDetail={openProtectedOrderDetail}
+              onComplaint={openComplaint} onComplaintHistory={openComplaintHistory}/>)}</tbody>
+          </table> : <OrderBlank signal={lookup} error={error} hasQueried={hasQueried} hasInput={Boolean(keywords.trim())}
+            filtered={activeStatus !== 999} emptyPage={result.pagination.total > 0} onAll={() => changeStatus(999)} onFocus={focusQuery} onRetry={retry}/>}
+          {(hasRows || result.pagination.pages > 1 || result.pagination.page > 1) && <OrderPager pagination={result.pagination} disabled={Boolean(busy)} onChange={changePage}/>}
+        </div>
+      </section>
+    </div>
     {detailOrder && <OrderDetailDialog
       order={detailOrder}
       detail={orderDetail}
@@ -1926,6 +2150,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     />}
     {complaintOpen && <ComplaintDialog
       order={complaintOrder}
+      covered={Boolean(imagePreview)}
       draft={complaintDraft}
       errors={complaintErrors}
       error={complaintError}
@@ -1943,12 +2168,13 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       onConfirmSubmit={confirmComplaintSubmit}
       onRetryContext={retryComplaintContext}
       onBack={() => { setComplaintPhase('edit'); setComplaintError(''); }}
-       onClose={closeComplaint}
-       onCopyOrder={copyOrderNumber}
-       onPreview={openImagePreview}
-     />}
+      onClose={closeComplaint}
+      onCopyOrder={copyOrderNumber}
+      onPreview={openImagePreview}
+    />}
     {historyOpen && <ComplaintHistoryDialog
       order={historyOrder}
+      covered={Boolean(imagePreview)}
       history={historyData}
       phase={historyPhase}
       password={historyPassword}
@@ -1971,9 +2197,12 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     />}
     {imagePreview && <div className="modal-backdrop order-image-preview-backdrop" onMouseDown={event => event.target === event.currentTarget && closeImagePreview()}>
       <div ref={imagePreviewDialog} className="order-image-preview-dialog" role="dialog" aria-modal="true" aria-label="图片预览" tabIndex={-1}>
-        <QueryIconButton label="关闭图片预览" onClick={closeImagePreview}><X size={17}/></QueryIconButton>
+        <div className="os-preview-head"><span><Image size={17}/>{imagePreview.alt}</span>
+          <QueryIconButton label="关闭图片预览" onClick={closeImagePreview}><X size={17}/></QueryIconButton>
+        </div>
         <img src={imagePreview.src} alt={imagePreview.alt}/>
       </div>
     </div>}
-   </section>;
+    </AtlasProvider>
+  </>;
 }

@@ -1,0 +1,508 @@
+/* Detail shares the catalog's ink, paper and registration marks. The shell owns
+   the viewport; only the four sections between its two rails can scroll. */
+.product-detail-drawer.pdd-drawer {
+  inset: 0 0 0 auto;
+  width: min(1032px, 95vw);
+  height: 100dvh;
+  max-width: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  border-left: 1px solid var(--ui-border);
+  box-shadow: -20px 0 80px #0615292e;
+  transition: transform .36s cubic-bezier(.18,.82,.25,1), visibility 0s linear .36s;
+}
+.product-detail-drawer.pdd-drawer.open { visibility:visible; transition-delay:0s; }
+.pdd-scrim { overflow: hidden; touch-action: none; overscroll-behavior: none; }
+.pdd-drawer > .atlas.pdd-shell {
+  container: pdd / inline-size;
+  display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  --ink: #111c2c;
+  --muted: #536478;
+  --soft: #65778b;
+  --line: #152f4d30;
+  --line2: #1632511a;
+  --surface: #fff;
+  --solid: #f5f8fb;
+  --accent: var(--ui-accent, #f44d1b);
+  --hot: color-mix(in srgb, var(--accent) 83%, #111c2c);
+  --right: #067c64;
+  --wash: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  --ink-accent: color-mix(in srgb, var(--accent) 70%, var(--ink));
+  --navy: #111c2c;
+  --signal: var(--accent);
+  --pad: clamp(14px, 3.2cqw, 34px);
+  --space: clamp(20px, 2.6cqw, 28px);
+  --history-price: var(--accent);
+  --history-reference: var(--soft);
+  min-width: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  background: var(--surface);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .pdd-drawer > .atlas.pdd-shell {
+  --ink: #edf4ff;
+  --muted: #b6c5d8;
+  --soft: #9aaec6;
+  --line: #b8d8ff38;
+  --line2: #b8d8ff20;
+  --surface: #101b2a;
+  --solid: #152335;
+  --navy: #253d59;
+  --accent: color-mix(in srgb, var(--ui-accent, #f44d1b) 68%, white);
+  --right: #45d2ae;
+  --ui-surface: var(--surface);
+  --ui-border: var(--line);
+  --ui-border-soft: var(--line2);
+  --ui-text-muted: var(--muted);
+  --ui-text-faint: var(--soft);
+}
+.pdd-shell :where(h2, h3, h4, p, figure, dl, dd) { margin: 0; }
+.pdd-shell :where(button, a) { -webkit-tap-highlight-color: transparent; }
+.pdd-shell :where(button, a, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.pdd-shell :where(dt, small) { font-size: 12px; color: var(--muted); }
+.pdd-shell :where([data-direction="-1"]) { color: var(--right); }
+.pdd-shell :where([data-direction="1"]) { color: var(--ui-danger); }
+.pdd-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+  overflow: hidden auto;
+  scrollbar-color: var(--line) transparent;
+}
+.pdd-scroll > section { position: relative; min-width: 0; padding: var(--space) var(--pad); }
+.pdd-scroll > section:focus-visible { outline: none; box-shadow: inset 3px 0 var(--accent); }
+.pdd-empty, .pdd-wait {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  font-size: 12px; color: var(--muted);
+}
+.pdd-empty { flex: 1; flex-direction: column; }
+.pdd-empty strong { font-size: 18px; color: var(--ink); }
+.pdd-wait { min-height: 125px; background: var(--solid); }
+
+/* The moving plane indicates the current chapter. A second, hairline cue
+   previews the destination without moving either the current mark or the page. */
+.pdd-head {
+  position: relative; z-index: 3; flex: none;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
+  column-gap: clamp(18px, 4.5cqw, 48px);
+  padding: env(safe-area-inset-top) var(--pad) 0;
+  background: var(--surface); border-bottom: 1px solid var(--line);
+}
+.pdd-heading, .pdd-close, .pdd-byline, .pdd-byline span, .pdd-stock, .pdd-stock strong,
+.pdd-section-title, .pdd-benefits h4, .pdd-source-link { display: flex; align-items: center; }
+.pdd-heading { gap: 11px; min-height: 62px; }
+.pdd-heading .atlas-kicker { font-family: inherit; gap: 9px; letter-spacing: 0; }
+.pdd-heading h2 { font-size: 20px; line-height: 1.25; font-weight: 850; color: var(--ink); white-space: nowrap; }
+.pdd-heading .atlas-idx-badge { color: var(--muted); border-color: var(--line); font-size: 11px; }
+.pdd-close {
+  grid-column: -2; justify-self: end; justify-content: center; gap: 7px;
+  min-height: 38px; min-width: 38px; padding: 0 8px; border: 0;
+  color: var(--ink); background: transparent; clip-path: var(--clip); transition: background .2s, color .2s;
+}
+.pdd-close span { font: 600 13px/1.4 var(--atlas-face); white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .pdd-close:has(span) svg { transition: translate .2s var(--at-ease); }
+  .pdd-close:has(span):is(:hover,:focus-visible) svg { translate: -3px 0; }
+}
+.pdd-close kbd { font: 600 11px var(--mono); opacity: .75; }
+.pdd-close:is(:hover, :focus-visible) { color: #fff; background: var(--navy); }
+.pdd-close:active { scale: .95; }
+.pdd-nav {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: relative; align-self: stretch; isolation: isolate;
+}
+.pdd-nav::before {
+  content: ''; position: absolute; inset: auto auto -1px 0; z-index: -1; width: 25%; height: 88%;
+  transform: translateX(calc(100% * var(--chapter))); transition: transform .38s var(--ease);
+  background: linear-gradient(transparent, var(--wash)); border-bottom: 2px solid var(--accent);
+}
+.pdd-nav a {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 42px; color: var(--muted); font-size: 13px; font-weight: 650; text-decoration: none;
+  white-space: nowrap; transition: color .18s;
+}
+.pdd-nav a b { color: var(--soft); font: 600 11px var(--mono); }
+.pdd-nav a::after {
+  content: ''; position: absolute; bottom: -3px; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--muted); box-shadow: 0 0 0 3px var(--surface);
+  transition: scale .32s var(--spring), background .2s;
+}
+.pdd-nav a[aria-current] { color: var(--ink); font-weight: 800; }
+.pdd-nav a[aria-current] b, .pdd-nav a:is(:hover, :focus-visible) { color: var(--ink-accent); }
+.pdd-nav a[aria-current]::after { scale: 1.4; background: var(--accent); box-shadow: 0 0 0 2px var(--wash); }
+.pdd-nav a:is(:hover, :focus-visible)::after { background: var(--accent); }
+.pdd-peek {
+  position: absolute; z-index: 1; top: calc(100% + 11px); left: 50%; translate: -50% -5px;
+  width: max-content; max-width: min(62cqw, 245px); padding: 8px 13px;
+  background: #14243a; color: #fff; border-left: 2px solid var(--accent);
+  font-size: 12px; line-height: 1.5; font-weight: 550; white-space: normal;
+  box-shadow: 0 7px 24px #03102226; visibility: hidden; opacity: 0; pointer-events: none;
+  transition: opacity .2s, translate .24s var(--ease), visibility .2s;
+}
+.pdd-nav a:focus-visible .pdd-peek { opacity: 1; visibility: visible; translate: -50% 0; }
+@media (hover: hover) {
+  .pdd-nav a:hover .pdd-peek { opacity: 1; visibility: visible; translate: -50% 0; transition-delay: .18s; }
+}
+
+/* 01 / The image stays uncropped. The field, optical frame and bitmap move
+   on three different planes, in a range of only a few CSS pixels. */
+.pdd-scroll > .pdd-overview { border-bottom: 1px solid var(--line); }
+.pdd-feature {
+  --capture: min(21.8cqw, 222px);
+  display: grid; grid-template-columns: 33% minmax(0, 1fr);
+  grid-template-areas: 'plate identity' 'plate offer' 'plate comparison';
+  gap: 14px clamp(22px, 3.7cqw, 40px); align-items: center;
+}
+.pdd-plate {
+  --lens-x: 0; --lens-y: 0;
+  grid-area: plate; position: relative; isolation: isolate; overflow: hidden;
+  height: calc(var(--capture) + 70px); perspective: 840px;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+  background:
+    linear-gradient(var(--line2),var(--line2)) center / 1px 100% no-repeat,
+    linear-gradient(var(--line2),var(--line2)) center / 100% 1px no-repeat,
+    radial-gradient(var(--line) .75px, transparent 1px) center / 13px 13px,
+    linear-gradient(132deg, var(--solid) 12%, var(--wash) 95%);
+}
+.pdd-plate::before, .pdd-plate::after { content: ''; position: absolute; color: var(--soft); opacity: .55; }
+.pdd-plate::before {
+  inset: 8px 14% auto; height: 5px;
+  background: repeating-linear-gradient(90deg, currentColor 0 1px, transparent 1px 9px);
+  mask-image: linear-gradient(90deg, transparent, black, transparent);
+}
+.pdd-plate::after {
+  inset: 12% 8px 12% auto; width: 5px;
+  background: repeating-linear-gradient(0deg, currentColor 0 1px, transparent 1px 9px);
+  mask-image: linear-gradient(0deg, transparent, black, transparent);
+}
+.pdd-plate .atlas-contours { color: var(--ink-accent); opacity: .12; translate: calc(var(--lens-x) * -5px) calc(var(--lens-y) * -5px); transition: translate .5s var(--ease); }
+.pdd-plate .product-image.large, .pdd-register {
+  position: absolute; inset: 0; margin: auto; pointer-events: none;
+  width: var(--capture); height: var(--capture);
+  transition: transform .35s var(--ease), box-shadow .35s var(--ease);
+}
+.pdd-plate .product-image.large {
+  object-fit: contain; border: 0; border-radius: 1px; background: var(--surface);
+  box-shadow: 0 10px 24px -9px #081c3852, 0 0 0 1px var(--line2);
+  transform: translate(calc(var(--lens-x) * 4px), calc(var(--lens-y) * 4px)) rotateY(calc(var(--lens-x) * 4deg)) rotateX(calc(var(--lens-y) * -4deg));
+}
+.pdd-plate .product-image.fallback { color: var(--soft); box-shadow: none; background: transparent; }
+.pdd-plate .fallback svg { width: 32%; height: 32%; stroke-width: 1; }
+.pdd-plate figcaption { position: absolute; inset: 72% 0 auto; text-align: center; font-size: 12px; color: var(--muted); }
+.pdd-register {
+  width: calc(var(--capture) + 18px); height: calc(var(--capture) + 18px);
+  transform: translate(calc(var(--lens-x) * 1.5px), calc(var(--lens-y) * 1.5px));
+}
+.pdd-register i {
+  position: absolute; width: 14px; height: 14px; border: solid var(--accent);
+  transition: width .28s var(--ease), height .28s var(--ease), border-color .24s;
+}
+.pdd-register i:nth-child(1) { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.pdd-register i:nth-child(2) { top: 0; right: 0; border-width: 1px 1px 0 0; border-color: var(--muted); }
+.pdd-register i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 1px 1px; border-color: var(--muted); }
+.pdd-register i:nth-child(4) { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+.pdd-register span {
+  position: absolute; padding: 2px 6px; background: var(--solid); color: var(--muted);
+  font: 600 10px/1.1 var(--mono); letter-spacing: .06em; white-space: nowrap;
+}
+.pdd-x { left: 50%; bottom: -20px; translate: -50% 0; }
+.pdd-y { left: -11px; top: 50%; transform: translate(-50%, -50%) rotate(-90deg); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .pdd-plate:hover .pdd-register i { width: 22px; height: 22px; border-color: var(--accent); }
+  .pdd-plate:hover img.product-image { box-shadow: 0 15px 32px -8px #081c3859; }
+}
+.pdd-identity { grid-area: identity; align-self: end; }
+.pdd-byline { gap: 5px 17px; flex-wrap: wrap; color: var(--muted); font-size: 12px; }
+.pdd-byline span { gap: 6px; min-width: 0; }
+.pdd-byline svg { flex: none; }
+.pdd-byline span:first-child { color: var(--ink-accent); font-weight: 700; }
+.pdd-identity h3 {
+  font-size: clamp(23px, 3.1cqw, 32px); font-weight: 850; line-height: 1.32;
+  letter-spacing: -.025em; margin-top: 8px; text-wrap: pretty;
+}
+.pdd-offer { grid-area: offer; display: flex; gap: 10px 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.pdd-quote { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; }
+.pdd-quote > span:first-child { flex: 0 0 100%; font-size: 12px; color: var(--muted); }
+.pdd-quote strong {
+  color: var(--ink); font: 800 clamp(38px, 5.7cqw, 60px)/1.1 var(--mono); letter-spacing: -.065em;
+}
+.pdd-quote strong small { font-size: .54em; color: var(--ink); letter-spacing: -.055em; }
+.pdd-quote strong small:first-child { margin-right: .17em; color: var(--accent); }
+.pdd-delta { font: 650 12px var(--mono); }
+.pdd-stock { gap: 10px; padding-top: 14px; font-size: 12px; color: var(--muted); }
+.pdd-stock[data-stock="out"] { --right: var(--ui-warning); }
+.pdd-stock:is([data-stock="off"], [data-stock="unknown"]) { --right: var(--muted); }
+.pdd-stock strong { gap: 7px; padding: 6px 10px; color: var(--right); background: color-mix(in srgb, var(--right) 9%, var(--surface)); clip-path: var(--clip); }
+.pdd-comparison { grid-area: comparison; align-self: start; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); border-top: 1px solid var(--line); }
+.pdd-comparison > div { position: relative; padding: 13px 8px 0 0; }
+.pdd-comparison > div::before {
+  content: ''; position: absolute; top: -3px; left: 0; width: 5px; height: 5px;
+  background: var(--soft); border-radius: 50%; box-shadow: 0 0 0 3px var(--surface); transition: scale .24s var(--spring), background .2s;
+}
+.pdd-comparison > div:hover::before { scale: 1.45; background: var(--accent); }
+.pdd-comparison dd, .pdd-extremes dd { margin-top: 3px; font: 700 clamp(16px, 2cqw, 21px)/1.35 var(--mono); letter-spacing: -.025em; }
+.pdd-comparison small { display: block; margin-top: 3px; font-size: 11px; color: var(--soft); }
+.pdd-error {
+  display: flex; align-items: flex-start; gap: 9px; padding: 11px 13px; margin-top: 16px;
+  border-left: 2px solid var(--ui-danger); color: var(--ui-danger); background: color-mix(in srgb, currentColor 7%, var(--surface));
+  font-size: 12px; line-height: 1.65;
+}
+.pdd-error svg { flex: none; margin-top: 1px; }
+.pdd-error strong { margin-right: 10px; }
+.pdd-error small { display: block; margin-top: 3px; }
+.pdd-rules, .pdd-extremes { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+.pdd-rules { margin-top: var(--space); padding-block: 16px; border-block: 1px solid var(--line2); }
+.pdd-rules > div, .pdd-extremes > div { padding-inline: clamp(12px, 2cqw, 22px); border-left: 1px solid var(--line); }
+.pdd-rules > div:first-child, .pdd-extremes > div:first-child { padding-left: 0; border: 0; }
+.pdd-rules > div:last-child, .pdd-extremes > div:last-child { padding-right: 0; }
+.pdd-rules dd { margin-top: 3px; font-size: 14px; font-weight: 680; }
+.pdd-rules > div:last-child dd { font-family: var(--mono); font-size: 13px; line-height: 21px; }
+.pdd-benefits {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px;
+  margin-top: 16px; padding: 16px 18px; background: linear-gradient(113deg, var(--wash), var(--solid) 52%);
+  clip-path: var(--clip);
+}
+.pdd-benefits h4 { gap: 6px; font-size: 14px; font-weight: 760; }
+.pdd-benefits h4 svg { color: var(--accent); }
+.pdd-benefits small { display: block; color: var(--soft); font-size: 11px; margin-top: 4px; }
+.pdd-benefits dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 164px), 1fr)); row-gap: 16px; }
+.pdd-benefits dl > div { border-left: 1px dashed var(--line); padding-inline: 16px 10px; }
+.pdd-benefits dt { color: var(--ink); font-size: 13px; font-weight: 720; }
+.pdd-benefits [data-tone="promotion"] dt { color: var(--ink-accent); }
+.pdd-benefits :is([data-tone="success"], [data-tone="offer"]) dt { color: var(--right); }
+.pdd-benefits dd { color: var(--muted); font-size: 12px; margin-top: 4px; line-height: 1.55; }
+
+/* 02 / Success is a ratio of the current page, independent of the trend. */
+.pdd-monitor, .pdd-info {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--pad);
+}
+.pdd-source, .pdd-info > div + div { border-left: 1px solid var(--line); padding-left: var(--pad); }
+.pdd-section-title { gap: 10px; margin-bottom: 17px; }
+.pdd-section-title b { color: var(--ink-accent); font: 650 12px var(--mono); letter-spacing: .04em; }
+.pdd-section-title h3 { flex: none; color: var(--ink); font-weight: 800; font-size: 17px; letter-spacing: .01em; }
+.pdd-section-title i { position: relative; flex: 1; height: 1px; background: var(--line2); }
+.pdd-section-title i::before { content: ''; position: absolute; inset: 0 auto auto 0; width: 24px; height: 1px; background: var(--line); }
+.pdd-section-title small { font-size: 11px; color: var(--soft); text-align: right; }
+.pdd-quality { min-width: 0; }
+.pdd-quality[aria-busy="true"] .pdd-rate strong { color: var(--muted); }
+.pdd-health { display: grid; grid-template-columns: 29% minmax(0, 1fr); gap: 14px; align-items: center; margin-bottom: 16px; }
+.pdd-rate { color: var(--muted); font-size: 12px; }
+.pdd-rate strong { display: block; font: 800 clamp(33px, 4.5cqw, 48px)/1.2 var(--mono); letter-spacing: -.06em; color: var(--right); }
+.pdd-rate strong small { font-size: .59em; color: inherit; margin-left: .08em; }
+.pdd-rate[data-low="true"] strong { color: var(--ui-warning); }
+.pdd-health dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px 6px; }
+.pdd-health dd { margin-top: 3px; font: 700 19px/1.2 var(--mono); }
+.pdd-health dl > div:last-child { grid-column: 1/-1; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+.pdd-health dl > div:last-child dd { margin: 0; font-size: 12px; color: var(--muted); }
+.pdd-source .pdd-section-title { margin-bottom: 9px; }
+.pdd-source .atlas-obs { align-items: baseline; gap: 16px; font-size: 12px; padding-block: 7px; }
+.pdd-source .atlas-obs span { flex: none; }
+.pdd-source .atlas-obs strong { font-size: 12px; line-height: 1.55; text-align: right; }
+.pdd-source .atlas-obs .pdd-failed { color: var(--ui-danger); }
+.pdd-source-link {
+  justify-content: space-between; gap: 12px; margin-top: 11px; padding-block: 4px;
+  font: 550 12px/1.55 var(--mono); text-decoration: none; color: var(--ink-accent);
+}
+.pdd-source-link:is(:hover, :focus-visible) span { text-decoration: underline; text-underline-offset: 3px; }
+.pdd-source-link svg { flex: none; transition: translate .3s var(--ease); }
+.pdd-source-link:is(:hover, :focus-visible) svg { translate: 2px -2px; }
+
+/* 03 / The plot uses the same samples as the compact quote, on a single plane. */
+.pdd-history { background: var(--solid); border-block: 1px solid var(--line); }
+.pdd-history .detail-price-chart { margin-top: 18px; border-color: var(--line); }
+.pdd-history .detail-price-chart-canvas { height: clamp(210px, 26cqw, 266px); }
+.pdd-history .detail-chart-context, .pdd-history .detail-chart-foot {
+  flex-wrap: wrap; gap: 5px 12px; font-size: 11px; color: var(--muted); border-color: var(--line);
+}
+.pdd-history .detail-chart-context > span { overflow: visible; white-space: normal; }
+.pdd-history .detail-chart-foot { padding-top: 10px; }
+.pdd-history .detail-price-chart-empty, .pdd-history .pdd-wait {
+  background: transparent; height: clamp(280px, 33cqw, 338px); border-top: 1px solid var(--line); margin-top: 18px;
+  padding: 20px; text-align: center; color: var(--muted);
+}
+.pdd-history .detail-price-chart-empty strong { font-size: 14px; }
+.pdd-history .detail-price-chart-empty span { font-size: 12px; }
+.pdd-history .history-chart-tooltip-detail { border-radius: 0; clip-path: var(--clip); }
+.pdd-history .history-chart-tooltip-detail :is(dt, dd) { font-size: 11px; }
+
+/* 04 / Long descriptions and identifiers stay selectable, without nested scrolling. */
+.pdd-info p { white-space: pre-wrap; font-size: 14px; line-height: 1.95; color: var(--muted); }
+.pdd-info dl > div { display: grid; grid-template-columns: 32% minmax(0, 1fr); gap: 10px; align-items: baseline; padding: 9px 0; }
+.pdd-info dl > div + div { border-top: 1px solid var(--line2); }
+.pdd-info dd { text-align: right; font-size: 13px; font-weight: 650; white-space: pre-wrap; }
+.pdd-scroll > .pdd-info { padding-bottom: calc(var(--space) + 14px); }
+
+/* The two CTA slots keep their width when the cart or pending label changes. */
+.pdd-actions {
+  --pdd-action-height: 44px;
+  --clip: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  position: relative; flex: none; z-index: 2; display: flex; align-items: center; gap: 9px;
+  padding: 14px var(--pad) calc(14px + env(safe-area-inset-bottom));
+  background: var(--surface); border-top: 1px solid var(--line); box-shadow: 0 -7px 24px #101e3408;
+}
+.pdd-context { flex: 1; min-width: 0; padding-right: 10px; border-left: 2px solid var(--accent); padding-left: 12px; }
+.pdd-context span, .pdd-context strong { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pdd-context span { color: var(--muted); font-size: 12px; }
+.pdd-context strong { font-size: 14px; font-weight: 720; }
+.pdd-shell .pdd-actions button {
+  min-height: var(--pdd-action-height); white-space: nowrap; font-size: 13px; font-weight: 680;
+}
+.pdd-actions .atlas-btn { padding: 0 clamp(12px, 1.9cqw, 20px); }
+.pdd-actions .atlas-btn::before {
+  content: ''; position: absolute; z-index: -2; inset: 0; pointer-events: none;
+  background: var(--navy); transform: scaleX(0); transform-origin: left; transition: transform .3s var(--ease);
+}
+.pdd-actions .atlas-btn.ghost:enabled:is(:hover, :focus-visible) { color: #fff; background: var(--surface); border-color: transparent; }
+.pdd-actions .atlas-btn.ghost:enabled:is(:hover, :focus-visible)::before { transform: scaleX(1); }
+.pdd-actions .atlas-btn[aria-busy="true"] { opacity: .82; cursor: progress; }
+
+/* C001: strong ink for a purchase, a quiet outline for a local list addition. */
+.pdd-actions button.atlas-charge {
+  min-width: 0; justify-content: center; padding: 0 10px; gap: 8px;
+  flex: 0 0 clamp(136px, 15cqw, 156px);
+}
+.pdd-actions [data-action="buy"] { color: #fff; }
+.pdd-actions [data-action="buy"]:enabled:not(:active, [data-charged]) > svg:first-child {
+  color: color-mix(in srgb, var(--accent) 78%, white);
+}
+.pdd-actions [data-action="buy"] .atlas-charge-rail { background: color-mix(in srgb, var(--ui-accent) 80%, #102035); }
+.pdd-actions button[data-action="add"] {
+  --edge: color-mix(in srgb, var(--ink) 35%, var(--surface));
+  flex-basis: clamp(110px, 12cqw, 124px); border: 1px solid var(--edge);
+  background: var(--surface); color: var(--ink);
+}
+.pdd-actions [data-action="add"]::after {
+  content: ''; position: absolute; bottom: -1px; right: -1px; width: 8px; height: 8px; pointer-events: none;
+  background: linear-gradient(-45deg, var(--edge) 5.5px, transparent 6px);
+}
+.pdd-actions [data-action="add"] .atlas-charge-arrow { display: none; }
+.pdd-actions [data-action="add"] .atlas-charge-rail { background: var(--wash); }
+.pdd-actions [data-action="add"]:enabled:not([data-added="true"]):is(:hover,:focus-visible) {
+  --edge: var(--accent); background: var(--wash); color: var(--ink-accent);
+}
+.pdd-actions button.atlas-charge[data-added="true"] {
+  --edge: color-mix(in srgb, var(--right) 52%, var(--surface));
+  color: var(--right); background: color-mix(in srgb, var(--right) 8%, var(--surface));
+  cursor: default; letter-spacing: normal; scale: none;
+}
+.pdd-actions [data-added="true"] .atlas-charge-rail {
+  transform: none; background: color-mix(in srgb, var(--right) 12%, var(--surface));
+}
+.pdd-actions button[data-added="true"]:is(:hover,:focus-visible) .atlas-glyph path { animation: none; }
+.pdd-actions button.atlas-charge:disabled:not([aria-busy="true"]) {
+  color: var(--muted); background: var(--solid); opacity: .76; --edge: var(--line);
+}
+.pdd-actions button.atlas-charge:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+/* Layout follows the drawer's content box rather than the width of the catalog. */
+@media (max-width: 800px) {
+  .product-detail-drawer.pdd-drawer { width: 100%; border: 0; }
+}
+@container pdd (max-width: 800px) {
+  .pdd-feature { grid-template-columns: 36% minmax(0, 1fr); --capture: 22cqw; }
+  .pdd-heading .atlas-kicker i { width: 14px; }
+  .pdd-head { column-gap: 16px; }
+  .pdd-nav a { gap: 5px; }
+}
+@container pdd (max-width: 720px) {
+  .pdd-head { grid-template-columns: minmax(0, 1fr) auto; }
+  .pdd-heading { min-height: 46px; }
+  .pdd-heading h2 { font-size: 18px; }
+  .pdd-nav { grid-column: 1/-1; grid-row: 2; }
+  .pdd-close { grid-row: 1; padding-inline: 6px; }
+  .pdd-close kbd { display: none; }
+  .pdd-nav a:first-child .pdd-peek { left: 0; translate: 0; }
+  .pdd-nav a:last-child .pdd-peek { left: auto; right: 0; translate: 0; }
+  .pdd-identity h3 { font-size: 22px; }
+  .pdd-offer { gap: 10px; }
+  .pdd-stock { padding-top: 0; }
+  .pdd-monitor, .pdd-info { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .pdd-source, .pdd-info > div + div { padding-left: 0; border-left: 0; }
+  .pdd-section-title { margin-bottom: 14px; }
+  .pdd-rate strong { font-size: 40px; }
+  .pdd-rules { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 14px; }
+  .pdd-rules > div:nth-child(3) { padding-left: 0; border-left: 0; }
+  .pdd-rules dd { font-size: 13px; }
+  .pdd-benefits { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pdd-benefits > div { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .pdd-benefits small { margin: 0; }
+  .pdd-benefits dl { column-gap: 14px; }
+  .pdd-benefits dl > div { padding-inline: 0; padding-top: 10px; border-left: 0; border-top: 1px dashed var(--line); }
+  .pdd-actions .atlas-btn { padding-inline: 13px; }
+  .pdd-actions { gap: 7px; padding-block: 11px calc(11px + env(safe-area-inset-bottom)); }
+  .pdd-actions .atlas-btn .face { gap: 6px; }
+}
+@container pdd (max-width: 640px) {
+  .pdd-feature {
+    grid-template-columns: 36cqw minmax(0, 1fr); --capture: 23cqw;
+    grid-template-areas: 'plate identity' 'plate offer' 'comparison comparison';
+    gap: 13px 18px;
+  }
+  .pdd-identity h3 { font-size: 20px; }
+  .pdd-offer { align-self: start; }
+  .pdd-quote strong { font-size: 36px; }
+  .pdd-comparison { margin-top: 8px; }
+  .pdd-context { display: none; }
+  .pdd-actions .atlas-btn { flex: 1 1 0; }
+  .pdd-actions button.atlas-charge { flex: 1.45 1 0; gap: 6px; padding-inline: 6px; }
+  .pdd-actions button[data-action="add"] { flex-grow: 1.2; }
+}
+@container pdd (max-width: 480px) {
+  .pdd-feature {
+    --capture: clamp(132px, 40cqw, 185px);
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: 'plate' 'identity' 'offer' 'comparison';
+  }
+  .pdd-plate { height: calc(var(--capture) + 63px); }
+  .pdd-identity h3 { margin-top: 5px; font-size: 21px; }
+  .pdd-byline { gap: 4px 12px; }
+  .pdd-quote { column-gap: 8px; }
+  .pdd-stock { gap: 6px; padding-top: 12px; }
+  .pdd-stock strong { padding: 5px 8px; }
+  .pdd-comparison > div:last-child { padding-right: 0; }
+  .pdd-rules { padding-block: 13px; margin-top: 16px; }
+  .pdd-rules > div:nth-child(2n) { padding-right: 0; }
+  .pdd-benefits { padding: 13px; }
+  .pdd-benefits dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 11px; }
+  .pdd-benefits dd { font-size: 11px; }
+  .pdd-extremes { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 13px; }
+  .pdd-extremes > div:nth-child(3) { border: 0; padding-left: 0; }
+  .pdd-health { gap: 10px; }
+  .pdd-rate strong { font-size: 35px; }
+  .pdd-actions .atlas-btn { padding-inline: 9px; }
+  .pdd-actions :is([data-action="refresh"], [data-action="link"]).atlas-btn { flex: 0 0 42px; padding: 0; }
+  .pdd-actions :is([data-action="refresh"], [data-action="link"]) .face > span { display: none; }
+  .pdd-actions button.atlas-charge:enabled:hover { letter-spacing: normal; }
+  .pdd-nav a { gap: 4px; font-size: 12px; }
+  .pdd-nav a b { font-size: 10px; }
+  .pdd-history .detail-chart-context { padding: 12px 0 0; }
+  .pdd-info p { font-size: 13px; }
+}
+@container pdd (max-width: 370px) {
+  .pdd-actions { gap: 5px; }
+  .pdd-shell .pdd-actions button { padding-inline: 3px; font-size: 12px; gap: 4px; }
+  .pdd-actions .atlas-charge-arrow, .pdd-actions [aria-busy="true"][data-action="buy"] > svg:first-child { display: none; }
+  .pdd-rate strong { font-size: 30px; }
+  .pdd-health dt, .pdd-health dl > div:last-child dd { font-size: 11px; }
+  .pdd-health dl > div:last-child { column-gap: 5px; }
+  .pdd-comparison dd { font-size: 15px; }
+  .pdd-rules > div:last-child dd { font-size: 12px; }
+  .pdd-quote strong { font-size: 32px; }
+  .pdd-stock, .pdd-delta { font-size: 11px; }
+}
+@media (max-height: 520px) {
+  .pdd-heading { min-height: 40px; }
+  .pdd-nav a { min-height: 36px; }
+  .pdd-actions { --pdd-action-height: 38px; padding-block: 7px calc(7px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pdd-scrim, .product-detail-drawer.pdd-drawer, .pdd-drawer *, .pdd-drawer *::before, .pdd-drawer *::after {
+    animation: none !important; transition: none !important; scroll-behavior: auto;
+  }
+  .pdd-drawer .pdd-actions .atlas-btn:enabled:is(:hover,:active),
+  .pdd-drawer .pdd-actions .atlas-btn:enabled:hover .face svg,
+  .pdd-drawer .pdd-plate .product-image.large, .pdd-drawer .pdd-register { transform: none; }
+}

@@ -1,0 +1,218 @@
+/* Atlas / base · keep the same tokens when a portal leaves the .atlas scope. */
+.atlas-action, .atlas-toolbar, .atlas-more-menu {
+  --aa-ink: var(--ink, var(--ui-text));
+  --aa-line: var(--line, var(--ui-border));
+  --aa-solid: var(--solid, var(--ui-surface));
+  --aa-accent: var(--accent, var(--ui-accent));
+  --aa-bright: var(--ui-control);
+  --aa-deep: var(--navy, var(--aa-ink));
+  --aa-ease: var(--ease, cubic-bezier(.18,.82,.25,1));
+  --aa-clip: var(--clip, polygon(0 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%));
+  box-sizing: border-box;
+  color: var(--aa-ink);
+}
+:root[data-theme="dark"] .atlas-action {
+  --aa-bright: var(--aa-ink);
+  --aa-deep: var(--navy, color-mix(in srgb, var(--aa-solid) 90%, var(--aa-ink)));
+}
+button.atlas-action {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.42;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+}
+button.atlas-action:disabled { opacity: .48; cursor: not-allowed; }
+button.atlas-action:focus-visible, .atlas-more-menu:focus-visible {
+  outline: 2px solid var(--aa-accent);
+  outline-offset: 2px;
+}
+button.atlas-action > svg { flex: none; pointer-events: none; vertical-align: middle; }
+
+/* C001 · The two opposing diagonal masks overlap by four percent. */
+button.atlas-charge {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  clip-path: var(--aa-clip);
+  justify-content: space-between;
+  min-width: min(192px, 100%);
+  max-width: 100%;
+  padding: 16px 24px;
+  overflow-wrap: anywhere;
+  background: var(--aa-deep);
+  color: var(--aa-bright);
+}
+button.atlas-charge:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+button.atlas-charge[aria-busy="true"] { opacity: 1; cursor: progress; }
+.atlas-charge > .atlas-charge-rail {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ui-accent, var(--aa-accent));
+  transform: translateX(102%);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 82% 100%);
+}
+.atlas-charge > .atlas-charge-rail:last-child {
+  transform: translateX(-102%);
+  clip-path: polygon(0 0, 4% 0, 86% 100%, 0 100%);
+}
+.atlas-charge:is(:enabled:active, [data-charged]) > .atlas-charge-rail { transform: none; }
+.atlas-charge:is(:enabled:active, [data-charged]) > svg { --accent: currentColor; --signal: currentColor; }
+
+/* C04 · cut-corner dock */
+.atlas-toolbar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--aa-line);
+  background: var(--glass, var(--ui-surface-muted));
+  clip-path: var(--aa-clip);
+}
+.atlas-toolbar > .atlas-action { width: 39px; height: 39px; }
+.atlas-toolbar > .atlas-action[aria-pressed="true"] {
+  clip-path: var(--aa-clip);
+  background: var(--inverse, var(--aa-ink));
+  color: var(--inv-text, var(--aa-solid));
+}
+.atlas-toolbar > .atlas-action:focus-visible { outline-offset: -3px; }
+
+/* C05 · line button and floating mini-menu */
+button.atlas-more {
+  justify-content: space-between;
+  min-width: min(167px, 100%);
+  max-width: 100%;
+  min-height: 38px;
+  padding: 6px 16px;
+  gap: 10px;
+  border: 1px solid var(--aa-line);
+  background: var(--surface, var(--ui-control));
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.atlas-more:not([data-icon-only])[aria-expanded="true"] > svg { rotate: 180deg; }
+button.atlas-more[data-icon-only] {
+  flex: none;
+  width: 32px;
+  height: 34px;
+  min-width: 32px;
+  min-height: 34px;
+  padding: 0;
+  justify-content: center;
+}
+.atlas-more:enabled:is(:hover, [aria-expanded="true"]) {
+  color: var(--hot, var(--aa-accent));
+  border-color: var(--aa-accent);
+}
+/* C002 · adjacent charge + compact share the cut corner in a zero-gap flex row. */
+button.atlas-charge:has(+ .atlas-more[data-compact]) {
+  min-width: 0;
+  justify-content: center;
+  clip-path: none;
+}
+.atlas-charge:has(+ .atlas-more[data-compact]) > .atlas-charge-arrow { display: none; }
+button.atlas-more[data-compact] {
+  align-self: stretch;
+  justify-content: center;
+  flex: none;
+  min-width: 44px;
+  min-height: 34px;
+  padding: 0 15px;
+  border: 0;
+  border-inline-start: 1px solid color-mix(in srgb, var(--aa-bright) 28%, transparent);
+  clip-path: var(--aa-clip);
+  background: var(--aa-deep);
+  color: var(--aa-bright);
+}
+button.atlas-more[data-compact]:enabled:is(:hover, [aria-expanded="true"]) {
+  background: var(--ui-accent, var(--aa-accent));
+  color: var(--aa-bright);
+}
+button.atlas-more[data-compact]:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.atlas-more-menu {
+  position: fixed;
+  inset: auto;
+  z-index: 1300;
+  width: max-content;
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--aa-line);
+  background: var(--aa-solid);
+  box-shadow: 0 10px 30px color-mix(in srgb, var(--ui-overlay) 22%, transparent);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.atlas-more-menu > .atlas-action {
+  width: 100%;
+  display: flex;
+  justify-content: flex-start;
+  text-align: start;
+  padding: 8px 10px;
+  font-size: 13px;
+}
+.atlas-more-menu > .atlas-action > span { min-width: 0; overflow-wrap: anywhere; }
+.atlas-more-menu > .atlas-action:enabled:is(:hover, :focus) {
+  background: var(--tint, var(--ui-accent-soft));
+  color: var(--hot, var(--aa-accent));
+}
+.atlas-more-menu > .atlas-action[data-danger] { color: var(--ui-danger); }
+.atlas-more-menu > .atlas-action[data-danger]:enabled:is(:hover, :focus) {
+  color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 10%, transparent);
+}
+
+/* C08 · independent hit area keeps the original 38 × 22 track on touch. */
+button.atlas-switch { flex: none; border-radius: 12px; }
+.atlas-switch > span {
+  display: flex;
+  width: 38px;
+  height: 22px;
+  padding: 3px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--soft, var(--ui-text-faint)) 62%, var(--aa-solid));
+}
+.atlas-switch > span > i { width: 16px; height: 16px; border-radius: 50%; background: var(--aa-bright); }
+.atlas-switch[aria-checked="true"] > span { background: var(--aa-accent); }
+.atlas-switch[aria-checked="true"] > span > i { transform: translateX(16px); }
+
+@media (pointer: coarse), (max-width: 640px) {
+  .atlas-toolbar > .atlas-action { width: 44px; height: 44px; }
+  button.atlas-switch { min-width: 44px; min-height: 44px; }
+  button.atlas-more, .atlas-more-menu > .atlas-action { min-height: 44px; }
+  button.atlas-charge { padding: 12px 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button.atlas-action, .atlas-switch > span, .atlas-more > svg {
+    transition: .22s var(--aa-ease);
+    transition-property: background-color, color, border-color, scale, rotate, letter-spacing;
+  }
+  button.atlas-action:enabled:active { scale: .96; }
+  .atlas-charge > .atlas-charge-rail { transition: transform .43s var(--aa-ease); }
+  .atlas-charge-loader { animation: atlas-charge-spin .9s linear infinite; }
+  .atlas-more-menu { animation: atlas-more-rise .28s var(--aa-ease); }
+  .atlas-switch > span > i { transition: transform .3s var(--spring, cubic-bezier(.16,1.5,.42,1)), scale .28s var(--aa-ease); }
+  .atlas-switch:enabled:active > span > i { scale: 1.2 .92; }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .atlas-charge:enabled:hover { letter-spacing: 1px; }
+}
+@media (hover: hover) {
+  .atlas-toolbar > .atlas-action[aria-pressed="false"]:enabled:hover { color: var(--hot, var(--aa-accent)); }
+}
+@keyframes atlas-charge-spin { to { transform: rotate(1turn); } }
+@keyframes atlas-more-rise { from { opacity: 0; transform: translateY(7px); } }

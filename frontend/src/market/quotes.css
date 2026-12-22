@@ -1,0 +1,82 @@
+/* MP-03 · 2026-12-22 · 报价区间与单品记录。静态行无贴图；高亮只来自交互状态。 */
+.mp-layout .mp-ranges {--pen:var(--mp-signal);display:flex; flex-direction:column; flex:1; min-height:240px; padding-top:10px}
+.mp-intervals {display:grid; flex:1; grid-auto-rows:minmax(35px,1fr); margin-block:12px; max-height:340px; overflow-y:auto; scrollbar-width:thin}
+.mp-intervals button+button {border-top:1px solid var(--line2)}
+.mp-intervals button {display:grid; grid-template-columns:minmax(70px,1.3fr) auto minmax(64px,3fr) auto minmax(60px,auto); gap:12px; align-items:center; text-align:left; padding:0 6px; background:none; border:0; color:var(--ink); font:550 13px var(--face-body); border-radius:0; min-width:0}
+.mp-intervals button:is(:hover,:focus-visible) {background:var(--mp-faint);color:var(--mp-link);outline-offset:-2px}
+.mp-intervals button>span:first-child {overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.mp-intervals button small {font:500 11px var(--mono); color:var(--muted)}
+.mp-intervals button strong {font:650 13px var(--mono); text-align:right}
+.mp-scale {position:relative; height:7px; background:repeating-linear-gradient(90deg,var(--line2) 0 3px,transparent 3px 5px)}
+.mp-intervals:not(:has(button:nth-child(4))) .mp-scale::before {content:'';position:absolute;inset:-9px 0;pointer-events:none;background:repeating-linear-gradient(to right,var(--line2) 0 1px, transparent 1px 10%);border-right:1px solid var(--line2)}
+.mp-scale i {position:absolute; height:100%; background:color-mix(in srgb,var(--pen) 28%,transparent); border-inline:1px solid var(--pen)}
+.mp-scale b {position:absolute; top:50%; width:10px; height:10px; background:var(--pen); border:1px solid var(--mp-panel); transform:translate(-50%,-50%) rotate(45deg)}
+.mp-intervals button:is(:hover,:focus-visible) i {background:color-mix(in srgb,var(--pen) 48%,transparent)}
+.mp-changes [data-kind=priced] {--mp-tone:var(--mp-blue)}
+.mp-changes [data-kind=changed] {--mp-tone:var(--mp-signal)}
+.mp-changes [data-kind=error] {--mp-tone:var(--mp-hot)}
+.mp-layout .mp-quotes i {background:color-mix(in srgb,var(--accent) 68%,var(--mp-panel))}
+.mp-layout .mp-ratio {background:conic-gradient(var(--mp-signal) var(--fill),var(--line2) 0)}
+.mp-market .mp-table [data-changed=true] {color:var(--mp-link)}
+.mp-market .mp-table .mp-shop-name>span {display:block; max-width:clamp(100px,16cqi,270px); overflow:hidden; text-overflow:ellipsis;white-space:nowrap}
+.mp-market .mp-table .mp-name .fallback {flex:none}
+.mp-market .mp-layout .mp-picks button {white-space:normal; overflow-wrap:anywhere; text-align:left}
+.mp-market .mp-picks button>* {flex:none}
+.mp-market .mp-ledger .mp-subhead {flex-wrap:wrap}
+.mp-market .mp-ledger .mp-picks {min-width:0;max-width:100%}
+.mp-market .mp-intervals button small:last-child {grid-column:2/-1;text-align:right}
+.mp-market .mp-intervals button:nth-child(n+2):not([data-order='0'],[data-order='1'],[data-order='2']) {--pen:var(--mp-blue)}
+@container market (max-width:920px) {
+  .mp-intervals button {grid-template-columns:minmax(64px,1fr) minmax(70px,2fr) auto; gap:5px 10px; padding-block:7px}
+  .mp-intervals button small:not(:last-child) {display:none}
+  .mp-market .mp-table .mp-shop-name>span {max-width:112px}
+}
+@container market (max-width:745px) {
+  .mp-market .mp-table .mp-shop-name>span {max-width:100%}
+}
+@container market (max-width:370px) {
+  .mp-market .mp-changes>span {display:none}
+}
+html:has(.mp-sheet[open]) {overflow:hidden}
+dialog.mp-sheet {--sheet-pad:clamp(16px,3vw,28px);position:fixed;inset:0 0 0 auto; margin:0; padding:0; width:min(100%,554px); height:100dvh; max-width:none; max-height:none; overflow:hidden; border:none; background:var(--mp-panel);color:var(--ink);font-family:var(--face-body);box-shadow:-18px 0 58px #1026401a}
+.mp-sheet::backdrop {background:linear-gradient(90deg,#0b20344a,#0b203469)}
+:root[data-theme=dark] .mp-sheet::backdrop {background:#0207108c}
+.mp-shell {height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto; grid-template-columns:minmax(0,1fr)}
+.mp-shell :is(h2,h3,p) {margin:0}
+.mp-shell :is(h2,h3) {display:flex;align-items:center;gap:8px;font:700 16px/1.35 var(--face-section);outline:none}
+.mp-shell h2 {font-size:21px}
+.mp-shell p {font-size:12px;line-height:1.6;color:var(--muted);overflow-wrap:anywhere}
+.mp-shell :is(header,footer,.mp-product) {display:flex;align-items:center;gap:12px}
+.mp-shell>header {position:relative; padding:calc(14px + env(safe-area-inset-top)) var(--sheet-pad) 13px; border-bottom:1px solid var(--line)}
+.mp-shell>header>svg {color:var(--mp-link)}
+.mp-shell>header button,.mp-shell>footer button:not(.atlas-charge),.mp-history-hold button {display:inline-flex; align-items:center;justify-content:center; background:transparent;color:var(--muted);border:1px solid var(--line); padding:0 14px; min-height:42px; font:600 13px var(--face-body)}
+.mp-shell>header button {margin-left:auto;border:none;width:40px;padding:0}
+.mp-shell :is(header,footer,.mp-history-hold) button:not(.atlas-charge):is(:hover,:focus-visible) {background:var(--mp-faint);color:var(--mp-link);border-color:var(--accent)}
+.mp-shell button:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.mp-body {overflow:auto; overscroll-behavior:contain; padding:0 var(--sheet-pad) 20px; scrollbar-width:thin; min-height:0}
+.mp-product {padding:20px 0;overflow-wrap:anywhere}
+.mp-product .product-image {width:55px;height:55px;clip-path:var(--clip);flex:none}
+.mp-product strong {font-size:17px}
+.mp-body .mp-subhead {margin-block:22px 12px}
+.mp-body .atlas-catalog-switch {width:min(60%,200px)}
+.mp-body .atlas-catalog-switch button {font-size:13px}
+.mp-body .atlas-microtrend__plot svg {height:auto;aspect-ratio:240/78}
+.mp-body .atlas-microtrend__head,.mp-body .atlas-microtrend__foot {font-size:12px}
+.mp-history-hold {display:flex; min-height:230px; align-items:center; justify-content:center; flex-direction:column; gap:12px; font-size:14px; color:var(--muted)}
+.mp-history-stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr)); gap:9px; margin:20px 0 14px; padding-block:16px; border-block:1px solid var(--line2)}
+.mp-history-stats dt {font-size:12px;color:var(--muted)}
+.mp-history-stats dd {margin:5px 0 0;font:650 15px var(--mono);overflow-wrap:anywhere}
+.mp-shell>footer {justify-content:space-between;border-top:1px solid var(--line); padding:14px var(--sheet-pad) calc(14px + env(safe-area-inset-bottom))}
+.mp-shell>footer button.atlas-charge {min-height:44px; font-size:14px; padding:12px clamp(12px,4vw,22px)}
+:root[data-theme=dark] .mp-shell>footer button.atlas-charge {--aa-bright:#102034;--aa-deep:var(--ink)}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off],[data-transition=off]) .mp-sheet[open] {animation:mp-enter .32s var(--ease)}
+  :root:not([data-motion=off],[data-transition=off]) .mp-sheet[open]::backdrop {animation:mp-fade .2s ease-out}
+  :root:not([data-motion=off],[data-pointer-motion=off]) .mp-intervals :is(button,i) {transition:background-color .2s,color .2s}
+}
+@keyframes mp-enter {from {transform:translateX(100%)}}
+@keyframes mp-fade {from {opacity:0}}
+@media (max-width:400px) {
+  .mp-history-stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mp-body .atlas-catalog-switch button {font-size:12px;padding-inline:3px}
+}

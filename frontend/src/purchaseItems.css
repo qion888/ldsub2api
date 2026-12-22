@@ -1,0 +1,192 @@
+/* Atlas · Purchase items · 2026-12-20. Keep the panel's .cart-items scroll policy. */
+.purchase-items {
+  container: purchase-items / inline-size;
+  min-width: 0;
+  color: var(--ms-ink);
+  font-family: var(--atlas-face);
+  font-variant-numeric: tabular-nums;
+}
+
+.purchase-items .cart-empty { color: var(--ms-soft); text-align: center; }
+.purchase-items .cart-empty svg { color: var(--ms-mark); }
+
+.purchase-items .pi-row {
+  --pi-key: 34px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: 'title title' 'price step' 'limit step';
+  align-items: center;
+  gap: 2px 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--ms-edge);
+  overflow-wrap: anywhere;
+}
+
+.purchase-items .pi-title {
+  grid-area: title;
+  min-width: 0;
+  padding-right: 42px;
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+
+.purchase-items .pi-price {
+  grid-area: price;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.purchase-items .pi-limit {
+  grid-area: limit;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ms-soft);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.purchase-items .pi-limit::before {
+  content: '';
+  flex: 0 0 4px;
+  height: 4px;
+  background: var(--ms-mark);
+  transform: rotate(45deg);
+  margin-left: 1px;
+}
+
+.purchase-items .pi-button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  color: var(--ms-ink);
+  background: var(--ui-surface-muted);
+  scroll-margin-block: 10px;
+}
+
+.purchase-items .pi-button svg { pointer-events: none; }
+.purchase-items .pi-button:disabled { opacity: 1; color: color-mix(in srgb, var(--ms-soft) 50%, transparent); }
+
+.purchase-items .pi-remove {
+  grid-area: title;
+  place-self: start end;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 6px;
+  color: var(--ms-soft);
+  border: 1px solid var(--ms-edge2);
+  background: transparent;
+}
+
+.purchase-items .pi-stepper {
+  grid-area: step;
+  justify-self: end;
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--pi-key) 44px var(--pi-key);
+  grid-template-rows: var(--pi-key);
+  border: 1px solid var(--ms-edge);
+  background: var(--ui-control);
+}
+
+/* Override monitorStudio's generic purchase input (including min-height: 38px). */
+.purchase-panel .purchase-items .pi-stepper input.pi-quantity[type=number] {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 2px;
+  margin: 0;
+  border: 0;
+  border-inline: 1px solid var(--ms-edge);
+  border-radius: 0;
+  color: var(--ms-ink);
+  background: var(--ui-surface);
+  box-shadow: none;
+  font: 650 15px/1 var(--atlas-face);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  appearance: textfield;
+  transition: none;
+}
+
+.purchase-items .pi-quantity::-webkit-inner-spin-button,
+.purchase-items .pi-quantity::-webkit-outer-spin-button { margin: 0; appearance: none; }
+
+.purchase-items .pi-stepper:focus-within { border-color: var(--ms-mark); }
+.purchase-items .pi-row .pi-button:focus-visible,
+.purchase-items .pi-row .pi-stepper input.pi-quantity:focus {
+  outline: 2px solid var(--ms-mark);
+  outline-offset: -2px;
+}
+
+/* Both quantity hints anchor to the entire control, not the rightmost button. */
+.purchase-items .pi-stepper .pi-button.tooltip-anchor { position: static; }
+.purchase-items .pi-button.tooltip-anchor::after {
+  padding: 5px 8px;
+  border-radius: 2px;
+  box-shadow: none;
+  white-space: nowrap;
+  font: 500 12px/1.4 var(--atlas-face);
+}
+
+@media (hover: hover) {
+  .purchase-items .pi-row:hover { background: linear-gradient(90deg, transparent, var(--ms-tint)); }
+  .purchase-items .pi-stepper:hover { border-color: var(--ms-mark); }
+  .purchase-items .pi-stepper button:enabled:hover { color: var(--ms-mark); background: var(--ms-tint); }
+  .purchase-items .pi-remove:hover {
+    color: var(--ui-danger);
+    border-color: color-mix(in srgb, var(--ui-danger) 42%, transparent);
+    background: color-mix(in srgb, var(--ui-danger) 9%, var(--ui-surface));
+  }
+}
+
+.purchase-items .pi-row button.pi-button:enabled:active { color: var(--ui-surface); background: var(--ms-ink); }
+.purchase-items .pi-row button.pi-remove:enabled:active { background: var(--ui-danger); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .purchase-items .pi-stepper, .purchase-items .pi-button { transition: background-color .16s, border-color .16s, color .16s; }
+  .purchase-items .pi-button svg { transition: scale .14s; }
+  .purchase-items .pi-button:enabled:active svg { scale: .86; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .purchase-items .pi-button.tooltip-anchor::before,
+  .purchase-items .pi-button.tooltip-anchor::after { transition: none; }
+}
+
+@container purchase-items (min-width: 480px) {
+  .purchase-items .pi-row {
+    --pi-key: 36px;
+    grid-template-columns: minmax(0, 1fr) auto minmax(84px, 18%) 32px;
+    grid-template-areas: 'title step price remove' 'limit step price remove';
+    gap: 4px 16px;
+    padding-block: 16px;
+  }
+  .purchase-items .pi-title { padding: 0; margin: 0; }
+  .purchase-items .pi-price { text-align: right; }
+  .purchase-items .pi-remove { grid-area: remove; align-self: center; margin: 0; }
+}
+
+@container purchase-items (max-width: 224px) {
+  .purchase-items .pi-row {
+    --pi-key: 30px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'title' 'price' 'limit' 'step';
+  }
+  .purchase-items .pi-stepper { margin-top: 6px; }
+}
+
+@container purchase-items (max-width: 190px) {
+  .purchase-items .pi-stepper { width: min(100%, 106px); grid-template-columns: 1fr 1.4fr 1fr; }
+  .purchase-items .pi-stepper .pi-button.tooltip-anchor::before { display: none; }
+  .purchase-items .pi-stepper .pi-button.tooltip-anchor::after {
+    inset: auto 0 calc(100% + 4px) auto;
+    transform: none;
+  }
+}

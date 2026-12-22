@@ -46,7 +46,7 @@ class WafChallengeRequired(RuntimeError):
 
 def waf_proxy_config() -> dict[str, Any]:
     """Return one proxy policy shared by browser and background requests."""
-    raw = os.environ.get("LDXP_WAF_PROXY", "system").strip()
+    raw = os.environ.get("TIDEMARK_WAF_PROXY", "system").strip()
     lowered = raw.lower()
     if lowered in {"", "auto", "system"}:
         return {"mode": "system", "server": None, "host": None, "port": None}
@@ -56,12 +56,12 @@ def waf_proxy_config() -> dict[str, Any]:
         parsed = urlparse(raw)
         port = parsed.port
     except ValueError as exc:
-        raise RuntimeError("LDXP_WAF_PROXY must be system, direct, or a valid proxy URL") from exc
+        raise RuntimeError("TIDEMARK_WAF_PROXY must be system, direct, or a valid proxy URL") from exc
     scheme = parsed.scheme.lower()
     if scheme not in {"http", "https"} or not parsed.hostname:
-        raise RuntimeError("LDXP_WAF_PROXY must be system, direct, or an http/https proxy URL")
+        raise RuntimeError("TIDEMARK_WAF_PROXY must be system, direct, or an http/https proxy URL")
     if parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in {"", "/"}:
-        raise RuntimeError("LDXP_WAF_PROXY proxy URLs cannot contain credentials, paths, queries, or fragments")
+        raise RuntimeError("TIDEMARK_WAF_PROXY proxy URLs cannot contain credentials, paths, queries, or fragments")
     if port is None:
         port = 443 if scheme == "https" else 80
     host = parsed.hostname
@@ -135,7 +135,7 @@ def browser_session_headers(*, now: float | None = None) -> dict[str, str]:
     """Return a short-lived copy of verified browser headers without exposing state."""
     current = time.time() if now is None else float(now)
     try:
-        maximum_age = float(os.environ.get("LDXP_WAF_SESSION_MAX_AGE", DEFAULT_BROWSER_SESSION_MAX_AGE))
+        maximum_age = float(os.environ.get("TIDEMARK_WAF_SESSION_MAX_AGE", DEFAULT_BROWSER_SESSION_MAX_AGE))
     except (TypeError, ValueError):
         maximum_age = DEFAULT_BROWSER_SESSION_MAX_AGE
     maximum_age = max(60.0, min(maximum_age, 7 * 24 * 60 * 60))
@@ -154,7 +154,7 @@ def browser_session_headers(*, now: float | None = None) -> dict[str, str]:
 def upstream_min_interval() -> float:
     """Return the minimum gap between storefront requests in seconds."""
     try:
-        value = float(os.environ.get("LDXP_UPSTREAM_MIN_INTERVAL", DEFAULT_UPSTREAM_MIN_INTERVAL))
+        value = float(os.environ.get("TIDEMARK_UPSTREAM_MIN_INTERVAL", DEFAULT_UPSTREAM_MIN_INTERVAL))
     except (TypeError, ValueError):
         value = DEFAULT_UPSTREAM_MIN_INTERVAL
     return max(0.0, min(value, 60.0))

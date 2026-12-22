@@ -1,0 +1,276 @@
+/* WorkspaceLoad · 2026-12-20. Independent of the CSS in the incoming page chunk. */
+.atlas.workspace-load {
+  --ink: var(--at-ink, var(--ui-text));
+  --muted: var(--at-muted, var(--ui-text-muted));
+  --solid: var(--at-solid, var(--ui-surface));
+  --line: var(--at-line, var(--ui-border));
+  --line2: var(--at-line2, var(--ui-border-soft));
+  --wl-faint: color-mix(in srgb, var(--ink) 7%, var(--solid));
+  --wl-mark: color-mix(in srgb, var(--ink) 14%, var(--solid));
+  --wl-wash: color-mix(in srgb, var(--accent) 5%, var(--solid));
+  --wl-gap: clamp(12px, 1.3vw, 22px);
+  container: workspace-load / inline-size;
+  min-width: 0;
+  color: var(--ink);
+}
+:root[data-theme=dark] .workspace-load {
+  --wl-faint: color-mix(in srgb, var(--ink) 9%, var(--solid));
+  --wl-mark: color-mix(in srgb, var(--ink) 18%, var(--solid));
+}
+.wl-status {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
+  font-size: 13px; line-height: 1.55; color: var(--muted); overflow-wrap: anywhere;
+}
+.workspace-load > .wl-status { margin: 0 0 12px 2px; }
+.wl-status > i { flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), var(--line2)); }
+.wl-body, .wl-catalog, .wl-inventory { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--wl-gap); align-items: start; }
+.wl-body { position: relative; overflow: clip; }
+.wl-body, .wl-mast [aria-hidden=true] { pointer-events: none; user-select: none; }
+.wl-body *, .wl-mast > * { min-width: 0; }
+.wl-panel {
+  position: relative; min-width: 0; border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--solid) 90%, transparent);
+}
+.wl-panel::before {
+  content: ''; position: absolute; inset: -1px auto auto -1px;
+  width: 28px; height: 2px; background: var(--accent);
+}
+.wl-body i, .wl-metrics i, .wl-tools i { display: block; height: 9px; background: var(--wl-faint); }
+.wl-pair { display: grid; gap: 8px; flex: 1; }
+.wl-pair i:first-child { width: 78%; height: 12px; background: var(--wl-mark); }
+.wl-pair i:last-child { width: 53%; }
+.wl-band, .wl-item, .wl-probe { display: flex; align-items: center; gap: 12px; }
+.wl-band { min-height: 56px; padding: 0 var(--wl-gap); }
+.wl-band .atlas-glyph, .wl-tabs .atlas-glyph { color: var(--muted); opacity: .66; }
+.wl-band > i:first-of-type { width: min(32%, 96px); height: 14px; background: var(--wl-mark); }
+.wl-band > i:last-child { margin-left: auto; width: min(26%, 136px); height: 24px; }
+.wl-fields, .wl-query { display: grid; gap: 9px; padding: 12px var(--wl-gap); }
+.wl-fields { grid-template-columns: 2fr repeat(3, 1fr); border-top: 1px solid var(--line2); }
+.wl-query { grid-template-columns: minmax(0,1fr) min(30%, 124px); padding-block: 0 var(--wl-gap); }
+.wl-fields i, .wl-query i { height: 38px; border: 1px solid var(--line2); background: var(--wl-faint); }
+.wl-query i:last-child, .wl-tools i:first-child { border: 0; background: var(--wl-mark); clip-path: var(--clip); }
+
+/* Catalog: retain the title, orbit footprint and three readings before the first quote. */
+.wl-mast {
+  display: grid; grid-template-columns: minmax(278px,29%) minmax(0,1fr) minmax(298px,32%);
+  align-items: center; margin: -10px 0 14px; padding: 4px 0 12px; border-bottom: 1px solid var(--line);
+}
+.wl-identity { width: min(100%, 296px); }
+.wl-identity .atlas-kicker { font-size: 11px; letter-spacing: .16em; }
+.workspace-load[data-state=error] .atlas-kicker i { animation: none; }
+.wl-tools { display: grid; grid-template-columns: 1.1fr 1fr 36px; margin-top: 18px; gap: 8px; }
+.wl-tools i { height: 36px; }
+.wl-orbit {
+  display: grid; place-items: center; position: relative; height: clamp(166px,16cqi,212px);
+  color: var(--wl-mark); background: radial-gradient(var(--line2) 1px, transparent 1px) center / 16px 16px;
+  mask-image: linear-gradient(90deg, transparent, black 20% 80%, transparent);
+}
+.wl-orbit::before, .wl-orbit::after { content: ''; position: absolute; border-radius: 50%; }
+.wl-orbit::before { width: 73%; height: 52%; border: 1px dashed var(--line); rotate: -14deg; }
+.wl-orbit::after {
+  height: 76%; aspect-ratio: 1; border: 1px solid var(--line2);
+  background: radial-gradient(circle at 80% 23%, var(--accent) 2px, transparent 3px);
+}
+.wl-readings { display: grid; grid-template-columns: 1fr 1fr 1.18fr; }
+.wl-readings .wl-pair + .wl-pair { padding-left: var(--wl-gap); border-left: 1px solid var(--line2); }
+.wl-readings .wl-pair i:first-child { height: 10px; background: var(--wl-faint); }
+.wl-readings .wl-pair i:last-child { height: clamp(20px,2.4cqi,32px); width: 67%; background: var(--wl-mark); }
+.wl-ratio { display: grid; grid-template-columns: 1fr 1fr; gap: 13px; margin-top: 16px; padding-block: 14px; border-top: 1px solid var(--line); }
+.wl-ratio i:first-child { width: 45%; }
+.wl-ratio i:nth-child(2) { width: 32%; justify-self: end; }
+.wl-ratio i:last-child { grid-column: 1 / -1; height: 12px; }
+.wl-catalog { grid-template-columns: minmax(0,1fr) clamp(222px,23%,278px); grid-template-areas: 'board sources' 'board preview'; }
+.wl-board { grid-area: board; }
+.wl-sources { grid-area: sources; }
+.wl-preview { grid-area: preview; }
+.wl-list + .wl-band, .wl-stage + .wl-band { border-top: 1px solid var(--line); }
+
+/* Shared tables collapse according to the actual column, not the viewport or rail preference. */
+.wl-list { container: wl-list / inline-size; }
+.wl-columns, .wl-row {
+  display: grid; grid-template-columns: minmax(0,1fr) 14% 12% 11% 16%; gap: 3%;
+  align-items: center; min-height: 76px; padding: 0 var(--wl-gap); border-top: 1px solid var(--line2);
+}
+.wl-columns { min-height: 36px; background: var(--wl-faint); }
+.wl-columns i { width: min(60%, 58px); height: 8px; background: var(--wl-mark); }
+.wl-columns i:last-child { justify-self: end; }
+.wl-item > i { flex: none; width: 42px; height: 42px; clip-path: var(--clip); }
+.wl-row:nth-child(3n) .wl-pair i:first-child { width: 59%; }
+.wl-row:nth-child(3n + 1) .wl-pair i:first-child { width: 92%; }
+.wl-row > i { width: 74%; }
+.wl-row > i:last-child { justify-self: end; width: min(100%, 88px); height: 26px; }
+.wl-compact .wl-row { grid-template-columns: minmax(0,1fr) 16%; min-height: 58px; }
+.wl-compact .wl-item > i { width: 20px; height: 20px; clip-path: none; }
+.wl-compact .wl-row > i:last-child { height: 12px; }
+.wl-compose { display: grid; grid-template-columns: 188px minmax(0,1fr); align-items: center; min-height: 86px; }
+.wl-compose .wl-fields { border: none; }
+.wl-inventory { grid-template-columns: minmax(0,1fr) minmax(286px,26%); }
+
+/* History reserves a coordinate grid only. Orders and recovery start with an unfilled slip. */
+.wl-quote { display: grid; grid-template-columns: minmax(0,1fr) 42%; gap: 20px; align-items: center; padding: 18px var(--wl-gap); }
+.wl-quote .wl-item > i { width: 58px; height: 58px; }
+.wl-plot {
+  display: grid; align-content: space-between; height: clamp(242px,30cqi,370px);
+  margin: 30px var(--wl-gap) 42px; position: relative;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(16% - 1px), var(--line2) calc(16% - 1px) 16%);
+}
+.wl-plot i {
+  height: 8px;
+  background: linear-gradient(90deg,var(--wl-faint) 4%,transparent 4%),
+    linear-gradient(90deg,transparent 6%,var(--line2) 6%) center / 100% 1px no-repeat;
+}
+.wl-plot::after {
+  content: ''; position: absolute; inset: auto 0 -20px 6%; height: 7px;
+  background: repeating-linear-gradient(90deg, var(--wl-faint) 0 7%, transparent 7% 19%);
+}
+.wl-dock { display: grid; grid-template-columns: minmax(0,1fr) clamp(246px,28%,370px); }
+.wl-dock .wl-query i { height: 46px; }
+.wl-probe, .wl-output { border-left: 1px dashed var(--line); background: linear-gradient(120deg,var(--wl-wash),transparent); }
+.wl-probe { padding: var(--wl-gap); color: var(--muted); }
+.wl-stage {
+  display: grid; place-items: center; align-content: center; gap: 20px;
+  position: relative; min-height: 248px; border-top: 1px solid var(--line2); color: var(--muted);
+}
+.wl-stage .atlas-contours { height: 68%; color: var(--accent); mask-image: linear-gradient(90deg,transparent,black,transparent); }
+.wl-stage .atlas-glyph { opacity: .56; }
+.wl-stage .wl-pair { width: min(65%, 220px); justify-items: center; }
+.wl-slip { min-height: clamp(310px,42vh,450px); background: radial-gradient(ellipse at 50% 32%,var(--wl-wash),transparent 64%); }
+
+/* Dispatch: two joined sheets for reclaim, an intake and vertical route for Sub2API. */
+.wl-ticket { display: grid; grid-template-columns: 2fr 3fr; }
+.wl-dispatch { display: grid; grid-template-columns: 1.12fr 1fr; }
+.wl-body > .wl-band { min-height: 30px; padding: 0; }
+.wl-editor {
+  display: grid; align-content: start; gap: 13px; min-height: 196px; margin: 0 var(--wl-gap) var(--wl-gap);
+  padding: var(--wl-gap); border: 1px solid var(--line); background: var(--solid);
+}
+.wl-editor i { width: 60%; }
+.wl-editor i:nth-child(2) { width: 74%; }
+.wl-editor i:last-child { width: 41%; }
+.wl-route { padding: 8px var(--wl-gap) 0 calc(var(--wl-gap) + 6px); }
+.wl-route .wl-pair { position: relative; padding: 0 0 32px 22px; }
+.wl-route .wl-pair::before { content: ''; position: absolute; box-sizing: border-box; left: -5px; width: 11px; height: 11px; border: 2px solid var(--wl-mark); border-radius: 50%; }
+.wl-route .wl-pair:not(:last-child)::after { content: ''; position: absolute; left: 0; inset-block: 16px 5px; width: 1px; background: var(--line); }
+.wl-tabs { display: flex; align-items: center; gap: 4%; min-height: 44px; border-bottom: 1px solid var(--line); }
+.wl-tabs i { width: min(15%, 108px); height: 13px; }
+.wl-tabs .atlas-glyph { margin-left: auto; }
+.wl-group { display: grid; grid-template-columns: 22% minmax(0,1fr); gap: 24px; padding: clamp(20px,2.4cqi,36px); }
+.wl-group + .wl-group { border-top: 1px solid var(--line2); }
+.wl-group > .wl-pair { align-self: start; }
+.wl-group > .wl-pair i:first-child { height: 16px; }
+.wl-group .wl-query { padding: 18px 0 0; grid-template-columns: 1fr 1fr; }
+.wl-group .wl-query i { clip-path: none; background: var(--wl-faint); border: 1px solid var(--line2); }
+
+/* No skeleton on failure, no automatic reload or focus capture. */
+.wl-error {
+  display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 16px;
+  min-height: 140px; padding: clamp(18px,3cqi,40px); overflow-wrap: anywhere;
+}
+.wl-error::before { background: var(--ui-danger); }
+.wl-error > .atlas-glyph { color: var(--ui-danger); }
+.wl-error strong { font-size: 17px; }
+.wl-error p { margin: 5px 0 0; color: var(--muted); line-height: 1.6; }
+.workspace-load .wl-error button.atlas-charge {
+  min-width: 0; min-height: 44px; padding: 0 16px; background: var(--ink); color: var(--at-inv, var(--ui-surface));
+}
+.workspace-load .wl-error button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+
+@container workspace-load (min-width: 1400px) {
+  .wl-catalog { grid-template-columns: clamp(226px,15%,274px) minmax(0,1fr) clamp(250px,16.6%,308px); grid-template-areas: 'sources board preview'; }
+}
+@container workspace-load (min-width: 926px) and (max-width: 1399px) {
+  .wl-preview .wl-stage { min-height: 148px; }
+  .wl-preview .wl-stage ~ * { display: none; }
+}
+@container workspace-load (max-width: 1080px) {
+  .wl-inventory, .wl-compose { grid-template-columns: minmax(0,1fr); }
+  .wl-compose .wl-fields { padding-top: 0; }
+}
+@container workspace-load (max-width: 925px) {
+  .wl-catalog { grid-template-columns: minmax(0,1fr); grid-template-areas: 'board'; }
+  .wl-sources, .wl-preview { display: none; }
+}
+@container workspace-load (max-width: 812px) {
+  .wl-mast { grid-template-columns: 46% minmax(0,1fr); row-gap: 12px; }
+  .wl-metrics { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; }
+  .wl-ratio { margin: 0; border: 0; }
+  .wl-board .wl-fields { grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .wl-board .wl-fields i:first-child { grid-column: 1 / -1; }
+  .wl-board .wl-fields::after { content: ''; background: var(--wl-faint); border: 1px solid var(--line2); }
+  .wl-group { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .wl-group > .wl-pair { width: 48%; }
+}
+@container workspace-load (max-width: 750px) {
+  .wl-dock, .wl-ticket, .wl-dispatch { grid-template-columns: minmax(0,1fr); }
+  .wl-probe, .wl-output { border: 0; border-top: 1px dashed var(--line); }
+  .wl-ticket .wl-stage { min-height: 188px; }
+}
+@container workspace-load (max-width: 618px) {
+  .wl-mast { grid-template-columns: 56% minmax(0,1fr); margin-top: 0; }
+  .wl-identity .atlas-kicker { font-size: 9px; letter-spacing: .07em; gap: 6px; }
+  .wl-identity .wl-heading { --mast-size:clamp(26px,6.5cqi,36px); padding:3px 5px; margin-block:6px; gap:6px; }
+  .wl-tools { margin-top: 12px; gap: 5px; }
+  .wl-orbit { height: clamp(110px,26cqi,138px); }
+  .wl-orbit .atlas-glyph { width: 32px; }
+  .wl-metrics { display: block; border-top: 1px solid var(--line); padding-top: 12px; }
+  .wl-ratio { padding-bottom: 0; }
+  .wl-fields, .wl-board .wl-fields { grid-template-columns: 1fr 1fr; }
+  .wl-group .wl-query { grid-template-columns: 1fr; }
+  .wl-quote { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .wl-error { grid-template-columns: auto minmax(0,1fr); gap: 12px; }
+  .wl-error button { grid-column: 1 / -1; width: 100%; }
+}
+@container wl-list (max-width: 825px) {
+  .workspace-load[data-view=monitor] .wl-columns { display: none; }
+  .workspace-load[data-view=monitor] .wl-list:not(.wl-compact) .wl-row {
+    grid-template-columns: repeat(3,1fr); gap: 14px; padding-block: 14px;
+  }
+  .workspace-load[data-view=monitor] .wl-list:not(.wl-compact) .wl-row > :is(:first-child,:last-child) { grid-column: 1 / -1; }
+}
+@container wl-list (max-width: 580px) {
+  .workspace-load[data-view=history] :is(.wl-columns,.wl-row) { grid-template-columns: minmax(0,1fr) 16% 19%; }
+  .workspace-load[data-view=history] :is(.wl-columns,.wl-row) > :is(:nth-child(3),:nth-child(4)) { display: none; }
+  .wl-row .wl-item { gap: 8px; }
+  .wl-row .wl-item > i { width: 32px; height: 32px; }
+}
+/* ProductOverviewView uses this viewport breakpoint to switch to cards. */
+@media (max-width: 760px) {
+  .wl-board .wl-list { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,290px),1fr)); gap: 10px; padding: 10px; }
+  .wl-board .wl-columns { display: none; }
+  .wl-board .wl-row { grid-template-columns: repeat(3,1fr); min-height: 178px; padding: 12px; border: 1px solid var(--line); }
+  .wl-board .wl-row > :is(:first-child,:last-child) { grid-column: 1 / -1; }
+  .wl-board .wl-row .wl-item > i { width: 50px; height: 50px; }
+  .wl-board .wl-row > i:last-child { height: 32px; }
+}
+
+/* Draw the shape, not the data: a silent axis grid or three rows of theme choices. */
+.wl-surface {
+  position:relative; isolation:isolate; min-height:clamp(284px,35cqw,424px); display:flex; align-items:center;
+  justify-content:center; flex-direction:column; gap:14px; color:var(--at-muted); font:500 13px/1.5 var(--atlas-face);
+}
+.wl-surface[data-surface=detail-trend] { min-height:clamp(280px,33cqw,338px); margin-top:18px; }
+.wl-surface > span { padding:6px 12px; background:var(--at-solid); border-left:2px solid var(--ui-accent); }
+.wl-place { position:absolute; z-index:-1; overflow:clip; inset:10% 6% 14%; border:solid var(--at-line); border-width:0 0 1px 1px;
+  background:linear-gradient(to right,var(--at-line2) 1px,transparent 1px) 0 0 / 12.5% 100%,
+             linear-gradient(var(--at-line2) 1px,transparent 1px) 0 0 / 100% 20%; }
+.wl-surface[data-surface=theme] { align-items:flex-start; justify-content:flex-start; min-height:0; padding-block:20px; }
+.wl-surface[data-surface=theme] .wl-place { position:relative; inset:auto; display:grid; gap:16px; width:100%; border:0; background:none; }
+.wl-surface[data-surface=theme] i { height:64px; background:linear-gradient(90deg,var(--at-line2) 34%,transparent 34%) top/100% 10px no-repeat,
+  linear-gradient(90deg,var(--at-line2) 94%,transparent 94%) bottom/33.333% 40px repeat-x; }
+
+/* One shared glint instead of an animation per cell. EchoDot and Kicker also obey still mode. */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion=off]):not([data-skeleton=still]) :is(.wl-body,.wl-place)::after {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(106deg, transparent 37%, color-mix(in srgb,var(--solid,var(--at-solid)) 50%,transparent), transparent 63%);
+    animation: atlas-glide 2.6s ease-in-out infinite;
+  }
+}
+html:is([data-motion=off],[data-skeleton=still]) .workspace-load *,
+html:is([data-motion=off],[data-skeleton=still]) .workspace-load *::before,
+html:is([data-motion=off],[data-skeleton=still]) .workspace-load *::after { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-load *, .workspace-load *::before, .workspace-load *::after { animation: none !important; transition: none !important; }
+}
+
+@container workspace-load (max-width:444px) { .wl-heading .wh-index {display:none;} }

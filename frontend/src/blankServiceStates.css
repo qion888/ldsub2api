@@ -1,0 +1,96 @@
+/* D17 · 2026-12-21 · Service workbench empty states. Copy and actions stay owned by each page. */
+
+.dispatch-studio .ds-empty > .ds-empty-art {
+  display: grid;
+  place-items: center;
+  width: min(100%, 152px);
+  max-width: 100%;
+  aspect-ratio: 8 / 5;
+  color: var(--ds-key);
+  pointer-events: none;
+}
+.dispatch-studio .ds-empty > .ds-empty-art > .atlas-blank,
+.dispatch-studio .ds-task-empty > .atlas-blank,
+.dispatch-studio .ds-snapshot-empty > .atlas-blank {
+  display: block;
+  max-width: 100%;
+}
+.dispatch-studio .ds-task-empty {
+  display: grid;
+  grid-template-columns: minmax(82px, 116px) minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  min-height: 84px;
+  padding: 8px 0;
+  color: var(--muted);
+}
+.dispatch-studio .ds-task-empty p { min-width: 0; }
+.dispatch-studio .ds-snapshot-empty {
+  display: grid;
+  grid-template-columns: minmax(88px, 124px) minmax(0, 1fr);
+  align-items: center;
+  gap: 9px 14px;
+  min-height: 88px;
+  color: var(--muted);
+}
+.dispatch-studio .ds-snapshot-empty p { min-width: 0; }
+.dispatch-studio .ds-activity .ds-empty { padding: 12px 0 18px; }
+
+.pref-scope .ps-blank-state {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 7px;
+  min-height: 128px;
+  padding: 18px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.pref-scope .ps-blank-art {
+  display: grid;
+  place-items: center;
+  width: min(100%, 150px);
+  min-height: 48px;
+  pointer-events: none;
+}
+.pref-scope .ps-blank-art > .atlas-blank { display: block; max-width: 100%; }
+.pref-scope .ps-blank-state strong { color: var(--ink); font-size: 13px; }
+.pref-scope .ps-blank-state > span { max-width: 34em; font-size: 12px; line-height: 1.55; }
+.pref-scope .ps-group .ps-blank-state { min-height: 154px; }
+
+.login-studio .ls-empty .ls-sounding {
+  min-height: 74px;
+  width: min(184px, 100%);
+}
+.login-studio .ls-empty .ls-sounding > .atlas-blank { display: block; max-width: 100%; }
+.login-studio .ls-picker-list .ls-empty {
+  min-height: 154px;
+  padding-block: 16px;
+}
+.login-studio .ls-picker-list .ls-empty .ls-sounding { min-height: 54px; width: min(132px, 100%); }
+.login-studio .ls-mini-empty--art {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  min-height: 174px;
+  padding: 16px;
+  text-align: center;
+}
+.login-studio .ls-mini-empty--art > .atlas-blank { display: block; max-width: 100%; }
+
+@media (max-width: 560px) {
+  .dispatch-studio .ds-task-empty,
+  .dispatch-studio .ds-snapshot-empty { grid-template-columns: minmax(76px, 104px) minmax(0, 1fr); gap: 8px 10px; }
+  .pref-scope .ps-group .ps-blank-state { min-height: 132px; }
+  .login-studio .ls-empty { padding-inline: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dispatch-studio .ds-empty-art,
+  .dispatch-studio .ds-task-empty,
+  .dispatch-studio .ds-snapshot-empty,
+  .pref-scope .ps-blank-art,
+  .login-studio .ls-sounding,
+  .login-studio .ls-mini-empty--art { transition: none; animation: none; }
+}

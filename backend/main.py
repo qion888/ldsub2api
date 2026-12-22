@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
-from urllib.request import Request, urlopen
+from urllib.request import ProxyHandler, Request, build_opener, urlopen
 
 
 # Support both ``python backend/main.py`` and ``python -m backend.main``.
@@ -50,12 +50,16 @@ from order_query.browser_verification import OrderQueryBrowserVerificationManage
 from order_query import routes as order_query_routes
 from order_query.service import OrderQueryService
 from sub2api import automation as sub2api_automation
+from sub2api import activity as sub2api_activity
 from sub2api import card_import_history as sub2api_card_history
 from sub2api import client as sub2api_client
+from sub2api import login_proxy as sub2api_login_proxy
 from sub2api import payloads as sub2api_payloads
 from sub2api import reclaim as sub2api_reclaim
+from sub2api import revive as sub2api_revive
 from sub2api import routes as sub2api_routes
 from sub2api import settings as sub2api_config
+from sub2api import store as sub2api_store
 from sub2api import worker as sub2api_worker
 from sub2api.constants import CODEX_FINGERPRINT_MODES, DEFAULT_AUTOMATION, DEFAULT_URL
 from user import auth as user_auth
@@ -64,17 +68,17 @@ from user.errors import UserServiceError
 from version_control import RepositoryConfig, VersionControlService
 from version_control import routes as version_control_routes
 
-HOST = os.environ.get("LDXP_HOST", "127.0.0.1")
-PORT = int(os.environ.get("LDXP_PORT", "8000"))
-FRONTEND_URL = os.environ.get("LDXP_FRONTEND_URL", "http://127.0.0.1:5173/")
-DB_PATH = Path(os.environ.get("LDXP_DB_PATH", str(Path(__file__).with_name("monitor.db"))))
+HOST = os.environ.get("TIDEMARK_HOST", "127.0.0.1")
+PORT = int(os.environ.get("TIDEMARK_PORT", "8000"))
+FRONTEND_URL = os.environ.get("TIDEMARK_FRONTEND_URL", "http://127.0.0.1:5173/")
+DB_PATH = Path(os.environ.get("TIDEMARK_DB_PATH", str(Path(__file__).with_name("monitor.db"))))
 ALLOWED_HOST = storefront.ALLOWED_HOST
 MAX_RESPONSE_BYTES = storefront.MAX_RESPONSE_BYTES
 USER_AGENT = storefront.USER_AGENT
 VISITOR_ID_PATTERN = storefront.VISITOR_ID_PATTERN
 WAF_MARKERS = storefront.WAF_MARKERS
 UNLISTED_ERROR_MARKERS = storefront.UNLISTED_ERROR_MARKERS
-DEFAULT_REDEEM_URL = "https://30d.team"
+DEFAULT_REDEEM_URL = ""
 DEFAULT_SUB2API_URL = DEFAULT_URL
 DEFAULT_SUB2API_AUTOMATION = DEFAULT_AUTOMATION
 MAX_EXTERNAL_JSON_BYTES = 8 * 1024 * 1024
@@ -115,6 +119,8 @@ def init_database() -> None:
         minimum_interval=MIN_INTERVAL,
     )
     sub2api_card_history.initialize(database)
+    sub2api_store.initialize(database)
+    sub2api_activity.configure_persistence(database)
     USER_SERVICE.initialize()
     # Prime the policy cache so a transient SQLite lock cannot take down all
     # legacy monitoring endpoints while the background workers are starting.
@@ -473,8 +479,8 @@ def _normalize_service_url(value: Any, default: str) -> str:
 
 
 def redeem_settings() -> dict[str, Any]:
-    value = _setting_json("redeem", {"base_url": DEFAULT_REDEEM_URL})
-    return {"base_url": _normalize_service_url(value.get("base_url"), DEFAULT_REDEEM_URL)}
+    # 卡密找回接口已废弃，不再读取或暴露历史服务地址。
+    return {"base_url": ""}
 
 
 def sub2api_settings(*, reveal: bool = False) -> dict[str, Any]:
@@ -483,6 +489,14 @@ def sub2api_settings(*, reveal: bool = False) -> dict[str, Any]:
         _normalize_service_url,
         reveal=reveal,
     )
+
+
+def sub2api_import_policy() -> dict[str, Any]:
+    return sub2api_config.read_import_policy(_setting_json)
+
+
+def save_sub2api_import_policy(data: dict[str, Any]) -> dict[str, Any]:
+    return sub2api_config.save_import_policy(data, store_setting=_store_setting)
 
 
 def sub2api_automation_settings() -> dict[str, Any]:
@@ -495,6 +509,38 @@ def sub2api_automation_state() -> dict[str, Any]:
 
 def list_sub2api_card_import_records(query_values: dict[str, list[str]]) -> dict[str, Any]:
     return sub2api_card_history.list_records(database, query_values)
+
+
+def list_sub2api_activity_events(query_values: dict[str, list[str]] | None = None) -> dict[str, Any]:
+    values = query_values or {}
+    try:
+        since = int(values.get("since", ["0"])[0])
+    except (TypeError, ValueError):
+        since = 0
+    source = values.get("source", [""])[0]
+    return sub2api_activity.list_events(
+        since=since, source=source, database_factory=database
+    )
+
+
+def proxy_sub2api_login(
+    path: str,
+    *,
+    payload: dict[str, Any] | None = None,
+    query: dict[str, list[str]] | None = None,
+) -> dict[str, Any]:
+    # 后端是 Sub2API 配置的唯一真源；登录/迁移请求都把它带给引擎，避免引擎
+    # 因本机 settings.json 缺失而误判「未配置」。揭示的密钥只走本机回环请求头，
+    # 不写日志、不回传前端、不落盘。
+    connection = sub2api_settings(reveal=True)
+    connection = dict(connection) if isinstance(connection, dict) else {}
+    # 「分组与导入」策略随连接信息一次性带给引擎，确保登录/导出/复活导入
+    # 按前端保存的分组、代理与导入方式执行，而不是回落到引擎默认空分组。
+    connection.update(sub2api_import_policy())
+    return sub2api_login_proxy.proxy_request(
+        path, payload=payload, query=query, database_factory=database,
+        sub2api_config=connection,
+    )
 
 
 def create_sub2api_card_import_record(payload: dict[str, Any]) -> dict[str, Any]:
@@ -623,14 +669,26 @@ def _store_setting(key: str, value: dict[str, Any]) -> None:
     monitor_setting_store.store_json(database, key, value)
 
 
+def _sub2api_timeout_seconds() -> int:
+    """Effective upstream timeout (seconds) from the configurable policy."""
+    try:
+        policy = sub2api_import_policy()
+        timeout_ms = int(policy.get("timeout_ms", 15000) or 15000)
+        return max(3, min(120, timeout_ms // 1000))
+    except Exception:  # noqa: BLE001 - fall back safely if settings are unavailable
+        return 30
+
+
 def _external_json_request(
     method: str,
     endpoint: str,
     payload: Any = None,
     *,
     headers: dict[str, str] | None = None,
-    timeout: int = 30,
+    timeout: int | None = None,
 ) -> tuple[int, Any, str]:
+    if timeout is None:
+        timeout = _sub2api_timeout_seconds()
     body = None
     request_headers = {"Accept": "application/json", "User-Agent": USER_AGENT}
     if headers:
@@ -641,8 +699,14 @@ def _external_json_request(
             raise ValueError("请求内容过大")
         request_headers.setdefault("Content-Type", "application/json")
     request = Request(endpoint, data=body, headers=request_headers, method=method.upper())
+    # 本地 Sub2API 地址永远直连：梯子/系统代理不得把 127.0.0.1 请求绕道出去。
     try:
-        with urlopen(request, timeout=timeout) as response:
+        host = (urlparse(endpoint).hostname or "").lower()
+    except ValueError:
+        host = ""
+    opener = build_opener(ProxyHandler({})) if host in {"127.0.0.1", "localhost", "::1"} else build_opener()
+    try:
+        with opener.open(request, timeout=timeout) as response:
             status = int(getattr(response, "status", 200))
             raw = response.read(MAX_EXTERNAL_JSON_BYTES + 1)
     except HTTPError as exc:
@@ -661,11 +725,7 @@ def _external_json_request(
 
 
 def _redeem_client() -> Any:
-    try:
-        from redeem_api_sdk import RedeemClient
-    except Exception as exc:
-        raise RuntimeError("401 找回依赖未安装，请先运行 pip install -r backend/requirements.txt") from exc
-    return RedeemClient(redeem_settings()["base_url"], timeout=30)
+    raise RuntimeError("卡密找回接口已废弃，请使用「一键复活」")
 
 
 def _dataclass_to_json(value: Any) -> Any:
@@ -1126,13 +1186,13 @@ def persist_sub2api_automation_retry(result: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_sub2api_automation_cycle() -> dict[str, Any]:
-    return sub2api_automation.run_cycle(
+    # 2026-12-22 · 定时周期由卡密找回改为「401 检测 + 登录一键复活」。
+    # 旧卡密编排 sub2api_automation.run_cycle 保留为存量，不再注入 worker。
+    return sub2api_revive.run_revive_cycle(
         settings_loader=sub2api_automation_settings,
         state_loader=sub2api_automation_state,
-        refresh_reclaim=refresh_sub2api_reclaim,
-        reclaim_accounts=reclaim_sub2api_401_accounts,
-        retry_reclaim=retry_sub2api_401_accounts,
-        import_payload=_sub2api_import_payload,
+        list_revive_accounts=lambda: proxy_sub2api_login("/api/sub2api/revive/accounts"),
+        trigger_revive=lambda payload: proxy_sub2api_login("/api/sub2api/revive/one", payload=payload),
         store_state=_store_sub2api_automation_state,
         now=utc_now,
     )
@@ -1247,7 +1307,7 @@ AUTOMATION_WORKER = Sub2ApiAutomationWorker()
 
 class BrowserVerificationManager(CoreBrowserVerificationManager):
     def __init__(self) -> None:
-        configured_profile = os.environ.get("LDXP_WAF_PROFILE_PATH", "").strip()
+        configured_profile = os.environ.get("TIDEMARK_WAF_PROFILE_PATH", "").strip()
         profile_path = Path(configured_profile).expanduser() if configured_profile else Path(__file__).with_name("waf-browser-profile")
         if not profile_path.is_absolute():
             profile_path = PROJECT_ROOT / profile_path
@@ -1529,7 +1589,19 @@ class ApiHandler(BaseHTTPRequestHandler):
             options_loader=fetch_sub2api_options,
             account_loader=fetch_sub2api_account_page,
             card_import_history_loader=list_sub2api_card_import_records,
+            activity_loader=list_sub2api_activity_events,
+            import_policy_loader=sub2api_import_policy,
             query_values=parse_qs(parsed.query),
+        ):
+            return
+        if sub2api_routes.handle_login(
+            path,
+            send_json=self._send_json,
+            proxy=proxy_sub2api_login,
+            principal=_principal,
+            method="GET",
+            query_values=parse_qs(parsed.query),
+            sub2api_config_loader=lambda: sub2api_settings(reveal=True),
         ):
             return
         if path == "/api/pay/juuid":
@@ -1588,6 +1660,17 @@ class ApiHandler(BaseHTTPRequestHandler):
             headers=getattr(self, "headers", None),
             user_agent=str(getattr(self, "headers", {}).get("User-Agent", ""))[:240],
             ip_address=self._request_ip(),
+        ):
+            return
+
+        if sub2api_routes.handle_login(
+            path,
+            send_json=self._send_json,
+            proxy=proxy_sub2api_login,
+            principal=_principal,
+            method="POST",
+            data=data,
+            sub2api_config_loader=lambda: sub2api_settings(reveal=True),
         ):
             return
 
@@ -2236,12 +2319,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             return self._send_json(value)
 
         if path == "/api/redeem/config":
-            try:
-                base_url = _normalize_service_url(data.get("base_url"), DEFAULT_REDEEM_URL)
-            except ValueError as exc:
-                return self._send_json({"detail": str(exc)}, 400)
-            _store_setting("redeem", {"base_url": base_url})
-            return self._send_json({"base_url": base_url})
+            return self._send_json({"base_url": ""})
 
         if sub2api_routes.handle_put(
             path,
@@ -2252,6 +2330,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             settings_loader=sub2api_settings,
             save_automation_settings=save_sub2api_automation_settings,
             automation_state_loader=sub2api_automation_state,
+            save_import_policy=save_sub2api_import_policy,
             card_import_history_updater=update_sub2api_card_import_record,
         ):
             return
@@ -2322,7 +2401,7 @@ def run() -> None:
     if not AUTOMATION_WORKER.is_alive():
         AUTOMATION_WORKER.start()
     server = ThreadingHTTPServer((HOST, PORT), ApiHandler)
-    print(f"LDXP backend running at http://{HOST}:{PORT}")
+    print(f"TIDEMARK backend running at http://{HOST}:{PORT}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

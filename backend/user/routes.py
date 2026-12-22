@@ -30,6 +30,7 @@ _USER_PASSWORD = r"/api/users/(\d+)/password"
 _WATCH_HISTORY = re.compile(r"/api/watches/\d+/history$")
 _SHOP_PRODUCTS = re.compile(r"/api/shops/\d+/products$")
 _CARD_IMPORT_RECORD = re.compile(r"/api/sub2api/card-import-records(?:/\d+)?(?:/retry)?$")
+_QUOTA_REFRESH = re.compile(r"/api/sub2api/accounts/\d+/quota/refresh$")
 _VERSION_BACKUP_DELETE = re.compile(r"/api/version/backups/[A-Za-z0-9_-]{8,100}$")
 _VERSION_PATHS = frozenset({
     "/api/version",
@@ -60,6 +61,9 @@ USER_RECLAIM_EXACT = frozenset({
     "/api/sub2api/reclaim-401/retry",
     "/api/sub2api/reclaim401/retry",
     "/api/sub2api/reclaim-progress",
+    "/api/sub2api/revive/accounts",
+    "/api/sub2api/revive/one",
+    "/api/sub2api/revive/batch",
     "/api/redeem/health-check",
     "/api/redeem/reclaim",
     "/api/redeem/progress",
@@ -157,7 +161,9 @@ def _is_user_allowed(method: str, path: str) -> bool:
 def _user_feature_allowed(method: str, path: str, installation: dict[str, Any]) -> bool:
     """Allow explicitly enabled external-user recovery/import operations."""
     method = method.upper()
-    if bool(installation.get("allow_user_reclaim")) and path in USER_RECLAIM_EXACT:
+    if bool(installation.get("allow_user_reclaim")) and (
+        path in USER_RECLAIM_EXACT or _QUOTA_REFRESH.fullmatch(path)
+    ):
         return method in {"GET", "POST"}
     if bool(installation.get("allow_user_sub2api_import")):
         if path in USER_IMPORT_EXACT and method in {"GET", "POST"}:

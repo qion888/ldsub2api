@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import base64
+import itertools
 import math
+import os
 import re
 import threading
 from typing import Any, Callable
@@ -52,16 +54,26 @@ class OrderQueryService:
         sessions: OrderQuerySessionStore | None = None,
         max_ocr_attempts: int = 5,
         max_concurrent: int = 2,
+        slot_wait_seconds: float = 8.0,
     ) -> None:
         self.client_factory = client_factory
         self.recognizer = recognizer or CaptchaRecognizer()
         self.sessions = sessions or OrderQuerySessionStore()
         self.max_ocr_attempts = max(1, min(5, int(max_ocr_attempts)))
         self._slots = threading.BoundedSemaphore(max(1, int(max_concurrent)))
+        try:
+            configured_wait = float(os.environ.get("TIDEMARK_ORDER_SLOT_WAIT", slot_wait_seconds))
+        except (TypeError, ValueError):
+            configured_wait = slot_wait_seconds
+        self._slot_wait_seconds = max(0.0, min(configured_wait, 30.0))
         self._complaint_state_lock = threading.Lock()
         self._complaint_submitted_trades: set[str] = set()
         self._complaint_inflight_trades: set[str] = set()
         self._complaint_unknown_trades: set[str] = set()
+
+    def _acquire_slot(self) -> bool:
+        """Allow brief queueing so fast repeated UI requests do not fail spuriously."""
+        return self._slots.acquire(timeout=self._slot_wait_seconds)
 
     @staticmethod
     def _validated_request(data: Any) -> dict[str, Any]:
@@ -215,6 +227,15 @@ class OrderQueryService:
                 code = normalize_captcha_code(value)
                 if code and code not in codes:
                     codes.append(code)
+                # Captcha glyph case is visually ambiguous. Try every
+                # per-character case combination while the one-time
+                # challenge is still valid.
+                if callable(recognizer_candidates) and code and any(char.islower() for char in code):
+                    options = [(char.lower(), char.upper()) if char.isalpha() else (char,) for char in code]
+                    for variant in itertools.product(*options):
+                        candidate = "".join(variant)
+                        if candidate not in codes:
+                            codes.append(candidate)
             if not codes:
                 previous_code = ""
                 continue
@@ -352,7 +373,7 @@ class OrderQueryService:
                 return self._with_waf_context(session, request, lambda: self._manual_required(session, attempts=attempts))
 
     def search(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             return self._search(data)
@@ -395,7 +416,7 @@ class OrderQueryService:
             }
 
     def detail(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             return self._detail(data)
@@ -495,7 +516,7 @@ class OrderQueryService:
         }
 
     def complaint_context(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             identity, session = self._complaint_session(data)
@@ -630,7 +651,7 @@ class OrderQueryService:
             }
 
     def complaint_history(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             return self._complaint_history(data)
@@ -651,7 +672,7 @@ class OrderQueryService:
         return context
 
     def complaint_upload(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             identity, session = self._complaint_session(data)
@@ -721,7 +742,7 @@ class OrderQueryService:
             self._slots.release()
 
     def complaint_remove_upload(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             identity, session = self._complaint_session(data)
@@ -737,7 +758,7 @@ class OrderQueryService:
             self._slots.release()
 
     def complaint_submit(self, data: Any) -> dict[str, Any]:
-        if not self._slots.acquire(blocking=False):
+        if not self._acquire_slot():
             raise OrderQueryBusy()
         try:
             identity, session = self._complaint_session(data)
