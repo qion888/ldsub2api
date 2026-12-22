@@ -508,8 +508,11 @@ if (Test-Path -LiteralPath $loginEngineScript) {
     Write-Host "Login engine not found at $loginEngineScript; login features will be unavailable." -ForegroundColor Yellow
 }
 
-Write-Host "Starting backend at http://127.0.0.1:$backendPort"
 $backendScript = Join-Path $backendDirectory 'main.py'
+$frontendLog = Join-Path $logDirectory 'frontend.log'
+$frontendErrorLog = Join-Path $logDirectory 'frontend.error.log'
+$frontendArguments = "--prefix `"$frontendDirectory`" run dev -- --host 127.0.0.1 --port $frontendPort --strictPort"
+$restartRequestFile = Join-Path $runtimeDirectory 'restart-request'
 # 本地回环地址永不走代理：即使终端继承了梯子的 HTTP_PROXY，也不影响本机 Sub2API 读写。
 $prevBackendNoProxy = $env:NO_PROXY
 $curBackendNoProxy = if ($env:NO_PROXY) { $env:NO_PROXY } elseif ($env:no_proxy) { $env:no_proxy } else { '' }
@@ -518,56 +521,101 @@ foreach ($hostName in @('127.0.0.1','localhost','::1')) {
         $curBackendNoProxy = if ($curBackendNoProxy) { "$curBackendNoProxy,$hostName" } else { $hostName }
     }
 }
-$env:NO_PROXY = $curBackendNoProxy
-$env:no_proxy = $curBackendNoProxy
-$backendProcess = Start-Process $pythonExecutable `
-    -ArgumentList ('"{0}"' -f $backendScript) `
-    -WorkingDirectory $backendDirectory `
-    -WindowStyle Hidden `
-    -PassThru
-$env:NO_PROXY = $prevBackendNoProxy
+$backendProcess = $null
 $frontendProcess = $null
+$restartCycle = 0
 
 try {
-    Set-Content -LiteralPath $backendPidFile -Value $backendProcess.Id -NoNewline
-    Wait-LdxpBackend $backendPort $backendProcess
-    $env:TIDEMARK_API_TARGET = "http://127.0.0.1:$backendPort"
-    $frontendLog = Join-Path $logDirectory 'frontend.log'
-    $frontendErrorLog = Join-Path $logDirectory 'frontend.error.log'
-    $frontendArguments = "--prefix `"$frontendDirectory`" run dev -- --host 127.0.0.1 --port $frontendPort --strictPort"
-    $frontendProcess = Start-Process $npmExecutable `
-        -ArgumentList $frontendArguments `
-        -WorkingDirectory $frontendDirectory `
-        -WindowStyle Hidden `
-        -RedirectStandardOutput $frontendLog `
-        -RedirectStandardError $frontendErrorLog `
-        -PassThru
-    Wait-LdxpFrontend $frontendPort $frontendProcess
-    Open-LdxpBrowser "http://127.0.0.1:$frontendPort/"
-    Write-Host ''
-    Write-Host '========================================' -ForegroundColor DarkGray
-    Write-Host 'TIDEMARK services started' -ForegroundColor Green
-    Write-Host "Frontend:      http://127.0.0.1:$frontendPort" -ForegroundColor Cyan
-    Write-Host "Backend API:   http://127.0.0.1:$backendPort" -ForegroundColor Cyan
-    Write-Host "Health check:  http://127.0.0.1:$backendPort/api/health" -ForegroundColor Cyan
-    Write-Host "Account list:  http://127.0.0.1:$backendPort/api/sub2api/accounts" -ForegroundColor Cyan
-    if ($loginEngineProcess) {
-        Write-Host "Login engine:  http://127.0.0.1:$loginEnginePort" -ForegroundColor Cyan
+    while ($true) {
+        $restartCycle++
+        Write-Host "Starting backend at http://127.0.0.1:$backendPort"
+        $env:NO_PROXY = $curBackendNoProxy
+        $env:no_proxy = $curBackendNoProxy
+        $backendProcess = Start-Process $pythonExecutable `
+            -ArgumentList ('"{0}"' -f $backendScript) `
+            -WorkingDirectory $backendDirectory `
+            -WindowStyle Hidden `
+            -PassThru
+        $env:NO_PROXY = $prevBackendNoProxy
+        Set-Content -LiteralPath $backendPidFile -Value $backendProcess.Id -NoNewline
+        Wait-LdxpBackend $backendPort $backendProcess
+        $env:TIDEMARK_API_TARGET = "http://127.0.0.1:$backendPort"
+        $frontendProcess = Start-Process $npmExecutable `
+            -ArgumentList $frontendArguments `
+            -WorkingDirectory $frontendDirectory `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $frontendLog `
+            -RedirectStandardError $frontendErrorLog `
+            -PassThru
+        Wait-LdxpFrontend $frontendPort $frontendProcess
+        if ($restartCycle -eq 1) {
+            Open-LdxpBrowser "http://127.0.0.1:$frontendPort/"
+            Write-Host ''
+            Write-Host '========================================' -ForegroundColor DarkGray
+            Write-Host 'TIDEMARK services started' -ForegroundColor Green
+            Write-Host "Frontend:      http://127.0.0.1:$frontendPort" -ForegroundColor Cyan
+            Write-Host "Backend API:   http://127.0.0.1:$backendPort" -ForegroundColor Cyan
+            Write-Host "Health check:  http://127.0.0.1:$backendPort/api/health" -ForegroundColor Cyan
+            Write-Host "Account list:  http://127.0.0.1:$backendPort/api/sub2api/accounts" -ForegroundColor Cyan
+            if ($loginEngineProcess) {
+                Write-Host "Login engine:  http://127.0.0.1:$loginEnginePort" -ForegroundColor Cyan
+            }
+            Write-Host "Ports:         frontend=$frontendPort  backend=$backendPort  login-engine=$loginEnginePort" -ForegroundColor Yellow
+            if ($NoBrowser -or $env:TIDEMARK_OPEN_BROWSER -eq '0') {
+                Write-Host 'Browser:       disabled' -ForegroundColor DarkGray
+            }
+            Write-Host 'Press Ctrl+C to stop all services.' -ForegroundColor DarkGray
+            Write-Host '========================================' -ForegroundColor DarkGray
+        } else {
+            Write-Host 'TIDEMARK services restarted' -ForegroundColor Green
+            Write-Host "Frontend:      http://127.0.0.1:$frontendPort" -ForegroundColor Cyan
+            Write-Host "Backend API:   http://127.0.0.1:$backendPort" -ForegroundColor Cyan
+        }
+
+        # 仅在收到 /api/version/restart 的重启标记时自动拉起；异常退出不做无限重启。
+        while (-not $frontendProcess.HasExited -and -not $backendProcess.HasExited -and -not (Test-Path -LiteralPath $restartRequestFile)) {
+            Start-Sleep -Milliseconds 400
+        }
+        $restartRequested = Test-Path -LiteralPath $restartRequestFile
+        if ($restartRequested -and $backendProcess -and -not $backendProcess.HasExited) {
+            # 后端提交重启请求后会自行退出，先等它释放监听端口。
+            $backendProcess.WaitForExit(5000) | Out-Null
+        }
+        Remove-Item -LiteralPath $restartRequestFile -Force -ErrorAction SilentlyContinue
+        if ($frontendProcess -and -not $frontendProcess.HasExited) {
+            Stop-Process -Id $frontendProcess.Id -Force -ErrorAction SilentlyContinue
+        }
+        if ($backendProcess -and -not $backendProcess.HasExited) {
+            Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue
+        }
+        $frontendProcess = $null
+        $backendProcess = $null
+        if (-not $restartRequested) {
+            throw '服务进程已退出（并非重启请求），已停止全部服务。'
+        }
+        # npm 启动的 Vite 子进程不会随 npm 退出，按监听端口清理残留后再重拉。
+        foreach ($port in @($backendPort, $frontendPort)) {
+            $owners = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+            foreach ($owner in $owners) {
+                if ($owner -and $owner -ne $PID) {
+                    Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+        $portDeadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $portDeadline) {
+            $listeners = @(Get-NetTCPConnection -LocalPort $backendPort, $frontendPort -State Listen -ErrorAction SilentlyContinue)
+            if (-not $listeners) { break }
+            Start-Sleep -Milliseconds 300
+        }
     }
-    Write-Host "Ports:         frontend=$frontendPort  backend=$backendPort  login-engine=$loginEnginePort" -ForegroundColor Yellow
-    if ($NoBrowser -or $env:TIDEMARK_OPEN_BROWSER -eq '0') {
-        Write-Host 'Browser:       disabled' -ForegroundColor DarkGray
-    }
-    Write-Host 'Press Ctrl+C to stop all services.' -ForegroundColor DarkGray
-    Write-Host '========================================' -ForegroundColor DarkGray
-    $frontendProcess.WaitForExit()
 }
 finally {
     if ($frontendProcess -and -not $frontendProcess.HasExited) {
         Stop-Process -Id $frontendProcess.Id -Force -ErrorAction SilentlyContinue
     }
-    if (-not $backendProcess.HasExited) {
-        Stop-Process -Id $backendProcess.Id
+    if ($backendProcess -and -not $backendProcess.HasExited) {
+        Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue
     }
     if ($loginEngineProcess -and -not $loginEngineProcess.HasExited) {
         Stop-Process -Id $loginEngineProcess.Id -Force -ErrorAction SilentlyContinue

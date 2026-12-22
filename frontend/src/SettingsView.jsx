@@ -38,6 +38,7 @@ import {
   normalizeShopBatchSyncInterval,
 } from './shopBatchSyncModel.js';
 import {normalizeBackupList, normalizeVersionInfo, versionBlockReason, versionStatusLabel} from './versionModel.js';
+import {requestServiceRestart} from './versionRestart.js';
 
 const EMPTY_BASIC = {site_name: '', announcement: '', contact_email: '', timezone: 'Asia/Shanghai', base_url: ''};
 const GITHUB_REPOSITORY_URL = 'https://github.com/qion888/ldsub2api';
@@ -296,6 +297,7 @@ export default function SettingsView({renderHeading, request, appearance, user, 
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [versionInfo, setVersionInfo] = useState(null);
   const [versionBusy, setVersionBusy] = useState('');
+  const [versionRestarting, setVersionRestarting] = useState(false);
   const [versionError, setVersionError] = useState('');
   const [backupBusy, setBackupBusy] = useState('');
 
@@ -563,6 +565,17 @@ export default function SettingsView({renderHeading, request, appearance, user, 
     }
   };
 
+  const restartVersionService = async () => {
+    setVersionRestarting(true);
+    setVersionError('');
+    try {
+      await requestServiceRestart(request, notify);
+    } catch (requestError) {
+      setVersionError(requestError.message || '重启服务失败');
+      setVersionRestarting(false);
+    }
+  };
+
   const checkVersionUpdates = async () => {
     setVersionBusy('check');
     setVersionError('');
@@ -736,7 +749,7 @@ export default function SettingsView({renderHeading, request, appearance, user, 
   };
   const search = filter.trim().toLowerCase();
   const matchingUsers = !search ? users : users.filter(entry => [entry.username, entry.display_name].some(name => name.toLowerCase().includes(search)));
-  const versionLocked = Boolean(versionBusy || backupBusy);
+  const versionLocked = Boolean(versionBusy || versionRestarting || backupBusy);
   const announcementLength = Array.from(basic.announcement || '').length;
 
   const prefs = appearance?.current;
@@ -951,6 +964,9 @@ export default function SettingsView({renderHeading, request, appearance, user, 
                   disabled={versionLocked || (versionInfo.update_available && !versionInfo.update_ready)}>
                   <CloudDownload/>{versionBusy === 'update' ? '更新中' : '立即更新'}
                 </AtlasButton>}
+                {versionInfo?.needs_restart && <AtlasButton variant="accent" type="button" onClick={restartVersionService} disabled={versionLocked}>
+                  <RefreshCw className={versionRestarting ? 'spin' : ''}/>{versionRestarting ? '正在重启' : '重启服务'}
+                </AtlasButton>}
               </div>
             </Group>
             {versionInfo && <>
@@ -1015,7 +1031,7 @@ function Fact({title, value, children}) {
 
 function VersionSummary({info}) {
   const archive = info.installation_mode === 'archive';
-  const warning = info.needs_restart ? '新版本已安装，请重启后端与前端服务。' : versionBlockReason(info);
+  const warning = info.needs_restart ? '新版本已安装，请点击「重启服务」以加载新代码。' : versionBlockReason(info);
   const Mark = info.needs_restart ? AlertTriangle : info.status === 'up_to_date' ? CheckCircle2 : GitBranch;
   return <>
     <div className="ps-version-plate">

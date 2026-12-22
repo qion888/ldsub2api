@@ -124,6 +124,43 @@ class VersionControlService:
             now=self._now,
         )
         self._archives = ArchiveUpdateManager(config.root, now=self._now)
+        self._restart_request_path = self.config.root / ".runtime" / "restart-request"
+        self._restart_required_path = self.config.root / ".runtime" / "restart-required"
+
+    def _write_restart_flag(self, path: Path, payload: dict[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_suffix(".json.tmp")
+        try:
+            temporary.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(temporary, path)
+        except OSError as exc:
+            temporary.unlink(missing_ok=True)
+            raise VersionControlError(
+                "重启标记写入失败",
+                code="restart_flag_write_failed",
+                status=500,
+            ) from exc
+
+    def clear_restart_required(self) -> None:
+        self._restart_required_path.unlink(missing_ok=True)
+
+    def _mark_restart_required(self, reason: str) -> None:
+        self._write_restart_flag(
+            self._restart_required_path,
+            {"reason": reason, "at": self._now().astimezone(timezone.utc).isoformat(timespec="seconds")},
+        )
+
+    def request_restart(self) -> dict[str, Any]:
+        """Request a supervised restart from start.ps1 after the response is sent."""
+        self._write_restart_flag(
+            self._restart_request_path,
+            {"requested_at": self._now().astimezone(timezone.utc).isoformat(timespec="seconds")},
+        )
+        threading.Timer(1.0, os._exit, args=(0,)).start()
+        return {
+            "ok": True,
+            "message": "重启请求已提交，服务正在重新启动",
+        }
 
     def _run_git(self, *arguments: str, check: bool = True) -> subprocess.CompletedProcess[str]:
         command = ["git", "-C", str(self.config.root), *arguments]
@@ -284,6 +321,7 @@ class VersionControlService:
             "ok": True,
             **state,
             "status": "ready" if state["can_update"] else "blocked",
+            "needs_restart": self._restart_required_path.exists(),
             "database": self._backups.database_status(),
             "backups": backups,
             "last_update": self._read_last_update(),
@@ -682,6 +720,7 @@ class VersionControlService:
                 "updated_at": self._now().astimezone(timezone.utc).isoformat(timespec="seconds"),
             }
             self._write_last_update(last_update)
+            self._mark_restart_required("update")
         except Exception as exc:
             recovery_errors: list[str] = []
             try:
@@ -800,6 +839,7 @@ class VersionControlService:
                 "updated_at": self._now().astimezone(timezone.utc).isoformat(timespec="seconds"),
             }
             self._write_last_update(last_update)
+            self._mark_restart_required("update")
             return {
                 "ok": True,
                 **after,
@@ -923,6 +963,7 @@ class VersionControlService:
                         code_version=previous_version,
                     )
                 after = self._repository_state()
+                self._mark_restart_required("rollback")
                 return {
                     "ok": True,
                     "status": "rolled_back",
@@ -952,6 +993,7 @@ class VersionControlService:
                     code_version=str(last_update.get("previous_version") or ""),
                 )
             after = self._repository_state()
+            self._mark_restart_required("rollback")
             return {
                 "ok": True,
                 "status": "rolled_back",

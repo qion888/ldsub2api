@@ -106,6 +106,7 @@ VERSION_SERVICE = VersionControlService(
     RepositoryConfig.from_environment(PROJECT_ROOT),
     database_path=DB_PATH,
 )
+VERSION_SERVICE.clear_restart_required()
 
 
 def init_database() -> None:
@@ -1684,6 +1685,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             create_backup=VERSION_SERVICE.create_backup,
             restore_backup=VERSION_SERVICE.restore_backup,
             rollback_update=VERSION_SERVICE.rollback_update,
+            request_restart=VERSION_SERVICE.request_restart,
         ):
             return
 

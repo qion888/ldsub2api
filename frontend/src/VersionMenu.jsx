@@ -19,6 +19,7 @@ import './versionNotice.css';
 
 import {isAdmin} from './authModel.js';
 import {normalizeVersionInfo, versionBlockReason, versionStatusLabel} from './versionModel.js';
+import {requestServiceRestart} from './versionRestart.js';
 import {readVersionDemo, versionNotice} from './versionNotice.js';
 
 export const GITHUB_REPOSITORY_URL = 'https://github.com/qion888/ldsub2api';
@@ -68,6 +69,18 @@ export default function VersionMenu({request, user, onOpenSettings, notify}) {
       setError(requestError.message || '版本信息加载失败');
       return null;
     } finally {
+      setBusy('');
+    }
+  }, [canRequest, notify, request]);
+
+  const restartService = useCallback(async () => {
+    if (!canRequest) return;
+    setBusy('restart');
+    setError('');
+    try {
+      await requestServiceRestart(request, notify);
+    } catch (requestError) {
+      setError(requestError.message || '重启服务失败');
       setBusy('');
     }
   }, [canRequest, notify, request]);
@@ -205,7 +218,7 @@ export default function VersionMenu({request, user, onOpenSettings, notify}) {
   const restart = kind === 'restart';
   const status = checking ? '正在检查' : restart ? '需重启服务' : simulated ? '发现新版本'
     : info ? versionStatusLabel(info) : admin ? '点击检查更新' : '本地版本';
-  const reason = info?.needs_restart ? '新版本已安装，请重启后端与前端服务。' : info ? versionBlockReason(info) : '';
+  const reason = info?.needs_restart ? '新版本已安装，请点击「重启服务」以加载新代码。' : info ? versionBlockReason(info) : '';
   const releaseUrl = info?.release?.url || info?.repository_url || GITHUB_REPOSITORY_URL;
   const updateLabel = latestVersion ? `发现新版本 v${latestVersion}` : '发现新版本';
   const noticeLabel = restart ? '需重启服务' : kind ? updateLabel : '';
@@ -257,6 +270,9 @@ export default function VersionMenu({request, user, onOpenSettings, notify}) {
           {!simulated && <a className="ps-action" href={releaseUrl} target="_blank" rel="noreferrer"><ExternalLink size={15}/>查看发布</a>}
           {admin && <AtlasButton variant={updateReady ? 'accent' : 'ghost'} type="button" onClick={canRequest ? installUpdate : undefined} disabled={Boolean(busy) || !updateReady}>
             <CloudDownload/>{busy === 'update' ? '更新中' : '立即更新'}
+          </AtlasButton>}
+          {admin && info?.needs_restart && <AtlasButton variant="accent" type="button" onClick={restartService} disabled={Boolean(busy)}>
+            <RefreshCw className={busy === 'restart' ? 'spin' : ''}/>{busy === 'restart' ? '正在重启' : '重启服务'}
           </AtlasButton>}
           {canRequest && info?.last_update?.can_rollback && <button className="ps-action" type="button" onClick={rollbackUpdate} disabled={Boolean(busy)}>
             <RotateCcw size={15}/>{busy === 'rollback' ? '回退中' : '版本回退'}

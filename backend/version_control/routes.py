@@ -11,6 +11,7 @@ from .errors import VersionControlError
 VERSION_PATH = "/api/version"
 VERSION_CHECK_PATH = "/api/version/check"
 VERSION_UPDATE_PATH = "/api/version/update"
+VERSION_RESTART_PATH = "/api/version/restart"
 VERSION_BACKUP_PATH = "/api/version/backup"
 VERSION_BACKUPS_PATH = "/api/version/backups"
 VERSION_RESTORE_PATH = "/api/version/restore"
@@ -84,8 +85,9 @@ def handle_post(
     create_backup: Callable[[str], dict[str, Any]] | None = None,
     restore_backup: Callable[[Any], dict[str, Any]] | None = None,
     rollback_update: Callable[..., dict[str, Any]] | None = None,
+    request_restart: Callable[[], dict[str, Any]] | None = None,
 ) -> bool:
-    if path not in {VERSION_CHECK_PATH, VERSION_UPDATE_PATH}:
+    if path not in {VERSION_CHECK_PATH, VERSION_UPDATE_PATH, VERSION_RESTART_PATH}:
         if path not in {VERSION_BACKUP_PATH, VERSION_RESTORE_PATH, VERSION_ROLLBACK_PATH}:
             return False
     if not _require_admin(principal, send_json):
@@ -94,6 +96,10 @@ def handle_post(
         operation = check_updates
     elif path == VERSION_UPDATE_PATH:
         operation = install_update
+    elif path == VERSION_RESTART_PATH:
+        if request_restart is None:
+            return False
+        operation = request_restart
     elif path == VERSION_BACKUP_PATH:
         if create_backup is None:
             return False
