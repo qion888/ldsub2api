@@ -271,6 +271,8 @@ npm --prefix ./frontend ci
 4. 需要无人值守时在 **Sub2API → 定时自动化** 打开「开启定时自动化」与「自动复活 401」，可用「立即检查」手动触发一轮。定时只处理 401/error 且凭证齐全的账号，失败账号下轮继续尝试。
 5. 登录、导出或复活任务的逐行进度与结果可在 **Sub2API → 运行日志** 查看，排查失败时先看这里的报错。
 
+> 账号登录与 2FA 会话能力由内置登录引擎提供，该引擎基于 [chatgpt-2fa-session-manager](https://github.com/tswawa/chatgpt-2fa-session-manager)，感谢这个项目提供的账号登录引擎。
+
 ### 调整主题与检查更新
 
 - 点击页面顶部标题栏的**主题设置**（调色板图标）打开主题工作台，可调整配色、字体、内容密度、页面边距与动效；抽屉内只做预览，点「完成」才保存，取消 / Esc / 遮罩关闭会丢弃草稿。
@@ -337,6 +339,10 @@ npm --prefix .\frontend install
 npm --prefix .\frontend test
 npm --prefix .\frontend run build
 ```
+
+## 支持本项目
+
+如果 TIDEMARK 对你有帮助，欢迎在 [GitHub 仓库](https://github.com/qion888/ldsub2api) 点个 **Star** 支持一下，也欢迎把使用体验分享给朋友或提交 [Issue](https://github.com/qion888/ldsub2api/issues)。
 
 ## 许可证
 
