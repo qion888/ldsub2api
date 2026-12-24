@@ -5,6 +5,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import hmac
+import os
 import secrets
 import threading
 import time
@@ -214,12 +215,17 @@ class OrderQuerySessionStore:
     def __init__(
         self,
         *,
-        ttl_seconds: int = 300,
+        ttl_seconds: int | None = None,
         max_sessions: int = 64,
         cache_seconds: int = 5,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
-        self.ttl_seconds = max(30, min(600, int(ttl_seconds)))
+        if ttl_seconds is None:
+            try:
+                ttl_seconds = int(os.environ.get("TIDEMARK_ORDER_SESSION_TTL", "900"))
+            except (TypeError, ValueError):
+                ttl_seconds = 900
+        self.ttl_seconds = max(30, min(1800, int(ttl_seconds)))
         self.max_sessions = max(1, int(max_sessions))
         self.cache_seconds = max(0, min(30, int(cache_seconds)))
         self._clock = clock

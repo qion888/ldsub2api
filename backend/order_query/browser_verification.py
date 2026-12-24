@@ -16,7 +16,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 from http.cookiejar import Cookie
@@ -81,6 +80,7 @@ class OrderQueryBrowserVerificationManager:
         self.request: dict[str, int] | None = None
         self._challenge_dom_seen = False
         self._challenge_cookie_baseline = ""
+        self._last_cookie_count = 0
         self._challenge_window_handle: str | None = None
         self._challenge_observation = ""
         self._challenge_observation_count = 0
@@ -182,6 +182,7 @@ class OrderQueryBrowserVerificationManager:
         self._challenge_window_handle = None
         self._challenge_dom_seen = False
         self._challenge_cookie_baseline = ""
+        self._last_cookie_count = 0
         self._challenge_observation = ""
         self._challenge_observation_count = 0
         self._challenge_ready = False
@@ -195,7 +196,17 @@ class OrderQueryBrowserVerificationManager:
             self._terminate_process(service_process)
         self._terminate_process(browser_process)
         if active_profile is not None:
-            shutil.rmtree(active_profile, ignore_errors=True)
+            # 复用固定浏览器配置目录以保留已验证的 Cookie/历史，并避免每次
+            # 删除数百个临时文件触发受限环境的批量删除保护。仅清理残留锁文件。
+            self._clear_profile_locks(active_profile)
+
+    @staticmethod
+    def _clear_profile_locks(profile_path: Path) -> None:
+        for name in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
+            try:
+                (profile_path / name).unlink(missing_ok=True)
+            except OSError:
+                pass
 
     @staticmethod
     def _terminate_process(process: Any) -> None:
@@ -435,7 +446,9 @@ class OrderQueryBrowserVerificationManager:
         for browser in self._browser_order():
             driver: Any = None
             process: Any = None
-            profile_path = Path(tempfile.mkdtemp(prefix="order-waf-", dir=str(self._profile_path)))
+            profile_path = self._profile_path / "session"
+            profile_path.mkdir(parents=True, exist_ok=True)
+            self._clear_profile_locks(profile_path)
             try:
                 self._active_profile_path = profile_path
                 if browser in {"edge", "chrome", "chromium"}:
@@ -481,7 +494,7 @@ class OrderQueryBrowserVerificationManager:
                 self._terminate_process(process)
                 if self.browser_process is process:
                     self.browser_process = None
-                shutil.rmtree(profile_path, ignore_errors=True)
+                self._clear_profile_locks(profile_path)
                 self._active_profile_path = None
                 errors.append(f"{browser}: {str(exc)[:120]}")
         detail = "; ".join(errors) or "no browser candidates"
@@ -842,6 +855,7 @@ class OrderQueryBrowserVerificationManager:
     def _observe_challenge(self, driver: Any) -> bool:
         self._select_verified_window(driver)
         current_url, page_source, cookies = self._browser_snapshot(driver)
+        self._last_cookie_count = len(cookies)
         challenge_visible = self._challenge_is_visible(driver, page_source)
         has_challenge_markup = self._is_waf_html(page_source)
         if challenge_visible or (has_challenge_markup and not self._challenge_dom_seen):
@@ -1016,7 +1030,7 @@ class OrderQueryBrowserVerificationManager:
             "resume_search": True,
             "session_id": session.session_id,
             "expires_in": self._sessions.remaining(session),
-            "verification": {"status": "verified", "mode": "browser", "attempts": 0},
+            "verification": {"status": "verified", "mode": "browser", "attempts": 0, "cookie_count": self._last_cookie_count},
             "waf_request": {
                 "keywords": request["keywords"],
                 "status": request["status"],
@@ -1048,7 +1062,7 @@ class OrderQueryBrowserVerificationManager:
             "status": "success",
             "session_id": session.session_id,
             "expires_in": self._sessions.remaining(session),
-            "verification": {"status": "verified", "mode": "browser", "attempts": 0},
+            "verification": {"status": "verified", "mode": "browser", "attempts": 0, "cookie_count": self._last_cookie_count},
             **result,
         }
         self._close()
@@ -1131,6 +1145,7 @@ class OrderQueryBrowserVerificationManager:
                     "ready": ready,
                     "browser": self.browser_name,
                     "expires_in": self._sessions.remaining(session),
+                    "cookie_count": self._last_cookie_count,
                 }
             except OrderQuerySessionExpired:
                 self._close()
@@ -1162,6 +1177,7 @@ class OrderQueryBrowserVerificationManager:
                             "ready": False,
                             "browser": self.browser_name,
                             "expires_in": self._sessions.remaining(session),
+                            "cookie_count": self._last_cookie_count,
                         }
                     return self._resume_search(session, request)
                 if not self._challenge_ready:
@@ -1170,6 +1186,7 @@ class OrderQueryBrowserVerificationManager:
                         "ready": False,
                         "browser": self.browser_name,
                         "expires_in": self._sessions.remaining(session),
+                        "cookie_count": self._last_cookie_count,
                     }
                 if self._completion_replays >= self.MAX_COMPLETION_REPLAYS:
                     self._close()

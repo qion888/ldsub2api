@@ -118,6 +118,7 @@ PUBLIC_POST_EXACT = frozenset(
         "/api/mock/pay/order",
         "/api/order-query/search",
         "/api/order-query/detail",
+        "/api/order-query/import-cookies",
         "/api/order-query/waf-verification/start",
         "/api/order-query/waf-verification/complete",
         "/api/order-query/complaints/preview",
@@ -215,7 +216,7 @@ def authorization(
             (method_upper == "GET" and path in AUTH_BOOTSTRAP_GET)
             or (method_upper == "POST" and path in AUTH_BOOTSTRAP_POST)
         ):
-            raise AuthenticationRequired("璇峰厛鐧诲綍")
+            raise AuthenticationRequired("请先登录")
     if _is_public(method, path):
         return
     if principal is None:

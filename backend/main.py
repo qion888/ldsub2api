@@ -1336,7 +1336,14 @@ ORDER_QUERY_SERVICE = OrderQueryService()
 ORDER_QUERY_BROWSER_VERIFICATION = OrderQueryBrowserVerificationManager(
     sessions=ORDER_QUERY_SERVICE.sessions,
     waf_markers=WAF_MARKERS,
-    profile_path=Path(__file__).with_name("order-waf-browser-profile"),
+    profile_path=Path(
+        os.environ.get("TIDEMARK_WAF_PROFILE_PATH")
+        or (
+            Path(os.environ["LOCALAPPDATA"]) / "TIDEMARK" / "waf-profile"
+            if os.environ.get("LOCALAPPDATA")
+            else Path(__file__).with_name("order-waf-browser-profile")
+        )
+    ),
 )
 
 
@@ -1695,6 +1702,7 @@ class ApiHandler(BaseHTTPRequestHandler):
             send_json=self._send_json,
             search=ORDER_QUERY_SERVICE.search,
             detail=ORDER_QUERY_SERVICE.detail,
+            import_cookies=getattr(ORDER_QUERY_SERVICE, "import_cookies", None),
             complaint_preview=build_complaint_preview,
             complaint_context=getattr(ORDER_QUERY_SERVICE, "complaint_context", None),
             complaint_history=getattr(ORDER_QUERY_SERVICE, "complaint_history", None),

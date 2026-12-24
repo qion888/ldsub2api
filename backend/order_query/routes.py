@@ -16,6 +16,7 @@ ORDER_DETAIL_PATH = "/api/order-query/detail"
 ORDER_WAF_START_PATH = "/api/order-query/waf-verification/start"
 ORDER_WAF_COMPLETE_PATH = "/api/order-query/waf-verification/complete"
 ORDER_WAF_STATUS_PATH = "/api/order-query/waf-verification/status"
+ORDER_IMPORT_COOKIES_PATH = "/api/order-query/import-cookies"
 ORDER_COMPLAINT_PREVIEW_PATH = "/api/order-query/complaints/preview"
 ORDER_COMPLAINT_CONTEXT_PATH = "/api/order-query/complaints/context"
 ORDER_COMPLAINT_HISTORY_PATH = "/api/order-query/complaints/history"
@@ -28,6 +29,7 @@ ORDER_QUERY_POST_PATHS = frozenset({
     ORDER_WAF_START_PATH,
     ORDER_WAF_COMPLETE_PATH,
     ORDER_WAF_STATUS_PATH,
+    ORDER_IMPORT_COOKIES_PATH,
     ORDER_COMPLAINT_PREVIEW_PATH,
     ORDER_COMPLAINT_CONTEXT_PATH,
     ORDER_COMPLAINT_HISTORY_PATH,
@@ -107,6 +109,7 @@ def handle_post(
     send_json: SendJson,
     search: Callable[[dict[str, Any]], dict[str, Any]],
     detail: Callable[[dict[str, Any]], dict[str, Any]],
+    import_cookies: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     complaint_preview: Callable[[dict[str, Any]], dict[str, Any]] = build_complaint_preview,
     complaint_context: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
     complaint_history: Callable[[dict[str, Any]], dict[str, Any]] | None = None,
@@ -118,6 +121,8 @@ def handle_post(
         operation = search
     elif path == ORDER_DETAIL_PATH:
         operation = detail
+    elif path == ORDER_IMPORT_COOKIES_PATH:
+        operation = import_cookies
     elif path == ORDER_COMPLAINT_PREVIEW_PATH:
         operation = complaint_preview
     elif path == ORDER_COMPLAINT_CONTEXT_PATH:

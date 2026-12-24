@@ -1,6 +1,7 @@
 import {usePagerAnchor} from './usePagerAnchor.js';
 import {AtlasCharge} from './AtlasActions.jsx';
 import {AtlasBlank} from './AtlasBlank.jsx';
+import {AtlasConfirm} from './AtlasDetails.jsx';
 import {AtlasSelect} from './AtlasChoice.jsx';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
@@ -38,6 +39,8 @@ import './orderStudio.css';
 
 const ORDER_SEARCH_TIMEOUT_MS = 75_000;
 const MAX_AUTO_WAF_STARTS = 2;
+const MAX_WAF_VERIFY_FAILURES = 6;
+const STOREFRONT_ORDER_PAGE = 'https://wzyp.cn/order';
 
 const EMPTY_RESULT = {orders: [], pagination: {page: 1, page_size: 10, total: 0, pages: 1}};
 const ORDER_PAGE_SIZES = [10, 20, 50, 100].map(value => ({value, label: value > 50 ? `${value}（接口上限 50）` : String(value), disabled: value > 50}));
@@ -149,7 +152,7 @@ function LookupBar({inputRef, profileTrigger, keywords, pendingKeywords, onChang
   </div>;
 }
 
-function VerificationPanel({signal, busy, verification, captcha, captchaCode, onCaptchaCode, onRefresh, onSubmit, expiresIn, waf, wafBusy, onStartWaf, onCompleteWaf}) {
+function VerificationPanel({signal, busy, verification, captcha, captchaCode, onCaptchaCode, onRefresh, onSubmit, expiresIn, waf, wafBusy, wafCircuitOpen, cookieImportText, cookieImportBusy, onCookieImportText, onImportCookies, onStartWaf, onCompleteWaf}) {
   const manualRequired = verification?.status === 'manual_required';
   const attempts = Number(verification?.attempts || 0);
   const imageSource = captcha?.image_data_url || captcha?.image_url || '';
@@ -174,10 +177,20 @@ function VerificationPanel({signal, busy, verification, captcha, captchaCode, on
       <small>{expiresIn ? `获取时会话约有 ${Math.max(1, Math.ceil(Number(expiresIn) / 60))} 分钟有效期` : '自动识别未通过，请确认图片内容'}</small>
     </form>}
     {wafRequired && <div className="order-waf-panel" role="status">
-      <div className="order-waf-copy"><span className="order-waf-icon"><ShieldCheck size={17}/></span><div><strong>需要完成阿里云 WAF 验证</strong><small>{wafPending ? '独立浏览器已打开，完成滑块后系统会自动检测并同步订单' : (waf?.detail || '订单接口暂时拦截了当前请求')}</small></div></div>
+      <div className="order-waf-copy"><span className="order-waf-icon"><ShieldCheck size={17}/></span><div><strong>需要完成阿里云 WAF 验证</strong><small>{wafPending ? '独立浏览器已打开，完成滑块后系统会自动检测并同步订单' : (waf?.detail || '订单接口暂时拦截了当前请求')}</small><small>若频繁弹出验证，建议关闭代理/梯子并稍后再试；请勿频繁返回验证，以免店铺限制或封禁 IP</small>
+        {Number(waf?.cookie_count) > 0 && <small>已同步 {Number(waf.cookie_count)} 项验证 Cookie{Number(waf.expires_in) > 0 ? `，会话约剩 ${Math.ceil(Number(waf.expires_in) / 60)} 分钟` : ''}（仅显示数量，不显示凭证内容）</small>}</div></div>
       <div className="order-waf-actions">
-        {!wafPending ? <button className="button secondary" type="button" onClick={onStartWaf} disabled={Boolean(wafBusy) || Boolean(busy)}><ArrowUpRight size={14}/>{wafBusy === 'start' ? '正在打开浏览器' : '打开浏览器验证'}</button> : <button className="button primary" type="button" onClick={onCompleteWaf} disabled={Boolean(wafBusy) || Boolean(busy)}><ShieldCheck size={14}/>{wafBusy === 'complete' ? '正在同步订单' : '立即检查验证'}</button>}
+        {!wafPending ? <button className="button secondary" type="button" onClick={onStartWaf} disabled={Boolean(wafBusy) || Boolean(busy) || wafCircuitOpen}><ArrowUpRight size={14}/>{wafBusy === 'start' ? '正在打开浏览器' : wafCircuitOpen ? '已暂停自动验证' : '打开浏览器验证'}</button> : <button className="button primary" type="button" onClick={onCompleteWaf} disabled={Boolean(wafBusy) || Boolean(busy) || wafCircuitOpen}><ShieldCheck size={14}/>{wafBusy === 'complete' ? '正在同步订单' : wafCircuitOpen ? '已暂停自动验证' : '立即检查验证'}</button>}
       </div>
+      {!wafCircuitOpen && <div className="order-waf-import">
+        <input type="password" value={cookieImportText} onChange={event => onCookieImportText(event.target.value)}
+          placeholder="在自己浏览器通过验证后，粘贴店铺 Cookie（仅本机内存使用，不显示或保存）"
+          autoComplete="off" spellCheck={false} aria-label="粘贴店铺 Cookie"/>
+        <button className="button secondary" type="button" onClick={onImportCookies}
+          disabled={cookieImportBusy || Boolean(busy) || !cookieImportText.trim()}>
+          <KeyRound size={14}/>{cookieImportBusy ? '正在导入' : '导入 Cookie 并继续'}
+        </button>
+      </div>}
     </div>}
   </>;
 }
@@ -733,6 +746,10 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   const [error, setError] = useState('');
   const [wafVerification, setWafVerification] = useState(null);
   const [wafBusy, setWafBusy] = useState('');
+  const [wafFailureCount, setWafFailureCount] = useState(0);
+  const [wafCircuitOpen, setWafCircuitOpen] = useState(false);
+  const [cookieImportText, setCookieImportText] = useState('');
+  const [cookieImportBusy, setCookieImportBusy] = useState(false);
   const [hasQueried, setHasQueried] = useState(false);
   const [queriedAt, setQueriedAt] = useState(null);
   const [detailOrder, setDetailOrder] = useState(null);
@@ -796,6 +813,16 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   const wafAutoStartRef = useRef('');
   const wafAutoStartAttemptsRef = useRef(0);
   const wafRecoveryAttemptsRef = useRef(0);
+  const wafFailureCountRef = useRef(0);
+  const registerWafFailure = useCallback(() => {
+    if (wafFailureCountRef.current >= MAX_WAF_VERIFY_FAILURES) return;
+    wafFailureCountRef.current += 1;
+    setWafFailureCount(wafFailureCountRef.current);
+    if (wafFailureCountRef.current >= MAX_WAF_VERIFY_FAILURES) {
+      setWafCircuitOpen(true);
+      wafAutoStartRef.current = `${wafFailureCountRef.current}:blocked`;
+    }
+  }, []);
   const imagePreviewDialog = useRef(null);
   const imagePreviewTrigger = useRef(null);
   complaintUploadsRef.current = complaintUploads;
@@ -1286,6 +1313,11 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     const version = requestVersion.current + 1;
     requestVersion.current = version;
     const isNewKeyword = normalizedKeywords !== submittedKeywords;
+    if (isNewKeyword) {
+      wafFailureCountRef.current = 0;
+      setWafFailureCount(0);
+      setWafCircuitOpen(false);
+    }
     const canReuseSession = reuseSession && !isNewKeyword && Boolean(sessionId);
     const nextContext = {
       keywords: normalizedKeywords,
@@ -1382,6 +1414,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
           };
         }
         setSubmittedKeywords(normalizedKeywords);
+        if (wafFailureCountRef.current > 0) registerWafFailure();
         setWafVerification({status: 'required', detail: requestError.message || '订单接口触发阿里云 WAF 验证'});
         notify({type: 'warning', title: '需要完成浏览器验证', message: '订单接口被阿里云 WAF 拦截，正在启动独立浏览器验证', duration: 7000});
         return false;
@@ -1398,11 +1431,49 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
 
   runSearchRef.current = runSearch;
 
+  const submitImportedCookies = async () => {
+    const text = cookieImportText.trim();
+    if (!text || !sessionId || !submittedKeywords) {
+      notify('请先点击查询，再粘贴自己浏览器中的店铺 Cookie', 'error');
+      return;
+    }
+    setCookieImportBusy(true);
+    try {
+      const response = await request('/order-query/import-cookies', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({session_id: sessionId, keywords: submittedKeywords, cookies: text}),
+      });
+      setCookieImportText('');
+      setWafVerification(null);
+      // 已在自己的可信浏览器完成验证，视为新一轮会话，解除熔断并重置计数
+      wafFailureCountRef.current = 0;
+      setWafFailureCount(0);
+      setWafCircuitOpen(false);
+      wafAutoStartRef.current = '';
+      notify({type: 'success', title: 'Cookie 已导入',
+        message: `已同步 ${Number(response.cookie_count || 0)} 项验证 Cookie，会话约剩 ${Math.max(1, Math.ceil(Number(response.expires_in || 0) / 60))} 分钟`,
+        duration: 4500});
+      await runSearchRef.current?.({
+        keywordValue: submittedKeywords,
+        statusValue: activeStatus,
+        pageValue: 1,
+        pageSizeValue: pageSize,
+        reuseSession: true,
+        quiet: true,
+      });
+    } catch (requestError) {
+      notify(requestError.message || 'Cookie 导入失败', 'error');
+    } finally {
+      setCookieImportBusy(false);
+    }
+  };
+
   const runOrderWafVerification = async phase => {
     const requestSpec = wafRequestRef.current;
     if (!requestSpec || !sessionId || !submittedKeywords || wafBusy || busy) {
       if (!wafBusy && !busy && (!requestSpec || !sessionId || !submittedKeywords)) {
-        notify('楠岃瘉浼氳瘽宸插け鏁堬紝璇峰厛閲嶆柊鏌ヨ', 'error');
+        notify('验证会话已失效，请先重新查询', 'error');
       }
       return false;
     }
@@ -1445,6 +1516,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       });
       return true;
     } catch (requestError) {
+      registerWafFailure();
       // Do not let the required state reopen a browser after a failed start.
       wafAutoStartRef.current = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}:failed`;
       if (requestError.status === 410) {
@@ -1481,6 +1553,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
   // Start the isolated browser as soon as the upstream WAF response arrives.
   useEffect(() => {
     if (wafVerification?.status !== 'required' || busy || wafBusy || !sessionId || !submittedKeywords) return;
+    if (wafFailureCount >= MAX_WAF_VERIFY_FAILURES) return;
     const requestSpec = wafRequestRef.current;
     if (!requestSpec) return;
     const key = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}`;
@@ -1489,7 +1562,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
     wafAutoStartRef.current = key;
     wafAutoStartAttemptsRef.current += 1;
     runOrderWafVerification('start');
-  }, [busy, sessionId, submittedKeywords, wafBusy, wafVerification]);
+  }, [busy, sessionId, submittedKeywords, wafBusy, wafVerification, wafFailureCount]);
 
   // Poll only the local browser page. The protected order API is requested
   // once, after the browser reports that the challenge document is gone.
@@ -1510,17 +1583,25 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
           body: JSON.stringify({...requestSpec, session_id: sessionId, keywords: submittedKeywords}),
         });
         if (cancelled) return;
+        setWafVerification(prev => prev && prev.status === 'awaiting_verification'
+          ? {...prev, cookie_count: response.cookie_count, expires_in: response.expires_in}
+          : prev);
         if (response.ready) {
+          const minutes = Math.max(1, Math.ceil(Number(response.expires_in || 0) / 60));
+          notify({type: 'success', title: '浏览器验证已通过',
+            message: `已同步 ${Number(response.cookie_count || 0)} 项验证 Cookie，会话约剩 ${minutes} 分钟`, duration: 4500});
           await runOrderWafVerification('complete');
           return;
         }
         if (attempts >= 90) {
+          registerWafFailure();
           setWafVerification({status: 'required', detail: '浏览器验证等待超时，请完成滑块后重试'});
           notify('浏览器验证等待超时，请重试', 'error');
           return;
         }
       } catch (requestError) {
         if (cancelled) return;
+        registerWafFailure();
         wafAutoStartRef.current = `${sessionId}:${requestSpec.keywords}:${requestSpec.status}:${requestSpec.page}:failed`;
         if (requestError.status === 410) {
           if (wafRecoveryAttemptsRef.current < 1) {
@@ -1555,7 +1636,7 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
       cancelled = true;
       if (timer !== null) window.clearTimeout(timer);
     };
-  }, [sessionId, submittedKeywords, wafVerification]);
+  }, [sessionId, submittedKeywords, wafVerification, registerWafFailure]);
 
   const submitSearch = event => {
     event.preventDefault();
@@ -2069,7 +2150,16 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
           expiresIn={expiresIn}
           waf={wafVerification}
           wafBusy={wafBusy}
+          wafCircuitOpen={wafCircuitOpen}
+          cookieImportText={cookieImportText}
+          cookieImportBusy={cookieImportBusy}
+          onCookieImportText={setCookieImportText}
+          onImportCookies={submitImportedCookies}
           onStartWaf={() => {
+            if (wafCircuitOpen) {
+              setWafCircuitOpen(true);
+              return;
+            }
             wafAutoStartAttemptsRef.current = 0;
             wafAutoStartRef.current = '';
             runOrderWafVerification('start');
@@ -2203,6 +2293,15 @@ export default function OrderQueryView({request, notify, initialKeywords = '', c
         <img src={imagePreview.src} alt={imagePreview.alt}/>
       </div>
     </div>}
+    <AtlasConfirm open={wafCircuitOpen} title="已暂停自动 WAF 验证"
+      description={`订单查询连续 ${wafFailureCount} 次未通过阿里云 WAF 验证。为避免频繁触发导致店铺限制或封禁 IP，已暂停自动发起验证。建议关闭代理/梯子并稍后再试，或自行前往订单页面完成验证后重新查询。`}
+      confirmText="前往订单页面"
+      onCancel={() => setWafCircuitOpen(false)}
+      onConfirm={() => {
+        setWafCircuitOpen(false);
+        window.open(STOREFRONT_ORDER_PAGE, '_blank', 'noopener,noreferrer');
+      }}
+    />
     </AtlasProvider>
   </>;
 }

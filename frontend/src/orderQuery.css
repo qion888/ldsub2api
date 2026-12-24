@@ -115,7 +115,10 @@
 .order-captcha-form > small { grid-column: 1 / -1; color: var(--ui-text-faint); font-size: 9px; }
 
 .order-verification.waf-required { background: color-mix(in srgb, var(--ui-warning) 4%, var(--ui-surface-muted)); }
-.order-waf-panel { margin-top: 14px; padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid color-mix(in srgb, var(--ui-warning) 35%, var(--ui-border)); background: var(--ui-surface); }
+.order-waf-panel { margin-top: 14px; padding: 12px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid color-mix(in srgb, var(--ui-warning) 35%, var(--ui-border)); background: var(--ui-surface); }
+.order-waf-import { flex: 1 1 100%; min-width: 0; display: flex; gap: 8px; align-items: center; }
+.order-waf-import input { flex: 1 1 auto; min-width: 0; min-height: 34px; padding: 0 10px; border: 1px solid var(--ui-border); border-radius: 4px; background: var(--ui-bg); color: var(--ui-text); font-size: 12px; }
+.order-waf-import .button { min-height: 34px; white-space: nowrap; }
 .order-waf-copy { min-width: 0; display: flex; align-items: center; gap: 10px; }
 .order-waf-copy > div { min-width: 0; display: grid; gap: 4px; }
 .order-waf-copy strong { color: var(--ui-text); font-size: 11px; }

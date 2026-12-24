@@ -323,6 +323,8 @@ Sub2API submenu entries are administrator features by default (in shared mode, s
 
 Login, OAuth export, and one-click revive need access to OpenAI / ChatGPT. The backend reads the Windows system proxy in real time on every request and injects it into the engine. If no proxy is enabled or the node is blocked, the task is stopped before launch with a clear proxy message. Use **Check Proxy** to inspect the current exit and connectivity.
 
+> **Storefront WAF tip**: storefront fetching does not need a proxy. If the Aliyun WAF slider appears frequently, **turn off your proxy / VPN and wait a while** before trying again (risk flags do not clear instantly). Avoid repeatedly re-entering or triggering verification, as the storefront may restrict or block your IP.
+
 ## Local Configuration and Data
 
 The runtime database is `backend/monitor.db`, created automatically on first launch, storing stores, products, snapshots, preorder tasks, and local settings. Account JSON is processed only during an import request and is never written to this database.
@@ -363,6 +365,7 @@ The runtime database is `backend/monitor.db`, created automatically on first lau
 | "No system proxy detected" / "403 site_blocked" | Enable your VPN with a node that can reach OpenAI / ChatGPT, then confirm the exit with **Check Proxy** |
 | An account shows "missing credentials" in One-Click Revive | Complete credentials in Account Vault as `email----password----2FA secret`; missing any field prevents auto-revive |
 | Store fetch requires verification | Try the native slider once on Windows; if it fails, verify manually or check `TIDEMARK_WAF_AUTO_VERIFY` |
+| WAF slider appears frequently | Turn off your proxy / VPN and wait a while (risk flags do not clear instantly), and avoid repeatedly re-entering verification or the storefront may restrict or block your IP |
 | Login / import / revive task fails | Check line-by-line errors in **Sub2API → Activity Log**; confirm the proxy exit with **Check Proxy** |
 | Back up or migrate data | Stop the services and copy `backend/monitor.db`; updates also back up the database and code automatically |
 | No login engine on macOS / Linux | `start.sh` launches backend + frontend only; Sub2API login, OAuth, and one-click revive require `start.cmd` on Windows |

@@ -7,11 +7,14 @@ import itertools
 import math
 import os
 import re
+import secrets
 import threading
+import time
+from http.cookiejar import Cookie
 from typing import Any, Callable
 from urllib.parse import urlparse
 
-from monitor_core.storefront import WafChallengeRequired
+from monitor_core.storefront import ALLOWED_HOST, ALLOWED_HOSTS, WafChallengeRequired
 
 from .captcha import CaptchaRecognizer, normalize_captcha_code
 from .client import BASE_URL, CaptchaChallenge, OrderQueryClient
@@ -59,6 +62,10 @@ class OrderQueryService:
         self.client_factory = client_factory
         self.recognizer = recognizer or CaptchaRecognizer()
         self.sessions = sessions or OrderQuerySessionStore()
+        configured_visitor = str(os.environ.get("TIDEMARK_ORDER_VISITOR_ID", "") or "").strip()
+        self._visitor_id = configured_visitor if re.fullmatch(r"[A-Za-z0-9_-]{6,80}", configured_visitor) else "".join(
+            secrets.choice("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") for _ in range(9)
+        )
         self.max_ocr_attempts = max(1, min(5, int(max_ocr_attempts)))
         self._slots = threading.BoundedSemaphore(max(1, int(max_concurrent)))
         try:
@@ -113,12 +120,18 @@ class OrderQueryService:
             "refresh_captcha": refresh_captcha,
         }
 
+    def _new_client(self) -> Any:
+        client = self.client_factory()
+        if hasattr(client, "visitor_id") and self._visitor_id:
+            client.visitor_id = self._visitor_id
+        return client
+
     def _session(self, request: dict[str, Any]) -> OrderQuerySession:
         if request["session_id"]:
             return self.sessions.get(request["session_id"], request["keywords"])
         if request["captcha_code"]:
             raise OrderQueryInputError("手工验证码缺少有效查询会话")
-        return self.sessions.create(request["keywords"], self.client_factory())
+        return self.sessions.create(request["keywords"], self._new_client())
 
     @staticmethod
     def _validated_detail_request(data: Any) -> dict[str, str]:
@@ -143,6 +156,69 @@ class OrderQueryService:
             "session_id": session_id,
             "trade_no": trade_no,
             "query_password": password_value,
+        }
+
+    @staticmethod
+    def _allowed_cookie_domain(value: Any) -> str:
+        domain = str(value or ALLOWED_HOST).strip().lstrip(".").lower()
+        if domain in ALLOWED_HOSTS:
+            return domain
+        # Host-only cookies issued on the parent domain are also legitimate.
+        parent = {allowed.split(".", 1)[1] for allowed in ALLOWED_HOSTS if allowed.count(".") >= 2}
+        return domain if domain in parent else ""
+
+    def import_cookies(self, data: Any) -> dict[str, Any]:
+        """Seed an active lookup session with storefront cookies from the user's own browser.
+
+        Cookie values are never logged or echoed back; only the count and lease are returned.
+        """
+        if not isinstance(data, dict):
+            raise OrderQueryInputError("Cookie 导入参数必须是 JSON 对象")
+        session_id = str(data.get("session_id") or "").strip()
+        keywords = str(data.get("keywords") or "").strip()
+        if not session_id or not keywords:
+            raise OrderQueryInputError("缺少订单查询会话，请先点击查询")
+        session = self.sessions.get(session_id, keywords)
+        raw = data.get("cookies")
+        if isinstance(raw, str):
+            items = []
+            for part in raw.split(";"):
+                name, sep, value = part.strip().partition("=")
+                if sep and name.strip():
+                    items.append({"name": name.strip(), "value": value.strip(), "domain": ALLOWED_HOST})
+        elif isinstance(raw, list):
+            items = [entry for entry in raw if isinstance(entry, dict)]
+        else:
+            raise OrderQueryInputError("Cookie 格式无效，请粘贴 Cookie 字符串或数组")
+        if not items or len(items) > 40:
+            raise OrderQueryInputError("Cookie 数量无效")
+
+        now = int(time.time())
+        count = 0
+        for item in items:
+            name = str(item.get("name") or "").strip()
+            value = str(item.get("value") or "").strip()
+            domain = self._allowed_cookie_domain(item.get("domain"))
+            if not domain or not name or not value or len(name) > 128 or len(value) > 512:
+                continue
+            cookie = Cookie(
+                version=0, name=name, value=value, port=None, port_specified=False,
+                domain=domain, domain_specified=True, domain_initial_dot=domain.startswith("."),
+                path=str(item.get("path") or "/"), path_specified=True,
+                secure=bool(item.get("secure", True)), expires=None, discard=True,
+                comment=None, comment_url=None, rest={}, rfc2109=False,
+            )
+            session.client.cookie_jar.set_cookie(cookie)
+            count += 1
+        if not count:
+            raise OrderQueryInputError("没有可导入的店铺域名 Cookie")
+        expires_in = self.sessions.renew(session, ttl_seconds=900)
+        return {
+            "status": "success",
+            "session_id": session.session_id,
+            "expires_in": expires_in,
+            "cookie_count": count,
+            "verification": {"status": "verified", "mode": "imported", "cookie_count": count},
         }
 
     @staticmethod

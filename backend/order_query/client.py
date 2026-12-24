@@ -241,7 +241,7 @@ class OrderQueryClient:
     def _validated_url(url: str, allowed_paths: set[str]) -> str:
         raw = str(url or "").strip()
         if not raw:
-            raise UpstreamOrderError("楠岃瘉鐮佹帴鍙ｅ湴鍧€鏃犳晥", code="invalid_captcha_url")
+            raise UpstreamOrderError("验证码接口地址无效", code="invalid_captcha_url")
         # The upstream service normally returns an absolute URL, but some
         # edge nodes return a root-relative or protocol-relative URL. Resolve
         # those against the official HTTPS storefront before validating them.
