@@ -370,15 +370,6 @@ Sub2API 二级菜单默认均为管理员功能（对外模式可在「系统设
 - **QQ 交流群**：**964974938** —— 日常使用交流、快速提问。
 - 反馈时建议附上当前版本、操作系统、复现步骤和 `.runtime/logs/` 中的相关日志；**请不要粘贴真实账号密码、2FA 密钥、订单数据或数据库文件**。
 
-## 开发验证
-
-```powershell
-python -m unittest discover -s .\backend -p "test_*.py"
-npm --prefix .\frontend install
-npm --prefix .\frontend test
-npm --prefix .\frontend run build
-```
-
 ## 支持本项目
 
 如果 TIDEMARK 对你有帮助，欢迎在 [GitHub 仓库](https://github.com/qion888/ldsub2api) 点个 **Star** 支持一下，也欢迎把使用体验分享给朋友或提交 [Issue](https://github.com/qion888/ldsub2api/issues)。
