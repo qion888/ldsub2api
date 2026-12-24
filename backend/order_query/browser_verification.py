@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from http.cookiejar import Cookie
@@ -196,17 +197,7 @@ class OrderQueryBrowserVerificationManager:
             self._terminate_process(service_process)
         self._terminate_process(browser_process)
         if active_profile is not None:
-            # 复用固定浏览器配置目录以保留已验证的 Cookie/历史，并避免每次
-            # 删除数百个临时文件触发受限环境的批量删除保护。仅清理残留锁文件。
-            self._clear_profile_locks(active_profile)
-
-    @staticmethod
-    def _clear_profile_locks(profile_path: Path) -> None:
-        for name in ("SingletonLock", "SingletonCookie", "SingletonSocket"):
-            try:
-                (profile_path / name).unlink(missing_ok=True)
-            except OSError:
-                pass
+            shutil.rmtree(active_profile, ignore_errors=True)
 
     @staticmethod
     def _terminate_process(process: Any) -> None:
@@ -446,9 +437,7 @@ class OrderQueryBrowserVerificationManager:
         for browser in self._browser_order():
             driver: Any = None
             process: Any = None
-            profile_path = self._profile_path / "session"
-            profile_path.mkdir(parents=True, exist_ok=True)
-            self._clear_profile_locks(profile_path)
+            profile_path = Path(tempfile.mkdtemp(prefix="order-waf-", dir=str(self._profile_path)))
             try:
                 self._active_profile_path = profile_path
                 if browser in {"edge", "chrome", "chromium"}:
@@ -494,7 +483,7 @@ class OrderQueryBrowserVerificationManager:
                 self._terminate_process(process)
                 if self.browser_process is process:
                     self.browser_process = None
-                self._clear_profile_locks(profile_path)
+                shutil.rmtree(profile_path, ignore_errors=True)
                 self._active_profile_path = None
                 errors.append(f"{browser}: {str(exc)[:120]}")
         detail = "; ".join(errors) or "no browser candidates"

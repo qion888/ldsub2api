@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import tempfile
 import re
 import sqlite3
 import sys
@@ -15,6 +16,11 @@ from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, urlparse
 from urllib.request import ProxyHandler, Request, build_opener, urlopen
+
+# Windows service/Start-Process launches may omit HOME; Selenium Manager relies
+# on it to locate cached drivers under ~/.cache/selenium.
+if not os.environ.get("HOME") and os.environ.get("USERPROFILE"):
+    os.environ["HOME"] = os.environ["USERPROFILE"]
 
 
 # Support both ``python backend/main.py`` and ``python -m backend.main``.
@@ -1338,11 +1344,7 @@ ORDER_QUERY_BROWSER_VERIFICATION = OrderQueryBrowserVerificationManager(
     waf_markers=WAF_MARKERS,
     profile_path=Path(
         os.environ.get("TIDEMARK_WAF_PROFILE_PATH")
-        or (
-            Path(os.environ["LOCALAPPDATA"]) / "TIDEMARK" / "waf-profile"
-            if os.environ.get("LOCALAPPDATA")
-            else Path(__file__).with_name("order-waf-browser-profile")
-        )
+        or (Path(tempfile.gettempdir()) / "tidemark-waf-profiles")
     ),
 )
 
