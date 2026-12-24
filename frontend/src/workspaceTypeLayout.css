@@ -1,0 +1,202 @@
+/* 主题工作台 · 2026-12-20。原版只给样张提供近似值，页面仍由各组件排字。 */
+:root {
+  --face-space: Space, 'Microsoft YaHei', 'PingFang SC', 'Noto Sans CJK SC', sans-serif;
+  --face-system: system-ui, 'Segoe UI', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+  --face-song: 'Songti SC', SimSun, '宋体', STSong, 'Noto Serif CJK SC', serif;
+  --face-kai: KaiTi, '楷体', 'Kaiti SC', STKaiti, 'KaiTi_GB2312', 'DFKai-SB', var(--face-song);
+  --face-original: var(--atlas-face, var(--face-space));
+  --face-title: var(--face-original);
+  --face-section: var(--face-original);
+  --face-body: var(--face-original);
+  --workspace-radius: 0px;
+}
+
+html[data-title-font=space]  { --face-title: var(--face-space); }
+html[data-title-font=system] { --face-title: var(--face-system); }
+html[data-title-font=song]   { --face-title: var(--face-song); }
+html[data-title-font=kai]    { --face-title: var(--face-kai); }
+
+html[data-section-font=space]  { --face-section: var(--face-space); }
+html[data-section-font=system] { --face-section: var(--face-system); }
+html[data-section-font=song]   { --face-section: var(--face-song); }
+html[data-section-font=kai]    { --face-section: var(--face-kai); }
+
+html[data-body-font=space]  { --face-body: var(--face-space); }
+html[data-body-font=system] { --face-body: var(--face-system); }
+html[data-body-font=song]   { --face-body: var(--face-song); }
+html[data-body-font=kai]    { --face-body: var(--face-kai); }
+
+html[data-title-font]:not([data-title-font=original]) :is(
+  .watch-brand-copy > strong, .ps-brand > span, .wh-name h1, .catalog-heading h1, .wl-identity h1, .t-login h1, .ps-access h1
+):not(.ap-studio *) {
+  font-family: var(--face-title);
+  overflow-wrap: anywhere;
+}
+
+/* 价格页和详情页用标题标签承载商品名，这两处跟随正文。 */
+html[data-section-font]:not([data-section-font=original]) :is(
+  h2, h3, h4, .watch-band, .os-entry-label label, .atlas-panel-kicker, .ps-release-head .atlas-kicker,
+  .ds-empty > strong, .ls-empty > strong, .pj-message > strong, .qo-empty > strong, .pdd-empty > strong,
+  .wl-error strong, .ms-studio .empty-state > strong
+):not(.ap-studio *, .pj-identity > div > h2, .pdd-identity h3) {
+  font-family: var(--face-section);
+}
+
+/* 用文字节点白名单，不改 --atlas-face。核对按钮的文字里可能直接带有小计。 */
+html[data-body-font]:not([data-body-font=original]) :is(
+  .watch-stop > span, .watch-branch > span, .at-path > :is(button, span), .asl-readings button > span,
+  .catalog-numbers span, .catalog-column-head > span, .catalog-column-head button, .catalog-receipt-jump > span,
+  .catalog-filter-tags span, .catalog-search input, .ms-source-columns, .ms-mode, .ms-studio .table-head > span,
+  .catalog-stock > span, .ms-source-bar > label, .ms-source-time strong, .state-cell .pill, .wh-overview,
+  .at-suggest > input, .at-suggest [role=option], .atlas-choice > span, .at-choice-label, .at-link,
+  .atlas-catalog-tabs > button, .atlas-catalog-switch > button, .atlas-btn > .face,
+  button.atlas-charge:not(.checkout, .receipt-checkout *),
+  .pj-identity > div > h2, .pj-index-search input, .pj-find input, .pj-index-toggle, .pj-button, .pj-log th,
+  .qo-search input, .qo-hits button, .pdd-identity h3, .os-table th, .os-status-rail button,
+  .ps-ruler button, .ps-action, .ds-btn, .ds-filters button, .ls-ledger thead th, .ls-channels label > span
+):not(.ap-studio *, .atlas-catalog-pagination *, .pj-page-size *, .os-results-tools *, .ms-period *) {
+  font-family: var(--face-body);
+}
+
+/* 名称 / 表单与说明 / 辅助文字。字体、字号独立开关；不缩放根字号和数据列。 */
+html[data-type-size=small] { --ws-step: -2px; --ws-label: 12px; --ws-caption: 11px; }
+html[data-type-size=large] { --ws-step:  2px; --ws-label: 15px; --ws-caption: 14px; }
+@media (max-width: 600px) {
+  html[data-type-size=large] { --ws-label: 14px; --ws-caption: 13px; }
+}
+
+html:is([data-type-size=small], [data-type-size=large]) {
+  & .pj-identity > div > h2 { font-size: calc(clamp(16px, 2cqw, 22px) + var(--ws-step)); }
+  & .pdd-identity h3 { font-size: calc(clamp(21px, 3.1cqw, 32px) + var(--ws-step)); }
+}
+
+:is(
+  .catalog-product strong, .catalog-focus-product strong, .catalog-shop-list strong, .receipt-name,
+  .ms-source-name strong, .product-copy strong, .preorder-copy strong, .purchase-items .pi-title,
+  .pj-item-name strong, .qo-copy strong, .pdd-info p, .cr-product strong, .os-product strong,
+  .order-detail-identity strong, .os-blank p, .wl-error p, .at-confirm p, .ps-switch > span, .ps-local-theme > span
+):not(.ap-studio *) {
+  html[data-body-font]:not([data-body-font=original]) & { font-family: var(--face-body); }
+  html:is([data-type-size=small], [data-type-size=large]) & { font-size: calc(14px + var(--ws-step)); }
+}
+
+:is(
+  .catalog-row .catalog-store strong, .wh-guide [role=note], .composer-fields label > span,
+  .purchase-form label > span, .receipt-target > span, .cart-empty > span, .pj-index-empty, .wl-status > span,
+  .qo-empty > span, .pdd-empty > span, .ms-studio .empty-state > span, .ps-state, .ls-empty p,
+  .pdd-info :is(dt, dd), .cr-row > span, .ps-field > :is(label, span), .ps-access-body header p,
+  .ds-field > span, .ds-field label, .ds-toggle strong, .ls-label label, .ls-policy-row strong
+):not(.ap-studio *) {
+  html[data-body-font]:not([data-body-font=original]) & { font-family: var(--face-body); }
+  html:is([data-type-size=small], [data-type-size=large]) & { font-size: var(--ws-label); }
+}
+
+:is(
+  .catalog-product small, .catalog-focus-product small, .catalog-shop-list small, .catalog-ranks button > span,
+  .catalog-empty p, .receipt-empty > span, .receipt-hint, .local-note, .pi-limit, .product-copy > span,
+  .pj-source > span, .pj-item-meta > span, .pj-latest > span, .pj-summary :is(dt, summary, li),
+  .qo-source, .qo-meta, .qo-state, .pdd-byline, .os-product small, .os-summary small,
+  .ps-group header p, .ps-switch small, .ps-field small:not(.ps-limit), .ps-release-body p, .ps-subline, .ps-notice,
+  .ds-note, .ds-empty > div, .ds-toggle small, .ds-intake > small, .ds-field > small, .ls-note, .ls-policy-row small
+):not(.ap-studio *) {
+  html[data-body-font]:not([data-body-font=original]) & { font-family: var(--face-body); }
+  html:is([data-type-size=small], [data-type-size=large]) & { font-size: var(--ws-caption); }
+}
+
+/* 密度只动间距和内容行，不缩触点。保留列宽、定高选栏、翻页锚点和图表绘图区。 */
+html[data-density=compact] { --ws-gap: 10px; --ws-inset: 6px; --ws-row: 64px; }
+html[data-density=airy]    { --ws-gap: clamp(18px, 1.6vw, 24px); --ws-inset: 16px; --ws-row: 90px; }
+
+html:is([data-density=compact], [data-density=airy]) {
+  & .workspace { padding-top: calc(var(--ws-gap) + 6px); }
+  & :is(.wh-heading, .wl-mast, .catalog-mast, .catalog-preview, .ms-studio .watch-composer, .ms-sources, .t-login .atlas-head) {
+    margin-bottom: var(--ws-gap);
+  }
+  & :is(.catalog-layout, .catalog-sources, .ms-studio .content-layout, .order-query-view, .t-login .atlas-grid) {
+    gap: var(--ws-gap);
+  }
+  & :is(.catalog-grid > [role=list], .ps-fields:not(.ps-rules), .ps-access-form, .ls-fields, .ds-stack) { row-gap: var(--ws-gap); }
+  & :is(.catalog-filters, .catalog-shop-list button, .catalog-ranks button, .catalog-receipt li, .pi-row,
+    .ms-source-bar, .pj-controls, .pj-log header, .ps-settings .ps-switch, .ls-policy-row, .ds-account-grid) {
+    padding-block: var(--ws-inset);
+  }
+  & :is(.catalog-grid .catalog-row, .ms-studio .monitor-panel, .ms-studio .purchase-panel, .ms-studio.atlas .composer-fields,
+    .pj-quote, .os-entry, .os-signal, .os-summary, .ls-fields, .ls-meter, .t-login .atlas-card-body) {
+    padding-block: var(--ws-gap);
+  }
+  & :is(.catalog-table .catalog-row, .ms-sources .ms-source-line) {
+    min-height: var(--ws-row);
+    padding-block: var(--ws-inset);
+  }
+  & .ms-sources { padding-top: var(--ws-gap); }
+  & .ms-studio .product-row {
+    min-height: calc(var(--ws-row) + 6px);
+    padding-block: calc(var(--ws-inset) - 3px);
+  }
+  & .price-journal .pj-index-body { --index-row: var(--ws-row); }
+  & .pj-log { margin-top: var(--ws-gap); }
+  & .pdd-drawer > .pdd-shell { --space: calc(var(--ws-gap) + 6px); }
+  & .ps-settings .ps-group { padding-block: calc(var(--ws-gap) + 8px); }
+  & .atlas.login-studio { --ls-gap: var(--ws-gap); }
+  & .atlas.dispatch-studio { --ds-gap: var(--ws-gap); --ds-pad: min(var(--ws-gap), clamp(12px, 2vw, 22px)); }
+  & .atlas.workspace-load { --wl-gap: var(--ws-gap); }
+  @media (min-width: 761px) {
+    & .wl-list:not(.wl-compact) .wl-row { min-height: var(--ws-row); }
+  }
+
+  /* 表格给单元格留白，折叠为卡片后只在整行留白。 */
+  @container board (max-width: 716px) {
+    & .ms-studio .product-row { padding-block: var(--ws-inset); }
+  }
+  @container pj-board (width > 696px) { & .pj-log td { padding-block: var(--ws-inset); } }
+  @container pj-board (max-width: 696px) { & .pj-log tbody tr { padding-block: var(--ws-gap); } }
+  @container order-desk (width > 960px) { & .os-table td { padding-block: var(--ws-inset); } }
+  @container order-desk (max-width: 960px) { & .os-table tbody tr { padding-block: var(--ws-gap); } }
+  @container quick-overview (width > 445px) { & .qo-copy { padding-block: var(--ws-inset); } }
+  @container quick-overview (max-width: 445px) { & .qo-detail { padding-top: var(--ws-inset); } }
+}
+
+/* 圆角只落在外壳，保留 Atlas 的准星、起笔线、切角和联排接缝，不裁切浮层。 */
+html[data-radius=sharp] { --workspace-radius: 0px; }
+html[data-radius=soft]  { --workspace-radius: 6px; }
+html[data-radius=round] { --workspace-radius: 18px; }
+
+html:is([data-radius=sharp], [data-radius=soft], [data-radius=round]) :not(.ap-studio *) {
+  &:is(.catalog-grid .catalog-row, .catalog-receipt, .pj-log, .pj-index-body, .os-ledger,
+    .ds-sheet:not(.ds-compose, .ds-ticket > *), .ps-reset, .at-confirm, .wh-guide [role=note]) {
+    border-radius: var(--workspace-radius);
+  }
+  &:is(.catalog-board > .atlas-catalog-pagination, .ms-sources, .ms-studio .watch-composer, .ms-studio .monitor-panel,
+    .ms-studio .purchase-panel, .pj-board, .pj-summary, .ls-sheet, .ps-sheet, .ps-save, .checkout-review, .wl-panel) {
+    border-radius: 0 0 var(--workspace-radius) var(--workspace-radius);
+  }
+  &:is(.catalog-layout .atlas-card:not(.catalog-controls), .t-login .atlas-card, .os-dock, .os-signal,
+    .ds-compose, .ds-compose .ds-route, .ds-ticket-output) {
+    border-bottom-right-radius: var(--workspace-radius);
+  }
+  &.composer-title { border-bottom-left-radius: inherit; }
+  &.catalog-row::before, &.atlas-filament-glow { border-radius: inherit; }
+  &:is(.catalog-search, .catalog-key, .catalog-receipt-jump, .catalog-filter-tags button, .receipt-step,
+    .atlas-choice, .atlas-choice-list, .at-suggest [role=listbox], .ms-batch button, .ms-studio .state-cell .pill,
+    .pj-index-search, .pj-item-face, .pj-field input, .pj-button, .pj-index-toggle, .qo-search, .qo-reset,
+    .ps-action, .ds-btn:not(.ds-primary), .ls-search, .order-studio .button.secondary, .order-status, .pi-remove,
+    :is(.composer-fields, .purchase-form, .receipt-extras, .at-suggest, .at-password, .ps-field, .ps-entry,
+        .ls-fields, .ds-field, .order-profile-form)
+      :is(input:not([type=checkbox], [type=radio], [type=file]), textarea)) {
+    border-radius: var(--workspace-radius);
+  }
+  &:is(.atlas-btn, .atlas-charge:not(.ms-split > *), .wh-overview, .qo-buy, .qo-toggle, .ds-primary) {
+    border-radius: var(--workspace-radius) var(--workspace-radius) 0 var(--workspace-radius);
+  }
+  &:is(.catalog-product, .catalog-image-stage, .product-cell, .qo-detail, .pj-item-face) > .product-image,
+  &.order-product-image { border-radius: min(10px, var(--workspace-radius)); }
+  &.atlas-tick > i { border-radius: min(5px, var(--workspace-radius)); }
+}
+
+/* 2026-12-23 · 页面边距：标准沿用原样，收紧/宽松只动工作区左右留白，不动侧栏与内部卡片间距。 */
+html[data-gutter=tight] .workspace { padding-inline: clamp(12px, 1.3vw, 20px) !important; }
+html[data-gutter=loose] .workspace { padding-inline: clamp(42px, 4vw, 68px) !important; }
+@media (max-width: 680px) {
+  html[data-gutter=tight] .workspace { padding-inline: 10px !important; }
+  html[data-gutter=loose] .workspace { padding-inline: 14px !important; }
+}

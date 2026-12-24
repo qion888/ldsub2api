@@ -1,0 +1,925 @@
+/* Sub2API • local to LoginPanels. Respond to the workspace, not the full window. */
+.atlas.login-studio {
+  container: login-studio / inline-size;
+  --ls-pad: clamp(14px, 1.4vw, 22px);
+  --ls-gap: 14px;
+  --ls-control: #fff;
+  --ls-wash: color-mix(in srgb, var(--accent) 6%, var(--solid));
+  --ls-emphasis: color-mix(in srgb, var(--accent) 68%, #101e32);
+  --ls-danger: #ad3634;
+  --ls-faint: #5a6e84;
+  --ls-console: #101c2b;
+  --ls-cut: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+:root[data-theme="dark"] .atlas.login-studio {
+  --ls-control: #0f1a29;
+  --ls-wash: color-mix(in srgb, var(--accent) 10%, var(--solid));
+  --ls-emphasis: color-mix(in srgb, var(--accent) 60%, white);
+  --ls-danger: #ff9c98;
+  --ls-faint: #a4b9d0;
+  --ls-console: #0a1421;
+  --right: #50d9b4;
+}
+.login-studio :where(button, input, textarea) { font-family: inherit; }
+.login-studio :is(button, input, textarea, [tabindex]) { scroll-margin-block: 12px 78px; }
+.login-studio :where(button, input[type="checkbox"], input[type="radio"]):enabled { cursor: pointer; }
+.login-studio :disabled { cursor: not-allowed; }
+.login-studio :is(button, input, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--ls-emphasis); outline-offset: -2px;
+}
+.login-studio :is(.atlas-btn.accent, .atlas-segments .active):focus-visible {
+  outline: 2px solid white; outline-offset: -4px; box-shadow: inset 0 0 0 5px #112138;
+}
+.login-studio .atlas-btn.ghost:hover:enabled { background-color: var(--ls-control); border-color: var(--muted); }
+.login-studio .atlas-btn:focus-visible .face { text-decoration: underline; text-underline-offset: 4px; }
+.login-studio .atlas-btn:disabled { opacity: .58; }
+.login-studio .ls-sheet {
+  position: relative; min-width: 0; background: var(--solid); border: 1px solid var(--line);
+  transition: border-color .24s, box-shadow .3s var(--ease);
+}
+.login-studio .ls-sheet::before {
+  content: ''; position: absolute; top: -1px; left: -1px; width: 28px; height: 2px; z-index: 2;
+  background: var(--accent); transform-origin: left; transition: transform .38s var(--ease);
+}
+.login-studio .ls-sheet:is(:hover,:focus-within)::before { transform: scaleX(2.4); }
+.login-studio .ls-sheet:focus-within { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.login-studio .ls-sheet .atlas-filament-glow { filter: opacity(.38); }
+.login-studio .ls-heading, .login-studio .ls-inventory, .login-studio .ls-meter h2, .login-studio .ls-channel-panel h2 {
+  display: flex; align-items: center; gap: 9px; min-width: 0;
+}
+.login-studio .ls-heading {
+  position: relative; padding: 12px var(--ls-pad); min-height: 54px; flex-wrap: wrap; border-bottom: 1px solid var(--line2);
+}
+.login-studio h2 { margin: 0; font-size: 15px; font-weight: 760; letter-spacing: .01em; line-height: 1.4; }
+.login-studio .ls-heading > small { color: var(--ls-faint); font: 600 10px var(--mono); letter-spacing: .11em; }
+.login-studio .ls-heading > :is(.ls-key, .ls-readonly) { margin-left: auto; }
+.login-studio :is(.ls-heading, .ls-inventory, .ls-meter h2, .ls-channels h2) > svg {
+  color: var(--ls-emphasis); transition: color .2s, transform .35s var(--ease);
+}
+.login-studio .ls-sheet:is(:hover,:focus-within) .ls-heading > svg { color: var(--accent); transform: translateY(-1px); }
+.login-studio .ls-note {
+  display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 0 var(--ls-pad) 15px; color: var(--muted); font-size: 12px; line-height: 1.6;
+}
+.login-studio .ls-note svg { margin-top: 2px; color: var(--ls-faint); }
+.login-studio .ls-config-error { color: var(--ls-emphasis); }
+.login-studio .ls-config-error svg { color: var(--ls-emphasis); }
+.login-studio .ls-key, .login-studio .ls-text-key, .login-studio .ls-picker-key {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex: none;
+  min-height: 34px; padding: 0 8px; border: 0; background: transparent; color: var(--muted);
+  font-size: 12px; font-weight: 630; white-space: nowrap;
+  transition: background-color .2s, border-color .2s, color .18s, transform .24s var(--ease);
+}
+.login-studio .ls-key { width: 36px; min-height: 36px; padding: 0; }
+.login-studio :is(.ls-key, .ls-text-key, .ls-picker-key):enabled:is(:hover, :focus-visible) {
+  color: var(--ls-emphasis); background: var(--ls-wash);
+}
+.login-studio :is(.ls-key, .ls-text-key, .ls-picker-key):enabled:active { transform: scale(.95); }
+.login-studio .ls-key svg:not(.spin), .login-studio .ls-text-key svg:not(.spin) { transition: transform .28s var(--ease); }
+.login-studio .ls-help { display: inline-flex; flex: none; align-items: center; }
+.login-studio .ls-help button {
+  display: grid; place-items: center; width: 19px; height: 19px; padding: 0; cursor: help;
+  color: var(--ls-emphasis); background: var(--tint); border: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  clip-path: polygon(0 0,100% 0,100% 78%,78% 100%,0 100%); font: 700 11px/1 var(--mono);
+  transition: color .18s, background-color .18s;
+}
+.login-studio .ls-help button:is(:hover, :focus-visible) { background: var(--ls-emphasis); color: var(--ls-control); }
+.login-studio .ls-help [role="tooltip"] {
+  position: absolute; z-index: 9; top: calc(100% + 4px); left: 0; width: min(285px, 100%);
+  padding: 9px 12px; border-left: 2px solid var(--accent); background: #17263b; color: #f0f6ff;
+  font: 500 12px/1.65 var(--atlas-face); letter-spacing: 0;
+  text-align: left; white-space: normal; box-shadow: 0 9px 22px #07142124;
+}
+.login-studio .ls-heading .ls-help [role="tooltip"] { top: calc(100% - 4px); }
+.login-studio .ls-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 238px; padding: 28px 16px; text-align: center; color: var(--muted); font-size: 12px;
+}
+.login-studio .ls-empty strong { margin-top: 12px; color: var(--ink); font-size: 15px; }
+.login-studio .ls-empty p { margin: 6px 0 0; max-width: 32em; line-height: 1.7; }
+.login-studio .ls-empty .ls-text-key { margin-top: 12px; color: var(--ls-emphasis); }
+.login-studio .ls-sounding {
+  position: relative; display: grid; place-items: center; width: min(180px, 100%); min-height: 60px;
+  color: var(--accent); background: radial-gradient(closest-side, var(--tint), transparent);
+}
+.login-studio .ls-sounding .atlas-contours { mask-image: linear-gradient(90deg,transparent,#000 25%,#000 75%,transparent); opacity: .3; }
+.login-studio .ls-sounding .atlas-glyph { transition: transform .4s var(--ease); }
+.login-studio .ls-empty:hover .ls-sounding .atlas-glyph:not(.spin) { transform: translateY(-3px); }
+
+/* Input chrome is shared by the two pickers and the vault, never by login credentials. */
+.login-studio :is(.ls-fields, .ls-channel-panel) .atlas-choice { padding-inline: 10px; font-size: 13px; }
+.login-studio :is(.ls-fields, .ls-channel-panel) input, .login-studio .ls-search, .login-studio .ls-selected-groups {
+  width: 100%; min-width: 0; height: 38px; border: 1px solid var(--line); border-radius: 0;
+  background: var(--ls-control); color: var(--ink); padding: 0 10px; font-size: 13px;
+  transition: border-color .22s, box-shadow .24s, background-color .24s;
+}
+.login-studio .ls-fields input:enabled:hover,
+.login-studio .ls-search:hover { border-color: var(--ls-faint); }
+.login-studio .ls-fields input:focus, .login-studio .ls-search:focus-within {
+  outline: none; border-color: var(--ls-emphasis); box-shadow: 0 0 0 3px var(--tint);
+}
+.login-studio .ls-fields :is(input, .atlas-choice):disabled { color: var(--muted); background: var(--line2); opacity: .85; }
+.login-studio .ls-search { display: flex; align-items: center; gap: 8px; padding-right: 0; color: var(--ls-faint); }
+.login-studio .ls-search > svg { transition: transform .28s var(--ease), color .2s; }
+.login-studio .ls-search:focus-within > svg { color: var(--ls-emphasis); transform: rotate(-12deg); }
+.login-studio .ls-search input, .login-studio .ls-search input:focus {
+  min-width: 0; flex: 1; height: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); outline: 0; box-shadow: none;
+}
+.login-studio .ls-search .ls-key { width: 34px; min-height: 32px; }
+.login-studio .ls-search .ls-key { color: var(--ls-faint); }
+.login-studio .ls-search .ls-key:enabled:is(:hover, :focus-visible) { color: var(--ls-emphasis); }
+.login-studio :is(.ls-search,.ls-fields) input::placeholder, .login-studio .atlas-field textarea::placeholder { color: var(--ls-faint); }
+
+/* Settings: AtlasSegments owns the moving plane; the buttons stay transparent. */
+.login-studio.ls-config { --ls-rail: #f4f7fa; --ls-press: #132339; }
+:root:not([data-theme="dark"]) .login-studio.ls-config { --solid: #fff; }
+:root[data-theme="dark"] .login-studio.ls-config { --ls-rail: #17283b; --ls-press: #273c57; }
+.login-studio .ls-config-tabs {
+  width: min(100%, 464px); padding: 3px; border: 1px solid var(--line); background: var(--solid);
+}
+.login-studio .ls-config-tabs .atlas-catalog-tabs { border: 0; background: var(--ls-rail); }
+.login-studio .ls-config-tabs .atlas-catalog-tabs > i {
+  inset: 0; height: auto; background: var(--ls-press); clip-path: var(--ls-cut); border-bottom: 2px solid var(--accent);
+}
+.login-studio .ls-config-tabs .atlas-catalog-tabs > button { min-height: 38px; gap: 5px; font-size: 13px; }
+.login-studio .ls-config-tabs .atlas-catalog-tabs > button[aria-pressed="true"] { background: transparent; color: white; }
+.login-studio .ls-config-tabs .atlas-catalog-tabs > button[aria-pressed="false"]:enabled:is(:hover,:focus-visible) {
+  background: var(--ls-wash); color: var(--ls-emphasis);
+}
+.login-studio .ls-config-tabs .atlas-catalog-tabs > button:focus-visible { outline: 2px solid currentColor; outline-offset: -4px; }
+.login-studio .ls-config-grid { margin-top: var(--ls-gap); }
+.login-studio .ls-config-grid [hidden] { display: none; }
+.login-studio .ls-readonly { color: var(--ls-emphasis); font-size: 12px; }
+.login-studio .ls-fields {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px 16px; padding: 16px var(--ls-pad);
+}
+.login-studio .ls-connection .ls-fields { padding-bottom: 12px; }
+.login-studio .ls-fields > div, .login-studio .ls-numbers > div { min-width: 0; }
+.login-studio .ls-label {
+  position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 7px;
+  min-height: 20px; margin-bottom: 7px; color: var(--ink); font-size: 12px; font-weight: 650;
+}
+.login-studio .ls-label small { color: var(--muted); font: 550 11px var(--mono); }
+.login-studio .ls-sheet:has(.ls-help [role="tooltip"]:not([hidden])) { z-index: 4; }
+.login-studio .ls-combo { display: grid; grid-template-columns: minmax(0,1fr) auto; }
+.login-studio .ls-picker-key {
+  margin-left: -1px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); padding-inline: 10px;
+}
+.login-studio .ls-picker-key:enabled:is(:hover,:focus-visible) { border-color: var(--ls-emphasis); }
+.login-studio .ls-selected-groups {
+  display: block; min-height: 38px; height: auto; max-height: 84px; overflow: auto; scrollbar-width: thin;
+  padding-block: 8px; font-size: 12px; line-height: 1.6;
+}
+.login-studio .ls-fields input[type="number"] { font: 620 14px var(--mono); }
+.login-studio .ls-numbers {
+  grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(170px, 1.4fr);
+  gap: 14px; border-top: 1px solid var(--line2); padding-top: 16px;
+}
+.login-studio .ls-numbers { position: relative; }
+.login-studio .ls-numbers .ls-label { position: static; }
+.login-studio .ls-numbers .ls-help [role="tooltip"] { top: auto; bottom: calc(100% - 10px); }
+.login-studio .ls-numbers > div:nth-child(2) [role="tooltip"] { margin-inline: auto; right: 0; }
+.login-studio .ls-numbers > div:last-child [role="tooltip"] { left: auto; right: 0; }
+.login-studio .ls-timeout { position: relative; }
+.login-studio .ls-timeout input { padding-right: 64px; }
+.login-studio .ls-timeout small {
+  position: absolute; inset: 50% 10px auto auto; translate: 0 -50%; pointer-events: none; color: var(--muted); font: 550 11px var(--mono);
+}
+.login-studio .ls-policy-list { display: grid; grid-template-columns: minmax(0,1fr); }
+.login-studio .ls-policy-list > div {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 11px var(--ls-pad); min-height: 64px;
+  transition: background-color .22s, box-shadow .24s;
+}
+.login-studio .ls-policy-list > div + div { border-top: 1px solid var(--line2); }
+.login-studio .ls-policy-list > div:is(:hover,:focus-within) { background: var(--ls-wash); box-shadow: inset 2px 0 var(--accent); }
+/* Keep help outside the label and before the switch in the keyboard order. */
+.login-studio .ls-policy-control { display: contents; }
+.login-studio .ls-policy-control > span:first-child, .login-studio .ls-policy-field > :first-child {
+  order: -1; min-width: 0; margin: 0 auto 0 0; color: var(--ink);
+}
+.login-studio .ls-policy-control:has(:enabled) > span:first-child { cursor: pointer; }
+.login-studio .ls-policy-control [role="switch"]:focus-visible { outline-offset: 3px; }
+.login-studio .ls-policy-list strong { display: block; font-size: 13px; font-weight: 680; }
+.login-studio .ls-policy-list small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
+.login-studio .ls-policy-row .ls-help { margin-right: 5px; }
+/* 2026-12-23 · Local task audio, aligned with the existing policy rows. */
+.login-studio .ls-task-sound-copy { flex:1; min-width:0; margin-right:auto; }
+.login-studio .ls-task-sound-feedback:empty { display:none; }
+.login-studio .ls-task-sound-feedback { color:var(--ls-emphasis); }
+.login-studio .ls-task-sound .ls-task-sound-preview {
+  --aa-deep:var(--ls-emphasis); --aa-bright:var(--ls-control);
+  flex:none; min-width:0; height:34px; min-height:34px; padding:0 10px;
+  font-size:12px; font-weight:600; white-space:nowrap;
+}
+.login-studio .ls-task-sound-preview .atlas-charge-arrow { display:none; }
+.login-studio .ls-task-sound > [role=switch] { flex:none; }
+@media (max-width:440px) {
+  .login-studio .ls-task-sound { flex-wrap:wrap; }
+  .login-studio .ls-task-sound-copy { flex-basis:100%; }
+  .login-studio .ls-task-sound-preview { margin-right:auto; }
+}
+.login-studio .ls-policy-row .ls-help [role="tooltip"] { inset: auto 0 calc(100% - 4px) auto; }
+/* A plain input is still usable if the stepper markup has not arrived on hot refresh. */
+.login-studio .ls-policy-field > input { flex: none; width: 76px; text-align: center; border-radius: 0; font: 650 14px var(--mono); }
+/* Keep the number field, its hit targets and the switch rows on the same inset. */
+.login-studio .ls-retry-stepper {
+  --key-size: 34px;
+  display: grid; flex: none; grid-template-columns: var(--key-size) 42px var(--key-size); grid-template-rows: var(--key-size);
+  border: 1px solid var(--line); background: var(--ls-rail); transition: border-color .2s, box-shadow .2s;
+}
+.login-studio .ls-retry-stepper:focus-within { border-color: var(--ls-emphasis); box-shadow: 0 0 0 3px var(--tint); }
+.login-studio .ls-retry-stepper .ls-key { width: 100%; min-height: 0; }
+.login-studio .ls-retry-stepper .ls-key:disabled { opacity: .42; }
+.login-studio .ls-retry-stepper input[type="number"] {
+  width: 100%; min-width: 0; height: 100%; margin: 0; padding: 0 2px; appearance: textfield;
+  border: 0; border-inline: 1px solid var(--line); border-radius: 0; box-shadow: none;
+  background: var(--ls-control); color: var(--ink); text-align: center; font: 650 15px/1 var(--mono);
+}
+.login-studio .ls-retry-stepper input:disabled { color: var(--muted); background: transparent; }
+.login-studio .ls-retry-stepper input::-webkit-inner-spin-button,
+.login-studio .ls-retry-stepper input::-webkit-outer-spin-button { appearance: none; margin: 0; }
+.login-studio .ls-commit {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 14px 24px; margin-top: var(--ls-gap);
+  padding: 14px var(--ls-pad); background: linear-gradient(98deg, var(--ls-wash), transparent 52%), var(--solid);
+}
+.login-studio .ls-commit::before { display: none; }
+.login-studio.ls-config .atlas-btn.accent { background: color-mix(in srgb, var(--accent) 77%, #081831); }
+.login-studio.ls-config .atlas-btn.accent:enabled:hover { background: #1c314b; }
+.login-studio .ls-commit dl { display: flex; align-items: center; margin: 0; }
+.login-studio .ls-commit dl > div { padding: 0 var(--ls-pad); border-left: 1px solid var(--line); }
+.login-studio .ls-commit dl > div:first-child { padding-left: 0; border: 0; }
+.login-studio .ls-commit dl > div:last-child { padding-right: 0; }
+.login-studio .ls-commit dt { color: var(--muted); font-size: 11px; }
+.login-studio .ls-commit dd { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-weight: 680; }
+.login-studio .ls-commit p { display: flex; align-items: center; gap: 7px; flex: 1 1 140px; margin: 0; font-size: 12px; color: var(--muted); }
+.login-studio .ls-commit p svg { color: var(--ls-emphasis); }
+.login-studio .ls-commit-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.login-studio .ls-commit[aria-busy="true"] { border-color: var(--accent); }
+
+/* Drawers are native top-layer dialogs, so the title, rail and page behind them stay inert. */
+.login-studio .ls-drawer {
+  position: fixed; inset: 0 0 0 auto; margin: 0; width: min(410px, 100vw); height: 100dvh;
+  max-width: 100vw; max-height: 100dvh; padding: 0; border: 0; border-left: 1px solid var(--line);
+  color: var(--ink); background: var(--solid); box-shadow: -16px 0 48px #0514252b;
+}
+.login-studio .ls-drawer::backdrop { background: #0714256b; }
+.login-studio .ls-drawer-body { display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: auto; }
+.login-studio .ls-drawer-tools { padding: 16px var(--ls-pad) 10px; color: var(--muted); font-size: 12px; }
+.login-studio .ls-drawer-tools p { margin: 0 0 12px; }
+.login-studio .ls-drawer-tools small { display: block; margin-top: 12px; font-size: 12px; }
+.login-studio .ls-picker-list { flex: 1 1 auto; min-height: 96px; overflow: auto; scrollbar-width: thin; overscroll-behavior: contain; }
+.login-studio .ls-pick {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 56px; padding: 9px var(--ls-pad);
+  text-align: left; border: 0; border-top: 1px solid var(--line2); color: var(--ink); background: transparent;
+  cursor: pointer; transition: box-shadow .24s var(--ease), background-color .2s;
+}
+.login-studio .ls-pick:is(:hover, :focus-within) { background: var(--ls-wash); }
+.login-studio .ls-pick:has(:checked), .login-studio .ls-pick[aria-pressed="true"] { background: var(--tint); box-shadow: inset 2px 0 var(--accent); }
+.login-studio .ls-pick > span { min-width: 0; flex: 1; color: var(--ink); font-weight: 650; font-size: 13px; margin: 0; }
+.login-studio .ls-pick small { display: block; margin-top: 3px; color: var(--muted); font-weight: 500; font-size: 12px; }
+.login-studio .ls-pick input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--ls-emphasis); }
+.login-studio .ls-drawer-foot {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; border-top: 1px solid var(--line);
+  padding: 12px 10px max(12px, env(safe-area-inset-bottom));
+}
+.login-studio .ls-read {
+  flex: none; min-width: 0; min-height: 38px; padding: 0 10px; gap: 6px;
+  font-size: 12px; font-weight: 630; white-space: nowrap;
+}
+.login-studio .ls-read:enabled:hover { letter-spacing: normal; }
+.login-studio .ls-read:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.login-studio .ls-drawer-foot .ls-read { margin-right: auto; }
+.login-studio .ls-drawer-foot .atlas-btn { padding-inline: 11px; }
+
+/* Vault: a stable line number and a short orange tick follow the row being read. */
+.login-studio .ls-ledger-tools {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 14px; padding: 17px var(--ls-pad); border-bottom: 1px solid var(--line);
+}
+.login-studio .ls-inventory { flex-wrap: wrap; }
+.login-studio .ls-inventory strong { font: 720 26px/1 var(--mono); letter-spacing: -.05em; }
+.login-studio .ls-inventory span { color: var(--muted); font-size: 12px; }
+.login-studio .ls-ledger-search { display: flex; gap: 7px; min-width: 0; width: min(100%, 360px); }
+.login-studio .ls-ledger {
+  max-height: min(70dvh, 860px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  scroll-padding-top: 44px;
+}
+.login-studio .ls-ledger table { width: 100%; table-layout: fixed; border-spacing: 0; border-collapse: separate; text-align: left; }
+.login-studio .ls-ledger :is(td,th) { padding: 9px 10px; text-align: left; font-size: 13px; vertical-align: middle; }
+.login-studio .ls-ledger :is(th,td):first-child { padding-left: var(--ls-pad); }
+.login-studio .ls-ledger :is(th,td):last-child { width: 102px; text-align: center; }
+.login-studio .ls-ledger thead th {
+  position: sticky; top: 0; z-index: 1; color: var(--muted); background: var(--paper); font-size: 12px; font-weight: 650;
+}
+.login-studio .ls-ledger thead th:nth-child(2) { width: 14%; }
+.login-studio .ls-ledger thead th:nth-child(3) { width: 18%; }
+.login-studio .ls-ledger thead th:nth-child(4) { width: 145px; }
+.login-studio .ls-ledger tbody tr { transition: background-color .2s; }
+.login-studio .ls-ledger tbody tr + tr > * { border-top: 1px solid var(--line2); }
+.login-studio .ls-ledger tbody th { position: relative; font-weight: 600; }
+.login-studio .ls-ledger tbody th::before {
+  content: ''; position: absolute; left: 0; top: 20%; width: 2px; height: 60%; background: var(--accent);
+  transform: scaleY(0); transition: transform .28s var(--ease);
+}
+.login-studio.ls-vault .ls-sheet { background: var(--al-base); }
+.login-studio.ls-vault .ls-sheet::before { content: none; }
+.atlas.login-studio.ls-vault[hidden] { display: none; }
+.atlas.ls-vault .ls-add-key, .atlas.ls-vault .ls-registration .atlas-charge {
+  flex: none; min-width: 0; min-height: 38px; padding: 0 14px; font-size: 13px; font-weight: 650;
+  color: var(--ls-control); background: var(--ls-emphasis);
+}
+.atlas.ls-vault .ls-add-key .atlas-charge-arrow { display: none; }
+.atlas.ls-vault .ls-registration { width: min(680px,94vw); max-height: 90dvh; }
+.atlas.ls-vault .ls-registration > div { max-height: 90dvh; overflow: hidden; display: flex; flex-direction: column; }
+.atlas.ls-vault .ls-registration header, .atlas.ls-vault .ls-registration footer { flex: none; }
+.atlas.ls-vault .ls-registration header { padding-block: 15px; background: linear-gradient(115deg,var(--al-active),transparent 76%); }
+.ls-registration .ls-destination { display: inline-flex; align-items: center; gap: 5px; padding-left: 10px; border-left: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+.ls-registration .ls-register-body { overflow: auto; overscroll-behavior: contain; padding: 4px 18px 18px; flex: 1 1 auto; min-height: 0; }
+.atlas.ls-vault .ls-registration .atlas-catalog-switch { width: 100%; height: 42px; background: var(--al-soft); }
+.atlas.ls-vault .ls-registration .atlas-catalog-switch > i { box-shadow: inset 0 -2px var(--accent); }
+.ls-registration label > span, .ls-registration footer { display: flex; align-items: center; gap: 8px; }
+.ls-registration label > span { margin: 20px 0 8px; font-size: 13px; font-weight: 650; justify-content: space-between; }
+.ls-registration label small { color: var(--muted); font: 500 12px var(--mono); }
+.ls-registration [hidden] { display: none; }
+.atlas.ls-vault .ls-registration :is(input,textarea) {
+  display: block; width: 100%; padding: 12px; min-height: 44px; background: var(--al-base); border: 1px solid var(--line);
+  color: var(--ink); font: 500 14px/1.48 var(--mono); resize: vertical; max-height: 36dvh;
+}
+/* 批量添加使用单个多行输入框，保留换行、粘贴和原位校验。 */
+.ls-register-rows .ls-rows-caption { display: flex; align-items: center; justify-content: space-between;
+  margin: 20px 0 8px; font-size: 13px; font-weight: 650; }
+.ls-register-rows .ls-rows-caption small { color: var(--muted); font: 500 12px var(--mono); }
+.atlas.ls-vault .ls-registration .ls-register-rows textarea { min-height: 168px; overflow: auto; white-space: pre; overflow-wrap: normal; word-break: normal; }
+.ls-registration .ls-rows-hint { margin: 8px 0 0; }
+.ls-registration p, .ls-register-check strong { display: flex; gap: 7px; align-items: flex-start; font-size: 12px; color: var(--muted); line-height: 1.6; margin: 14px 0 0; }
+.ls-registration p svg { color: var(--ls-emphasis); flex: none; margin-top: 1px; }
+.ls-registration .ls-register-error, .ls-registration .ls-register-error svg { color: var(--ls-danger); }
+.ls-registration > .ls-register-body > .ls-register-error {
+  margin: 0 0 12px; padding: 8px 10px; border-left: 2px solid var(--ls-danger);
+  background: color-mix(in srgb, var(--ls-danger) 8%, var(--al-base)); font-size: 12px;
+}
+.ls-registration .ls-register-check strong { margin: 6px 0 12px; font-size: 14px; color: var(--ls-emphasis); align-items: center; }
+.ls-registration .ls-register-check ol { background: var(--al-soft); padding: 8px 12px 8px 40px; margin: 0; max-height: 34dvh; overflow: auto; font: 500 13px/2 var(--mono); }
+.ls-registration .ls-register-check li::marker { color: var(--ls-emphasis); }
+.ls-registration .ls-register-check li { display: flex; align-items: baseline; gap: 10px; justify-content: space-between; }
+.ls-registration .ls-register-tags { display: inline-flex; gap: 6px; flex: none; font-size: 11px; font-weight: 500; line-height: 1.6; }
+.ls-registration .ls-register-tags em { font-style: normal; color: var(--ls-emphasis); background: var(--al-base); border: 1px solid var(--line); border-radius: 999px; padding: 0 7px; }
+.atlas.account-desk .al-compare .ls-secret { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; word-break: break-all; }
+.atlas.account-desk .al-compare .ls-secret code { font: 600 13px/1.6 var(--mono); color: var(--ink); }
+.atlas.account-desk .al-compare .ls-secret .al-link { font-size: 12px; }
+.ls-registration footer { padding: 12px 18px; justify-content: flex-end; border-top: 1px solid var(--line2); }
+/* 2026-12-23 · 与项目确认弹窗一致的次级取消按钮。 */
+.atlas.ls-vault .ls-registration .ls-register-cancel {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: auto; height: 38px; min-height: 38px; padding: 0 14px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink);
+  font-size: 13px; font-weight: 650; line-height: 1; white-space: nowrap;
+}
+.atlas.ls-vault .ls-registration .ls-register-cancel:hover:not(:disabled) {
+  color: var(--ls-emphasis); border-color: var(--accent); background: var(--ls-wash);
+}
+.atlas.ls-vault .ls-registration .ls-register-cancel:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+
+@container login-studio (max-width: 730px) {
+  .atlas.ls-vault .al-tools { flex: 1 0 100%; flex-wrap: wrap; }
+  .atlas.ls-vault .al-tools:has(.ls-add-key) .al-search { flex: 1 0 100%; }
+  .atlas.ls-vault .ls-add-key { margin-left: auto; justify-content: center; }
+}
+.login-studio.ls-vault .al-secondary { margin-left: auto; }
+.login-studio.ls-vault .ls-review-key {
+  flex: none; min-width: 0; min-height: 34px; padding: 0 13px; font-size: 12px; font-weight: 650;
+  background: var(--ls-emphasis); color: var(--ls-control);
+}
+.login-studio.ls-vault .ls-review-key:disabled { opacity: 1; color: var(--muted); background: var(--al-soft); }
+.login-studio.ls-vault .ls-review-key .atlas-charge-arrow { width: 15px; }
+.login-studio.ls-vault .ls-vault-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
+.login-studio.ls-vault .ls-delete-key { white-space: nowrap; }
+.login-studio.ls-vault .ls-delete-key:not(:disabled):not([data-charged]) { background: var(--ls-control); color: var(--ls-danger); box-shadow: inset 0 0 0 1px currentColor; }
+.login-studio.ls-vault .ls-delete-key .atlas-charge-rail { background: var(--ls-danger); }
+.login-studio.ls-vault .ls-delete-key[data-charged] { color: var(--ls-control); }
+.login-studio.ls-vault .ls-delete-report { display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 10px var(--ls-pad); color: var(--muted); font-size: 12px; line-height: 1.6; }
+.login-studio.ls-vault .ls-delete-report svg { flex: none; margin-top: 2px; }
+.login-studio.ls-vault .ls-delete-targets { display: block; max-height: 180px; overflow: auto; white-space: pre; padding: 8px 10px; margin-top: 12px; border: 1px solid var(--at-line); font: 500 12px/1.8 var(--mono); }
+.login-studio.ls-vault .ls-delete-targets:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -2px; }
+.login-studio.ls-vault .ls-export-key { min-height: 34px; padding: 0 13px; font-size: 12px; font-weight: 650; }
+.login-studio.ls-vault .ls-safety {
+  display: inline-flex; align-items: center; gap: 5px; font-weight: 600; line-height: 1.4; font-size: 12px;
+  min-height: 34px; margin-inline: -4px; padding: 3px 4px; border: none; color: var(--muted); background: transparent;
+}
+.login-studio.ls-vault .ls-safety[data-present=true] { color: var(--ls-emphasis); }
+.login-studio.ls-vault .ls-safety:is(:hover,:focus-visible) { color: var(--ink); background: var(--al-active); }
+.login-studio.ls-vault .ls-safety span { letter-spacing: 1px; font-family: var(--mono); }
+.login-studio.t-login .ls-review { margin: 12px 0; padding: 12px; background: var(--ls-wash); border-left: 2px solid var(--accent); }
+.login-studio.t-login .ls-review > div { display: flex; align-items: center; gap: 7px; font-size: 13px; }
+.login-studio.t-login .ls-review > div > svg { color: var(--ls-emphasis); }
+.login-studio.t-login .ls-review button { margin-left: auto; }
+.login-studio.t-login .ls-review ul { display: flex; flex-wrap: wrap; gap: 6px; max-height: 108px; overflow: auto; padding: 0; margin: 8px 0; }
+.login-studio.t-login .ls-review li { display: inline-flex; gap: 6px; align-items: center; padding: 5px 8px; background: var(--ls-control); font: 600 12px var(--mono); }
+.login-studio.t-login .ls-review :is(small,p) { margin: 0; font: 500 12px/1.55 var(--sans, sans-serif); color: var(--muted); }
+@container login-studio (min-width: 716px) {
+  /* Specified lengths, not mixed %-length clamps: fixed tables otherwise split the first six columns equally. */
+  .login-studio.ls-vault .ls-ledger thead th:nth-child(2) { width: clamp(106px,13cqi,180px); }
+  .login-studio.ls-vault .ls-ledger thead th:nth-child(3) { width: clamp(82px,10cqi,132px); }
+  .login-studio.ls-vault .ls-ledger thead th:nth-child(4) { width: clamp(98px,12cqi,152px); }
+  .login-studio.ls-vault .ls-ledger thead th:nth-child(5) { width: clamp(92px,11cqi,144px); }
+  .login-studio.ls-vault .ls-ledger thead th:nth-child(6) { width: clamp(108px,13cqi,164px); }
+  .login-studio.ls-vault .ls-ledger thead th:last-child { width: 64px; }
+}
+@container login-studio (min-width: 716px) and (max-width: 869px) {
+  .login-studio.ls-vault .ls-ledger :is(th,td):not(:first-child) { padding-inline: 5px; }
+  .login-studio.ls-vault .ls-index { display: none; }
+}
+@container login-studio (min-width: 609px) and (max-width: 715px) {
+  .login-studio.ls-vault .ls-ledger tbody tr { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@container login-studio (max-width: 569px) {
+  .atlas.login-studio.ls-vault .al-scope:has(.ls-vault-actions) { display: grid; grid-template-columns: auto 1fr; align-content: center; gap: 3px; min-height: 91px; }
+  .login-studio.ls-vault .ls-vault-actions { grid-column: 1 / -1; width: 100%; }
+  .login-studio.ls-vault .ls-vault-actions > * { flex: 1 1 0; justify-content: center; }
+  .atlas.login-studio.ls-vault .al-scope:has(.ls-review-key) .al-secondary { min-height: 36px; }
+}
+.login-studio.ls-vault .ls-refine {
+  display: inline-flex; flex: none; justify-content: center; align-items: center; gap: 6px; height: 38px; padding: 0 12px;
+  color: var(--ink); background: var(--al-base); border: 1px solid var(--at-line); font-size: 13px;
+}
+.login-studio.ls-vault .ls-refine:is(:hover,[aria-expanded=true],:has(b)) { color: var(--al-key); border-color: currentColor; background: var(--al-active); }
+.login-studio.ls-vault .ls-refine b { font: 700 12px var(--mono); }
+.login-studio.ls-vault .ls-refinements:not([hidden]) {
+  flex: 1 0 100%; display: grid; gap: 10px; grid-template-columns: repeat(auto-fit,minmax(min(100%,170px),1fr));
+  padding-top: 12px; border-top: 1px dashed var(--line);
+}
+.login-studio .ls-refinements label { display: grid; gap: 6px; font-size: 12px; color: var(--muted); min-width: 0; }
+.login-studio .ls-refinements .atlas-choice { font-size: 13px; }
+@container login-studio (max-width: 480px) {
+  .login-studio.ls-vault .ls-refine { padding-inline: 10px; }
+  .login-studio.ls-vault .ls-refine span { display: none; }
+  .login-studio .ls-refinements label { grid-template-columns: 95px minmax(0,1fr); align-items: center; }
+}
+.login-studio .ls-ledger tbody th > div { display: flex; align-items: center; gap: 10px; }
+.login-studio .ls-ledger .ls-index { flex: none; white-space: nowrap; color: var(--ls-faint); font: 550 11px var(--mono); transition: color .22s, transform .28s var(--ease); }
+.login-studio .ls-ledger .ls-name {
+  min-width: 0; padding: 4px 0; font: inherit; font-weight: 600; color: inherit; background: none; border: 0;
+  text-align: left; overflow-wrap: anywhere; text-underline-offset: 4px;
+}
+.login-studio .ls-name:is(:hover,:focus-visible) { color: var(--ls-emphasis); text-decoration: underline; }
+.login-studio .ls-expiry { display: block; margin-top: 3px; color: var(--muted); font: 500 11px/1.35 var(--mono); }
+.login-studio .ls-import-state i { width: 6px; height: 6px; margin-inline: 4px; border: 1px solid currentColor; transform: rotate(45deg); }
+.login-studio .ls-ledger tbody tr:is(:hover,:focus-within,[data-checked=true]) { background: var(--ls-wash); }
+.login-studio .ls-ledger tbody tr:is(:hover,:focus-within,[data-checked=true]) th::before { transform: none; }
+.login-studio .ls-ledger tbody tr:is(:hover,:focus-within) .ls-index { color: var(--ls-emphasis); transform: translateX(2px); }
+.login-studio .ls-ledger td small { display: none; }
+.login-studio .ls-ledger time { color: var(--muted); font: 550 12px var(--mono); }
+.login-studio .ls-import-state { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
+.login-studio .ls-import-state[data-tone="ok"] { color: var(--right); font-weight: 700; }
+.login-studio .ls-import-state[data-tone="error"] { color: var(--ls-danger); }
+.login-studio .ls-ledger .atlas-more {
+  min-width: 0; min-height: 34px; padding: 4px 8px; gap: 6px; font-size: 12px; white-space: nowrap;
+}
+/* 2026-12-23 · Primary row login stays visible beside secondary commands. */
+.login-studio.ls-vault .ls-row-actions { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.login-studio.ls-vault button.ls-row-login {
+  flex: none; min-width: 0; width: 96px; min-height: 34px; padding: 6px 9px;
+  justify-content: center; gap: 6px; font-size: 12px; white-space: nowrap; overflow-wrap: normal;
+}
+@container login-studio (min-width: 716px) {
+  .login-studio.ls-vault .ls-ledger[data-login-actions=true] table { min-width: 880px; }
+  .login-studio.ls-vault .ls-ledger[data-login-actions=true] thead th:last-child { width: 164px; }
+}
+@container login-studio (max-width: 715px) {
+  .login-studio.ls-vault .ls-ledger[data-login-actions=true] .ls-action-cell { grid-column: 1 / -1; justify-self: stretch; }
+  .login-studio.ls-vault .ls-row-actions { justify-content: flex-end; }
+  .login-studio.ls-vault .ls-row-actions > :is(.ls-row-login,.atlas-more) { min-height: 42px; }
+}
+.login-studio.ls-vault .ls-sheet > .atlas-catalog-pagination { background: var(--al-base); }
+.login-studio.ls-vault .ls-note { border-top: 1px solid var(--line); padding-block: 12px; }
+.login-studio .ls-ledger .ls-empty { min-height: clamp(250px, 39dvh, 440px); }
+
+/* Logs: the export meter is independent of source selection. No synthetic activity. */
+.login-studio .ls-meter {
+  display: flex; align-items: center; gap: 14px; padding: 18px var(--ls-pad); margin-bottom: var(--ls-gap);
+}
+.login-studio .ls-task-state, .login-studio .ls-interval { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); }
+.login-studio .ls-task-state[data-running="true"] { color: var(--ls-emphasis); font-weight: 700; }
+.login-studio .ls-interval { padding-left: 16px; border-left: 1px solid var(--line); }
+.login-studio .ls-scale { display: grid; flex: 1; grid-template-columns: auto minmax(0,1fr) 4ch; gap: 16px; align-items: center; font: 620 15px/1.4 var(--mono); }
+.login-studio .ls-scale b { text-align: right; color: var(--muted); font-weight: 600; font-size: 13px; }
+.login-studio .ls-scale [role="progressbar"] { position: relative; height: 6px; background: var(--line2); }
+.login-studio .ls-scale [role="progressbar"]::after {
+  content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--solid) 0 2px, transparent 2px 5%);
+}
+.login-studio .ls-scale i { display: block; max-width: 100%; height: 100%; background: var(--accent); transition: width .55s var(--ease); }
+.login-studio .ls-stream { display: grid; grid-template-columns: 168px minmax(0, 1fr); }
+.login-studio .ls-channel-panel {
+  display: flex; flex-direction: column; justify-content: space-between; gap: 12px; background: var(--solid);
+  border: 1px solid var(--line); border-right: 0; padding: 0 10px 12px;
+}
+.login-studio .ls-channel-panel h2 { padding: 15px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.login-studio .ls-channels label { position: relative; display: block; margin-top: 2px; cursor: pointer; }
+.login-studio .ls-channels input[type="radio"] {
+  position: absolute; inset: 0; z-index: 1; margin: 0; opacity: 0; width: 100%; height: 100%;
+}
+.login-studio .ls-channels label span {
+  position: relative; display: flex; align-items: center; gap: 11px; min-height: 35px; margin: 0; padding: 0 10px;
+  clip-path: var(--ls-cut); color: var(--muted); font-size: 12px; font-weight: 560;
+  transition: background-color .2s, color .2s, box-shadow .22s;
+}
+.login-studio .ls-channels label b { margin-left: auto; color: var(--ls-faint); font: 600 11px var(--mono); }
+.login-studio .ls-channels label:hover b { color: var(--ls-emphasis); }
+.login-studio .ls-channels label span::before {
+  content: ''; flex: none; width: 6px; height: 1px; background: var(--ls-faint); transition: transform .3s var(--ease), background-color .2s;
+}
+.login-studio .ls-channels label:is(:hover,:focus-within) span { color: var(--ink); background: var(--ls-wash); }
+.login-studio .ls-channels label:hover span::before { transform: translateX(2px); }
+.login-studio .ls-channels input:checked + span { color: var(--ink); font-weight: 700; background: var(--tint); box-shadow: inset 2px 0 var(--accent); }
+.login-studio .ls-channels input:checked + span::before { background: var(--accent); transform: scale(1, 6); }
+.login-studio .ls-channels input:focus-visible + span { outline: 2px solid var(--ls-emphasis); outline-offset: -2px; }
+.login-studio .ls-channel-panel :is(.ls-limit,.ls-source-select) { min-width: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
+.login-studio .ls-source-select { display: none; }
+.login-studio .ls-limit { border-top: 1px solid var(--line); padding-top: 10px; }
+.login-studio .ls-channel-panel .atlas-choice { margin-top: 6px; }
+.login-studio .ls-terminal {
+  --ls-wash: #d1ebff14; --ls-emphasis: #ffb385; --muted: #a7bdd5; --ink: #edf5ff; --tint: #ff8e5a18;
+  --signal: #fda070; --accent: #ffa570; --line: #b6d4ff29;
+  min-width: 0; display: flex; flex-direction: column; color: var(--ink); background: var(--ls-console); color-scheme: dark;
+}
+.login-studio .ls-terminal-head {
+  display: flex; align-items: center; gap: 10px 20px; min-height: 52px; padding: 8px 14px 8px var(--ls-pad);
+  border-bottom: 1px solid var(--line); background: #b0d1ff09;
+}
+.login-studio .ls-terminal-head h2 { display: flex; align-items: baseline; gap: 12px; font-size: 14px; }
+.login-studio .ls-terminal-head small { font: 600 12px var(--mono); color: var(--muted); }
+.login-studio .ls-terminal-note { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.login-studio .ls-terminal-note svg { color: var(--ls-emphasis); }
+.login-studio .ls-jump { display: flex; gap: 2px; margin-left: auto; }
+.login-studio .ls-jump .ls-key:first-child:hover:enabled svg { transform: translateY(-2px); }
+.login-studio .ls-jump .ls-key:last-child:hover:enabled svg { transform: translateY(2px); }
+.login-studio .ls-stale { padding: 9px var(--ls-pad); font-size: 12px; color: var(--ls-emphasis); background: var(--tint); }
+.login-studio .ls-terminal-body {
+  flex: 1 1 auto; height: clamp(360px, 54dvh, 720px); min-height: 0; overflow: auto; scrollbar-color: #435873 transparent;
+  scrollbar-width: thin; font: 500 12px/1.65 var(--mono); tab-size: 2;
+}
+.login-studio .ls-terminal-body .ls-empty { min-height: 100%; font-family: var(--atlas-face); }
+.login-studio .ls-line {
+  display: grid; grid-template-columns: 118px 94px minmax(0,1fr); align-items: baseline; gap: 12px;
+  padding: 8px var(--ls-pad); border-bottom: 1px solid #e0edff0c; background-color: var(--ls-channel-ink, transparent); transition: background-color .18s;
+}
+.login-studio .ls-line time { color: #92abc6; }
+.login-studio .ls-line span:first-of-type { color: #b6d3ef; font-weight: 650; }
+.login-studio .ls-line span:last-child { color: #dbe6f3; white-space: pre-wrap; }
+.login-studio .ls-line:is([data-source="login"],[data-source="login-batch"]) span:first-of-type { color: #7edabb; }
+.login-studio .ls-line:is([data-source="import"],[data-source="export"],[data-source="codex"]) span:first-of-type { color: #ffc08a; }
+.login-studio .ls-line:is([data-source="2fa"],[data-source="2fa-batch"],[data-source="phone"]) span:first-of-type { color: #c0b1ff; }
+.login-studio .ls-line[data-source="error"] span { color: #ff9c98; }
+.login-studio .ls-line:hover { background: var(--ls-wash); box-shadow: inset 2px 0 var(--accent); }
+.login-studio .ls-line:hover time { color: var(--ink); }
+
+/* Login keeps the original beacon, corners, filament, meter and three-column composition. */
+.login-studio.t-login :is(.atlas-grid > *, .atlas-frame, .atlas-log > div > *) { min-width: 0; }
+.login-studio.t-login .atlas-title-framed {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--ink);
+  margin: 0; font-size: clamp(30px, 3.4vw, 50px); font-weight: 900; letter-spacing: -.03em; line-height: 1.1;
+}
+.login-studio.t-login .atlas-head { z-index: 2; }
+.login-studio.t-login .atlas-title-framed .ls-help button { width: 17px; height: 17px; }
+.login-studio.t-login .atlas-link svg { transition: transform .26s var(--ease); }
+.login-studio.t-login .atlas-link:is(:hover,:focus-visible) svg { transform: translateX(2px); }
+.login-studio.t-login .atlas-segments button { transition: background-color .23s, color .18s, box-shadow .3s var(--ease); }
+.login-studio.t-login .atlas-segments button:not(.active):is(:hover,:focus-visible) { background: var(--ls-wash); color: var(--ink); box-shadow: inset 0 -2px var(--accent); }
+.login-studio.t-login .atlas-field > span { transition: color .23s; }
+.login-studio.t-login .atlas-field:focus-within > span { color: var(--ls-emphasis); }
+.login-studio.t-login .atlas-field textarea {
+  display: block; min-width: 0; max-width: 100%; color: var(--ink); font-family: var(--mono); white-space: pre-wrap;
+}
+.login-studio.t-login .atlas-field textarea[wrap="off"] { white-space: pre; overflow-wrap: normal; word-break: normal; overflow-x: auto; }
+.login-studio.t-login .atlas-field textarea:focus-visible { outline: 1px solid var(--ls-emphasis); outline-offset: -1px; }
+.login-studio.t-login .atlas-check > span { color: var(--muted); font: inherit; margin: 0; }
+.login-studio.t-login .atlas-check input { padding: 0; }
+.login-studio.t-login .atlas-check input:focus-visible, .login-studio .ls-pick input:focus-visible { outline-offset: 2px; }
+.login-studio.t-login .atlas-icon-btn { display: grid; place-items: center; min-width: 32px; min-height: 32px; }
+.login-studio.t-login .atlas-icon-btn svg { transition: transform .32s var(--ease); }
+.login-studio.t-login .atlas-icon-btn:is(:hover,:focus-visible) svg { transform: rotate(45deg); }
+/* C060 · Use the same dial and baseline for an empty, measured or stale snapshot. */
+.login-studio.t-login .ls-task-card { background-color: var(--ls-control); }
+.login-studio.t-login .ls-task-card[data-lit] .atlas-filament-glow { opacity: .4; }
+.login-studio.t-login .ls-runtime-state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.login-studio.t-login .ls-runtime-state[data-running=false] .atlas-echo-core { background: currentColor; box-shadow: 0 0 0 2px var(--line2); }
+.login-studio.t-login .ls-runtime-state[data-error=true], .login-studio.t-login .ls-task-card .fail { color: var(--ls-danger); }
+/* 2026-12-22 · 账号结果：用卡片宽度决定动作区排版，不随整页宽度猜测中栏尺寸。 */
+.login-studio.t-login .ls-accounts-card {
+  container: ls-results / inline-size;
+  --ls-pass: color-mix(in srgb, var(--right) 86%, var(--ink));
+  margin-top: 16px; background: var(--ls-control); font-variant-numeric: tabular-nums;
+}
+.login-studio .ls-accounts-card .atlas-frame-corner { opacity: .66; pointer-events: none; }
+.login-studio .ls-accounts-card .atlas-card-head { flex-wrap: wrap; gap: 8px; min-height: 62px; }
+.login-studio .ls-accounts-card .atlas-catalog-tabs > button { gap: 7px; min-height: 38px; }
+.login-studio .ls-accounts-card .atlas-catalog-tabs > button[aria-pressed="true"] { color: var(--ink); }
+.login-studio .ls-accounts-card .atlas-catalog-tabs small { flex-basis: auto; font-size: 12px; }
+.login-studio .ls-accounts-card .atlas-catalog-tabs button:nth-of-type(2):enabled small { color: var(--ls-pass); }
+.login-studio .ls-accounts-card .atlas-catalog-tabs button:nth-of-type(3):enabled small { color: var(--ls-danger); }
+.login-studio .ls-accounts-card .atlas-catalog-tabs button:disabled { opacity: .55; }
+.login-studio .ls-account-summary {
+  display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 12px 14px;
+  background: color-mix(in srgb, var(--right) 6%, transparent); color: var(--ls-pass); font-size: 12px; line-height: 1.6;
+}
+.login-studio .ls-account-summary svg { margin-top: 2px; }
+.login-studio .ls-accounts-card .atlas-btn.ghost {
+  min-height: 32px; padding-inline: 10px 12px; letter-spacing: 0; clip-path: var(--ls-cut);
+  color: var(--ls-emphasis); border-color: color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: var(--ls-wash);
+}
+.login-studio .ls-accounts-card .atlas-btn.ghost:is(:hover,:focus-visible):enabled {
+  color: var(--ink); border-color: var(--ls-emphasis); transform: none;
+}
+.login-studio .ls-accounts-card .atlas-btn.ghost .face { gap: 6px; }
+.login-studio .ls-accounts-card .atlas-btn.ghost .face svg { transform: none; }
+.login-studio .ls-failed-count { padding-left: 7px; border-left: 1px solid var(--line); font: 650 12px/1 var(--mono); }
+.login-studio .ls-result-count { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12px; }
+.login-studio .ls-result-count::before {
+  content: ''; width: 12px; height: 8px; transform: skew(-20deg);
+  background: repeating-linear-gradient(90deg, var(--accent) 0 2px, transparent 2px 4px);
+}
+.login-studio .ls-account-list {
+  list-style: none; margin: 0; padding: 0; max-height: 272px; max-height: min(36dvh, 300px);
+  overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+}
+.login-studio .ls-account-list li {
+  position: relative; display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  gap: 6px 11px; align-items: center; padding: 13px 18px; min-width: 0;
+}
+.login-studio .ls-account-list li + li { border-top: 1px solid var(--line2); }
+.login-studio .ls-account-list li::before {
+  content: ''; position: absolute; inset: 11px auto 11px 0; width: 2px;
+  background: var(--accent); transform: scaleY(0); pointer-events: none;
+}
+.login-studio .ls-account-list li:focus-within { background: var(--ls-wash); }
+.login-studio .ls-account-list li:focus-within::before { transform: scaleY(1); }
+.login-studio .ls-account-mark {
+  display: inline-flex; align-items: center; gap: 4px; padding: 3px 7px;
+  font-size: 11px; font-weight: 650; line-height: 16px; white-space: nowrap;
+  color: var(--ls-pass); background: color-mix(in srgb, currentColor 8%, transparent); clip-path: var(--ls-cut);
+}
+.login-studio .ls-account-list [data-ok="false"] .ls-account-mark { color: var(--ls-danger); }
+.login-studio .ls-account-list li:has(small) .ls-account-mark { align-self: start; }
+.login-studio .ls-account-name { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.login-studio .ls-account-name bdi { display: block; color: var(--ink); font-size: 13px; line-height: 22px; font-weight: 650; }
+.login-studio .ls-account-name small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.login-studio .ls-account-actions { justify-self: end; display: flex; align-items: center; gap: 6px; }
+.login-studio .ls-account-actions button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+  min-height: 32px; padding: 0 7px; border: 1px solid transparent; background: transparent;
+  color: var(--muted); font-size: 12px; line-height: 1.4; font-weight: 600;
+}
+.login-studio .ls-account-actions .ls-queue-one { border-color: var(--line); color: var(--ls-emphasis); background: var(--ls-control); }
+.login-studio .ls-account-actions .ls-queue-one:is(:hover,:focus-visible) { border-color: var(--ls-emphasis); background: var(--ls-wash); }
+.login-studio .ls-account-remove:is(:hover,:focus-visible) { color: var(--ls-danger); background: color-mix(in srgb, var(--ls-danger) 7%, transparent); }
+.login-studio .ls-account-note {
+  display: flex; align-items: flex-start; gap: 7px; margin: 0; padding: 11px 18px;
+  border-top: 1px dashed var(--line); background: var(--solid); color: var(--muted); font-size: 12px; line-height: 1.6;
+}
+.login-studio .ls-account-note svg { margin-top: 2px; color: var(--ls-emphasis); }
+.login-studio.t-login .ls-accounts-card .ls-mini-empty { color: var(--muted); }
+@container ls-results (max-width: 459px) {
+  .login-studio .ls-accounts-card .atlas-card-head, .login-studio .ls-account-note { padding-inline: 13px; }
+  .login-studio .ls-account-list li { gap: 7px 9px; padding: 9px 13px; }
+  .login-studio .ls-account-list li[data-ok="false"] { grid-template-columns: auto minmax(0,1fr); padding-top: 12px; }
+  .login-studio .ls-account-list [data-ok="false"] .ls-account-actions { grid-column: 1 / -1; }
+  .login-studio .ls-account-actions button { min-height: 34px; padding-inline: 7px; }
+}
+@container ls-results (max-width: 330px) {
+  .login-studio .ls-account-list li[data-ok="true"] { gap: 6px; padding-inline: 10px; }
+  .login-studio .ls-account-name bdi { font-size: 12px; line-height: 19px; font-weight: 600; }
+  .login-studio .ls-account-mark { padding-inline: 5px; }
+  .login-studio .ls-account-list [data-ok="true"] .ls-account-remove { padding-inline: 3px; }
+  .login-studio .ls-account-list [data-ok="true"] .ls-account-remove svg { display: none; }
+}
+@container ls-results (max-width: 300px) {
+  .login-studio .ls-accounts-card .atlas-card-head small { display: none; }
+  .login-studio .ls-accounts-card .atlas-btn.ghost { padding-inline: 7px; }
+  .login-studio .ls-account-name small { margin-top: 5px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  :root:not([data-pointer-motion=off]) .ls-account-list li:hover { background: var(--ls-wash); }
+  :root:not([data-pointer-motion=off]) .ls-account-list li:hover::before { transform: scaleY(1); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off],[data-pointer-motion=off]) .ls-account-list li { transition: background-color .18s; }
+  :root:not([data-motion=off],[data-pointer-motion=off]) .ls-account-list li::before { transition: transform .24s var(--ease); }
+  :root:not([data-motion=off],[data-button-motion=off]) .ls-account-actions button {
+    transition: color .16s, border-color .16s, background-color .16s, transform .18s var(--ease);
+  }
+  :root:not([data-motion=off],[data-button-motion=off]) .ls-account-actions button:active { transform: scale(.97); }
+}
+@media (hover: none), (pointer: coarse) {
+  .login-studio .ls-account-actions button, .login-studio .ls-accounts-card .atlas-btn.ghost,
+  .login-studio .ls-accounts-card .atlas-catalog-tabs > button { min-height: 42px; min-width: 42px; }
+}
+.login-studio.t-login .ls-task-card .ok { color: var(--right); }
+.login-studio.t-login .ls-dial {
+  position: relative; display: flex; align-items: center; gap: 17px; padding: 10px 0 12px;
+  background: radial-gradient(circle,var(--line2) .8px,transparent 1px) center / 12px 12px;
+}
+.login-studio.t-login .ls-dial::before, .login-studio.t-login .ls-dial::after {
+  content: ''; flex: 1; height: 5px; pointer-events: none;
+  background: linear-gradient(var(--accent) 0 0) right center / 4px 4px no-repeat,
+    linear-gradient(to right,transparent,var(--line)) center / 100% 1px no-repeat;
+}
+.login-studio.t-login .ls-dial::after { transform: scaleX(-1); }
+.login-studio.t-login .ls-dial .atlas-ring { margin: 0; border-radius: 50%; background: var(--ls-control); }
+.login-studio.t-login .ls-dial .atlas-ring-ticks {
+  inset: -9px; opacity: .9; mask: radial-gradient(circle closest-side,transparent 92%,#000 94%);
+}
+.login-studio.t-login .ls-dial .atlas-ring-track { mask: radial-gradient(circle closest-side,transparent 86%,#000 88%); }
+.login-studio.t-login .ls-dial .atlas-ring-head { top: 4px; margin-left: -5.5px; }
+.login-studio.t-login .ls-dial .atlas-ring-center { gap: 4px; color: var(--ls-emphasis); }
+.login-studio.t-login .ls-dial .atlas-ring-center strong { font-size: 30px; }
+.login-studio.t-login .ls-dial .atlas-ring-center span { font: 550 11px/1.4 var(--atlas-face); color: var(--muted); letter-spacing: normal; }
+.login-studio.t-login .ls-task-card .atlas-stats { background: none; gap: 0; padding: 10px 0 0; border-top: 1px solid var(--line2); }
+.login-studio.t-login .ls-task-card .atlas-stats > div { text-align: center; background: none; padding: 2px; }
+.login-studio.t-login .ls-task-card .atlas-stats > div + div { border-left: 1px solid var(--line2); }
+.login-studio.t-login .ls-task-card .atlas-stats small {
+  display: flex; align-items: center; justify-content: center; gap: 5px; color: var(--muted); font: 550 11px var(--atlas-face); letter-spacing: normal;
+}
+.login-studio.t-login .ls-status-error { color: var(--ls-danger); font-size: 12px; margin: 8px 0 0; }
+.login-studio.t-login .ls-probe { margin-top: 20px; }
+.login-studio.t-login .ls-probe .atlas-panel-kicker { flex-wrap: wrap; }
+.login-studio.t-login .ls-probe .atlas-panel-kicker small {
+  margin-left: auto; color: var(--muted); font: 550 11px var(--atlas-face); letter-spacing: normal;
+}
+.login-studio.t-login .ls-probe .atlas-panel-kicker [data-error=true] { color: var(--ls-danger); }
+.login-studio.t-login .ls-network-row { gap: 8px; }
+.login-studio.t-login .ls-network-row span { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.login-studio.t-login .ls-network-row svg { color: var(--ls-emphasis); }
+.login-studio.t-login .ls-network-row strong { text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.login-studio.t-login .ls-network-row strong[data-empty=true] { color: var(--muted); }
+.login-studio.t-login .ls-http-bins { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); margin: 10px 0; }
+.login-studio.t-login .ls-http-bins > div { text-align: center; font-size: 11px; color: var(--muted); }
+.login-studio.t-login .ls-http-bins > div + div { border-left: 1px solid var(--line); }
+.login-studio.t-login .ls-http-bins dd { margin: 4px 0 0; font: 650 15px var(--mono); color: var(--ink); }
+.login-studio.t-login .ls-http-bins [data-alert=true] dd { color: var(--ls-danger); }
+.login-studio.t-login .ls-probe summary { padding: 8px 0; cursor: pointer; color: var(--ls-emphasis); font-size: 12px; border-top: 1px solid var(--line); }
+.login-studio.t-login .ls-probe summary:focus-visible { outline: 2px solid var(--ls-emphasis); outline-offset: 1px; }
+.login-studio.t-login .ls-probe ol { margin: 0; max-height: 145px; padding: 4px 8px 4px 29px; overflow: auto; background: var(--ls-wash); font: 500 11px/2 var(--mono); }
+.login-studio.t-login .ls-probe li b { float: right; }
+.login-studio.t-login .ls-probe p { color: var(--muted); font-size: 11px; line-height: 1.6; margin: 5px 0 0; }
+.login-studio.t-login .ls-probe-rail {
+  display: grid; align-content: center; gap: 7px; margin: 8px 0; min-height: 74px; padding: 6px 4px;
+  color: var(--muted); font-size: 11px; background: repeating-linear-gradient(90deg, var(--line2) 0 1px, transparent 1px 12.5%);
+}
+.login-studio.t-login .ls-probe-rail > div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.login-studio.t-login .ls-probe-rail small { font: 550 11px var(--mono); }
+.login-studio.t-login .ls-probe-rail > span { display: flex; align-items: center; gap: 9px; }
+.login-studio.t-login .ls-probe-rail > span::before, .login-studio.t-login .ls-probe-rail > span::after {
+  content: ''; flex: 1; border-top: 1px dashed var(--line);
+}
+.login-studio.t-login .atlas-proxy-result { overflow-wrap: anywhere; }
+.login-studio.t-login .atlas-card:focus-within::before { width: 64px; background: var(--accent); }
+:root[data-theme="dark"] .login-studio.t-login .atlas-tag.ok { color: #0a2330; }
+:root[data-theme="dark"] .login-studio.t-login .atlas-btn.ghost:hover:enabled { background: #253953; }
+
+/* Filament puts the aside inside an outer frame. Let that frame span the original two columns. */
+@media (max-width: 1240px) {
+  .login-studio.t-login .atlas-grid > .atlas-frame { grid-column: 1 / -1; }
+}
+@container login-studio (max-width: 885px) {
+  .login-studio.t-login .atlas-grid { grid-template-columns: minmax(0,1.2fr) minmax(250px,.8fr); }
+  .login-studio.t-login .atlas-grid > .atlas-frame { grid-column: 1 / -1; }
+}
+@container login-studio (max-width: 785px) {
+  .login-studio .ls-stream { grid-template-columns: minmax(0,1fr); }
+  .login-studio .ls-channel-panel {
+    display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); padding: 12px var(--ls-pad);
+    border-right: 1px solid var(--line); border-bottom: 0;
+  }
+  .login-studio .ls-channels { display: none; }
+  .login-studio .ls-source-select { display: block; }
+  .login-studio .ls-limit { border: 0; padding: 0; }
+  .login-studio .ls-terminal-body { height: clamp(320px, 56dvh, 560px); }
+}
+@container login-studio (max-width: 715px) {
+  .login-studio .ls-commit { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; }
+  .login-studio .ls-commit dl { grid-column: 1 / -1; }
+  .login-studio .ls-ledger { scroll-padding-top: 4px; }
+  .login-studio .ls-ledger-search { width: 100%; }
+  .login-studio .ls-ledger :is(table,tbody) { display: block; }
+  .login-studio .ls-ledger thead {
+    position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .login-studio .ls-ledger tbody tr {
+    display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1.5fr) auto; gap: 12px;
+    padding: 14px var(--ls-pad); align-items: center;
+  }
+  .login-studio .ls-ledger tbody tr + tr { border-top: 1px solid var(--line); }
+  .login-studio .ls-ledger tbody tr + tr > *, .login-studio .ls-ledger tbody tr > :is(th,td):nth-child(n) {
+    padding: 0; min-width: 0; width: auto; border: 0; text-align: left;
+  }
+  .login-studio .ls-ledger tbody th { grid-column: 1 / -1; }
+  .login-studio .ls-ledger tbody th::before { left: calc(-1 * var(--ls-pad)); height: 100%; top: 0; }
+  .login-studio .ls-ledger td small { display: block; font-size: 11px; margin-bottom: 3px; color: var(--muted); }
+  .login-studio .ls-ledger .atlas-more { min-height: 38px; }
+  .login-studio.t-login .atlas-grid { grid-template-columns: minmax(0,1fr); }
+}
+@container login-studio (max-width: 608px) {
+  .login-studio .ls-meter { gap: 10px; flex-wrap: wrap; padding-block: 14px; }
+  .login-studio .ls-interval { margin-left: auto; padding-left: 0; border: 0; }
+  .login-studio .ls-scale { order: 1; flex: 1 0 100%; gap: 10px; }
+  .login-studio .ls-terminal-head { flex-wrap: wrap; gap: 2px 8px; padding: 8px 9px 10px var(--ls-pad); }
+  .login-studio .ls-terminal-note { order: 1; width: 100%; font-size: 11px; }
+  .login-studio .ls-line { grid-template-columns: auto minmax(0,1fr); gap: 4px 14px; }
+  .login-studio .ls-line span:last-child { grid-column: 1 / -1; }
+}
+@container login-studio (max-width: 535px) {
+  .login-studio .ls-fields { grid-template-columns: minmax(0,1fr); gap: 14px; }
+  .login-studio .ls-numbers { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 8px; }
+  .login-studio .ls-numbers > div:last-child { grid-column: 1 / -1; }
+  .login-studio .ls-commit { grid-template-columns: minmax(0, 1fr); }
+  .login-studio .ls-commit dl { justify-content: space-between; }
+  .login-studio .ls-commit dl > div { padding-inline: 10px; }
+  .login-studio .ls-commit-actions { margin: 0; }
+  .login-studio .ls-commit-actions .atlas-btn { flex: 1; padding-inline: 5px; }
+  .login-studio .ls-ledger tbody tr { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 12px 8px; }
+  .login-studio .ls-ledger tbody td:last-child { justify-self: end; }
+  .login-studio .ls-ledger tbody th > div { gap: 10px; }
+  .login-studio .ls-interval { font-size: 11px; gap: 4px; }
+  .login-studio.t-login .atlas-title-row { gap: 10px; }
+  .login-studio.t-login .atlas-title-framed { margin-inline: 0; padding-inline: 9px; }
+  .login-studio.t-login .atlas-flow { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 6px; }
+  .login-studio.t-login .atlas-flow span:nth-child(4) { display: none; }
+  .login-studio.t-login .atlas-flow em { padding-inline: 6px; text-align: center; }
+  .login-studio.t-login :is(.atlas-card-head,.atlas-card-body,.atlas-progress) { padding-inline: 12px; }
+  .login-studio.t-login .atlas-actions { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 6px; }
+  .login-studio.t-login .atlas-actions .atlas-btn { grid-column: span 2; padding-inline: 4px; }
+  .login-studio.t-login .atlas-actions .atlas-btn:nth-child(-n+2) { grid-column: span 3; }
+  .login-studio.t-login .atlas-actions .face { gap: 5px; }
+  .login-studio.t-login .atlas-segments button { min-height: 38px; }
+  .login-studio.t-login .atlas-field textarea { font-size: 13px; }
+}
+@container login-studio (max-width: 405px) {
+  .login-studio .ls-config-tabs .atlas-catalog-tabs > button { flex-direction: column; min-height: 54px; gap: 4px; font-size: 12px; }
+}
+@container login-studio (max-width: 360px) {
+  .login-studio .ls-heading { gap: 7px; }
+  .login-studio .ls-heading > small { display: none; }
+  .login-studio .ls-label { gap: 4px; }
+  .login-studio .ls-channel-panel .atlas-choice { padding-inline: 5px; gap: 4px; }
+  .login-studio .ls-policy-row { gap: 5px; }
+  .login-studio .ls-policy-row small { font-size: 11px; }
+  .login-studio .ls-commit dl > div { padding-inline: 6px; }
+  .login-studio .ls-drawer-foot .atlas-btn { padding-inline: 8px; }
+  .login-studio .ls-read { padding-inline: 6px; }
+  .login-studio .ls-read > svg:last-of-type { display: none; }
+  .login-studio .ls-meter { gap: 10px 7px; }
+  .login-studio .ls-meter h2 { font-size: 14px; gap: 4px; }
+  .login-studio.t-login .atlas-title-framed { font-size: 25px; gap: 5px; }
+  .login-studio.t-login .atlas-kicker { letter-spacing: .09em; }
+  .login-studio.t-login .atlas-title-beacon svg { width: 33px; height: 33px; }
+  .login-studio.t-login .atlas-connbar { gap: 4px; padding: 4px 7px; }
+  .login-studio.t-login .atlas-link { min-height: 34px; }
+  .login-studio.t-login .atlas-stats > div { padding: 8px 6px; }
+  .login-studio.t-login .atlas-stats strong { font-size: 16px; }
+  .login-studio.t-login .atlas-field textarea { padding: 9px 8px; }
+}
+@container login-studio (max-width: 300px) {
+  .login-studio .ls-policy-list > .ls-policy-field { flex-wrap: wrap; gap: 9px; }
+}
+@container login-studio (max-width: 278px) {
+  .login-studio.t-login .atlas-actions .atlas-btn:nth-child(-n+2) { grid-column: span 6; }
+}
+@media (hover: none), (pointer: coarse) {
+  .login-studio .ls-help button, .login-studio.t-login .atlas-title-framed .ls-help button { width: 24px; height: 24px; }
+  .login-studio .ls-key, .login-studio .ls-text-key, .login-studio .ls-read, .login-studio .ls-ledger .atlas-more { min-height: 40px; }
+  .login-studio .ls-policy-row { min-height: 68px; }
+  .login-studio .ls-retry-stepper { --key-size: 42px; }
+  .login-studio :is(.atlas-filament-edge,.atlas-filament-glow) { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .login-studio .ls-sheet, .login-studio .ls-stream { animation: ls-enter .36s var(--ease) backwards; }
+  .login-studio :is(.ls-import, .ls-stream) { animation-delay: .055s; }
+  .login-studio :is(.ls-help [role="tooltip"], .atlas-proxy-result, .ls-empty) { animation: ls-enter .24s var(--ease) backwards; }
+  .login-studio .ls-drawer[open] { animation: ls-dock .28s var(--ease) backwards; }
+  .login-studio .ls-drawer[open]::backdrop { animation: ls-shade .22s ease-out; }
+  .login-studio .ls-heading:is(:hover,:focus-within) > .atlas-glyph path,
+  .login-studio .ls-inventory:hover > .atlas-glyph path,
+  .login-studio .ls-meter:hover h2 > .atlas-glyph path,
+  .login-studio .ls-empty:hover .atlas-glyph:not(.spin) path { animation: atlas-glyph-trace .68s ease-in-out backwards; }
+}
+@keyframes ls-enter { from { opacity: 0; transform: translateY(6px); } }
+@keyframes ls-dock { from { opacity: .75; transform: translateX(32px); } }
+@keyframes ls-shade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .login-studio *, .login-studio *::before, .login-studio *::after, .login-studio .ls-drawer::backdrop {
+    animation: none !important; transition: none !important; scroll-behavior: auto !important;
+  }
+  .login-studio :is(.atlas-filament-edge, .atlas-filament-glow, .atlas-scanline) { display: none; }
+  .login-studio .atlas-title-beacon { pointer-events: none; }
+  .login-studio :is(.atlas-icon-btn, .ls-key, .ls-text-key, .atlas-link, .ls-search, .ls-heading, .ls-sounding) svg,
+  .login-studio :is(.ls-key, .ls-text-key, .ls-picker-key), .login-studio .ls-ledger th span { transform: none !important; }
+  .login-studio :is(.atlas-btn, .atlas-btn .face svg, .atlas-guide-num), .login-studio .atlas-field::after { transform: none !important; }
+}
+@media (forced-colors: active) {
+  .login-studio .ls-channels input:checked + span { outline: 1px solid Highlight; outline-offset: -2px; }
+}

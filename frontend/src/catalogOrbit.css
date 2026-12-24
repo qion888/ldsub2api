@@ -1,0 +1,96 @@
+.catalog-orbit {
+  --co-accent: var(--accent, #f44d1b);
+  --co-porcelain: color-mix(in srgb, var(--co-accent) 12%, #f5faff);
+  --co-pale: color-mix(in srgb, var(--co-accent) 62%, white);
+  --co-rich: color-mix(in srgb, var(--co-accent) 73%, #141d4a);
+  --co-deep: color-mix(in srgb, var(--co-accent) 39%, #071d41);
+  --co-light: var(--co-accent);
+  --co-shadow: #142d56;
+  --co-dial: #34567d;
+  --co-cold: #285a86;
+  --co-blue: #4485b1;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  contain: layout paint;
+  pointer-events: none;
+  user-select: none;
+}
+
+:root[data-theme="dark"] .catalog-orbit {
+  --co-light: var(--co-pale);
+  --co-shadow: #62caff;
+  --co-dial: #9bc6f1;
+  --co-cold: #64c6ff;
+  --co-blue: #94e3ff;
+}
+
+.catalog-orbit::before,
+.catalog-orbit > svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.catalog-orbit::before {
+  content: '';
+  opacity: .23;
+  background: radial-gradient(circle, var(--co-dial) .6px, transparent .95px) center / 11px 11px;
+  mask-image: radial-gradient(ellipse 53% 55%, transparent 18%, black 65%, transparent 100%);
+}
+
+.catalog-orbit .catalog-orbit__comet {
+  transform-box: view-box;
+  offset-anchor: 0 0;
+  offset-distance: 12%;
+}
+
+.catalog-orbit .catalog-orbit__comet:last-child { offset-distance: 62%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .catalog-orbit > .catalog-orbit__parcel {
+    transform: perspective(720px)
+      translate3d(calc(6px * var(--orbit-x, 0)), calc(3px * var(--orbit-y, 0)), 0)
+      rotateX(calc(-6deg * var(--orbit-y, 0))) rotateY(calc(8deg * var(--orbit-x, 0)));
+    transition: transform .32s cubic-bezier(.2, .7, .3, 1);
+  }
+
+  .catalog-orbit .catalog-orbit__float { animation: catalog-orbit-float 3.2s ease-in-out infinite alternate; }
+  .catalog-orbit .catalog-orbit__tide {
+    transform-origin: center;
+    animation: catalog-orbit-swell 6.4s ease-in-out infinite alternate;
+  }
+  .catalog-orbit .catalog-orbit__fold {
+    transform-origin: center;
+    animation: catalog-orbit-fold 4.8s ease-in-out infinite alternate;
+  }
+  .catalog-orbit .catalog-orbit__comet { animation: catalog-orbit-flight 16s linear -1.92s infinite; }
+  .catalog-orbit .catalog-orbit__comet:last-child { animation-delay: -9.92s; }
+  .catalog-orbit .catalog-orbit__trace { animation: catalog-orbit-trace 8s linear infinite; }
+  .catalog-orbit > svg:last-child .catalog-orbit__trace { animation-delay: -3.2s; }
+}
+
+@keyframes catalog-orbit-float {
+  from { transform: translateY(-2.6px); }
+  to { transform: translateY(2.6px); }
+}
+@keyframes catalog-orbit-swell {
+  from { transform: skewY(-1.6deg) scaleY(.975); }
+  to { transform: skewY(1.6deg) scaleY(1.025); }
+}
+@keyframes catalog-orbit-fold {
+  from { transform: scaleY(.96) skewY(-.65deg); }
+  to { transform: scaleY(1.04) skewY(.65deg); }
+}
+@keyframes catalog-orbit-flight {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+@keyframes catalog-orbit-trace {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}

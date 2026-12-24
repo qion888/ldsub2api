@@ -1,0 +1,129 @@
+/* 2026-12-21 · 双列表共用的筛选台和只读对照表；使用页面自己的容器，不改变全站字阶。 */
+.atlas.account-desk {
+  --al-pad: var(--ds-pad, var(--ls-pad));
+  --al-base: #fff;
+  --al-soft: #f4f7fa;
+  --al-active: color-mix(in srgb, var(--accent) 7%, var(--al-base));
+  --al-key: var(--at-hot);
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme=dark] .atlas.account-desk { --al-base: #111e2e; --al-soft: #17283b; }
+.atlas.account-desk .al-top { position: relative; background: var(--al-base); }
+.atlas.account-desk .al-head {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 14px 20px;
+  padding: var(--al-pad); border-bottom: 1px solid var(--line2);
+}
+.atlas.account-desk :is(.al-caption,.al-tools,.al-search,.al-scope,.al-scope > label,.al-secondary,.al-error,.al-diff) {
+  display: flex; align-items: center; min-width: 0; gap: 8px;
+}
+.atlas.account-desk .al-caption { flex-wrap: wrap; gap: 5px 9px; }
+.atlas.account-desk .al-caption > svg { color: var(--al-key); }
+.atlas.account-desk .al-caption h2, .atlas.account-desk .al-inspector h2 { margin: 0; font-size: 16px; line-height: 1.4; }
+.atlas.account-desk .al-caption b { font: 700 23px/1.25 Space,var(--mono); letter-spacing: -.035em; }
+.atlas.account-desk .al-caption span { color: var(--muted); font-size: 12px; border-left: 1px solid var(--line); padding-left: 10px; }
+.atlas.account-desk .al-tools { flex: 1 1 360px; justify-content: flex-end; }
+.atlas.account-desk .al-query { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; flex: 0 0 236px; }
+.atlas.account-desk .al-query > .atlas-choice { font-size: 13px; }
+.atlas.account-desk .al-local-label { display: none; }
+.atlas.account-desk .al-search {
+  flex: 1 1 180px; max-width: 306px; padding: 0 5px 0 11px; height: 38px;
+  color: var(--muted); border: 1px solid var(--at-line); background: var(--al-base);
+}
+.atlas.account-desk .al-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
+.atlas.account-desk .al-search input[type=search] {
+  min-width: 0; width: 100%; height: 100%; flex: 1; margin: 0; padding: 0; color: var(--ink); background: transparent;
+  border: 0; box-shadow: none; outline: none; font-size: 13px; appearance: none;
+}
+.atlas.account-desk .al-search input::-webkit-search-cancel-button { display: none; }
+.atlas.account-desk :is(.al-search button,.al-reset,.al-link) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 32px; min-width: 28px;
+  background: transparent; padding: 2px 6px; border: 0; color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.atlas.account-desk :is(.al-search button,.al-reset,.al-link):enabled:is(:hover,:focus-visible,[aria-pressed=true]) {
+  color: var(--al-key); background: var(--al-active);
+}
+.atlas.account-desk .al-link[aria-pressed=true] { box-shadow: inset 0 -2px var(--accent); }
+.atlas.account-desk .al-reset:disabled { opacity: .48; cursor: not-allowed; }
+.atlas.account-desk .al-refresh {
+  min-width: 92px; min-height: 38px; padding: 0 14px; justify-content: center;
+  font-size: 13px; font-weight: 650; color: #fff; background: #132339;
+}
+.atlas.account-desk .al-refresh .atlas-charge-arrow { display: none; }
+.atlas.account-desk .al-tools .atlas-more { height: 38px; width: 38px; min-width: 38px; }
+.atlas.account-desk .al-filters {
+  display: grid; grid-template-columns: minmax(348px, 1fr) minmax(106px, .32fr) repeat(2,minmax(133px,.39fr)) auto;
+  gap: 8px; align-items: center; flex: 1 0 100%; min-width: 0;
+}
+.atlas.account-desk .al-filters > .atlas-choice { font-size: 13px; padding-inline: 10px; gap: 6px; }
+.atlas.account-desk .al-filters .atlas-catalog-tabs { background: var(--al-soft); border: 0; }
+.atlas.account-desk .al-filters .atlas-catalog-tabs > i {
+  inset: 0; height: auto; background: #132339; box-shadow: inset 0 -2px var(--accent);
+}
+.atlas.account-desk .atlas-catalog-tabs > button { min-height: 38px; font-size: 12px; font-weight: 600; gap: 2px 6px; }
+.atlas.account-desk .atlas-catalog-tabs > button[aria-pressed=true] { color: #fff; background: transparent; }
+.atlas.account-desk .al-filters .atlas-catalog-tabs > button small { color: inherit; opacity: .85; }
+:root[data-theme=dark] .atlas.account-desk :is(.al-refresh,.al-filters .atlas-catalog-tabs > i) { background: #314962; }
+.atlas.account-desk .al-scope {
+  justify-content: space-between; padding: 7px var(--al-pad); min-height: 48px; color: var(--muted); font-size: 12px;
+}
+.atlas.account-desk .al-scope > label { cursor: pointer; font-weight: 600; white-space: nowrap; }
+.atlas.account-desk .al-scope[data-selected=true] { color: var(--al-key); background: var(--al-active); }
+.atlas.account-desk .al-secondary { flex-wrap: wrap; justify-content: flex-end; gap: 4px 8px; }
+.atlas.account-desk .al-error { padding: 7px var(--al-pad); font-size: 13px; color: var(--ls-danger,var(--ds-bad)); }
+.atlas.account-desk .al-error .al-link { margin-left: auto; }
+.atlas.account-desk .al-inspector {
+  padding: 0; margin: auto; width: min(480px,94vw); max-width: none; max-height: 90dvh;
+  background: var(--al-base); color: var(--ink); border: 1px solid var(--line); border-top: 2px solid var(--accent);
+}
+.atlas.account-desk .al-inspector[data-multiple=true] { width: min(900px,94vw); }
+.atlas.account-desk .al-inspector::backdrop { background: #0b1e365c; }
+.atlas.account-desk .al-inspector > div { display: flex; flex-direction: column; max-height: 88dvh; }
+.atlas.account-desk .al-inspector header { display: flex; align-items: center; gap: 9px; padding: 12px 16px; }
+.atlas.account-desk .al-inspector header > svg { color: var(--al-key); }
+.atlas.account-desk .al-inspector header button { margin-left: auto; }
+.atlas.account-desk .al-diff { justify-content: flex-end; padding: 0 16px 10px; color: var(--muted); font-size: 12px; }
+.atlas.account-desk .al-compare { overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.atlas.account-desk .al-compare table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.atlas.account-desk .al-compare :is(th,td) {
+  padding: 11px 16px; text-align: left; vertical-align: top; border-top: 1px solid var(--line2); overflow-wrap: anywhere;
+}
+.atlas.account-desk .al-inspector[data-multiple=true] tr > :not(:first-child) { min-width: min(216px,55vw); max-width: 300px; }
+.atlas.account-desk .al-compare tr > th:first-child {
+  width: 112px; position: sticky; left: 0; z-index: 1; background: var(--al-base); white-space: nowrap; color: var(--muted);
+}
+.atlas.account-desk .al-compare thead tr > th { position: sticky; top: 0; z-index: 2; background: var(--al-soft); }
+.atlas.account-desk .al-compare thead tr > th:first-child { z-index: 3; background: var(--al-soft); }
+.atlas.account-desk .al-compare p { margin: 16px; color: var(--muted); }
+.atlas.account-desk :is(.al-compare,.al-link,.al-search button,.al-reset):focus-visible { outline: 2px solid var(--al-key); outline-offset: -2px; }
+
+@container (max-width: 870px) {
+  .atlas.account-desk .al-filters { grid-template-columns: minmax(0,.8fr) repeat(2,minmax(0,1fr)) auto; }
+  .atlas.account-desk .al-filters .atlas-catalog-tabs { grid-column: 1/-1; }
+  .atlas.account-desk .al-search { max-width: none; }
+  .atlas.account-desk .al-local-label { display: flex; align-items: center; gap: 10px; flex: 1 0 100%; color: var(--muted); font-size: 11px; }
+  .atlas.account-desk .al-local-label::after { content: ''; flex: 1; border-top: 1px dashed var(--line); }
+}
+@container (max-width: 585px) {
+  .atlas.account-desk .al-head { gap: 11px; }
+  .atlas.account-desk .al-tools { flex-wrap: wrap; flex-basis: 100%; gap: 7px; }
+  .atlas.account-desk .al-query { order: 1; flex: 1 0 100%; gap: 7px; }
+  .atlas.account-desk .al-search { flex-basis: 0; }
+  .atlas.account-desk .al-refresh { min-width: 74px; padding-inline: 9px; gap: 4px; }
+  .atlas.account-desk .al-filters { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 7px; }
+  .atlas.account-desk .al-reset { justify-self: end; }
+  .atlas.account-desk .al-scope { min-height: 52px; gap: 3px; }
+  .atlas.account-desk .al-secondary { gap: 2px; }
+  .atlas.account-desk .al-secondary .al-link { padding-inline: 4px; min-height: 36px; }
+  .atlas.account-desk .al-hint { font-size: 11px; }
+}
+@container atlas-catalog-tabs (max-width: 365px) {
+  .atlas.account-desk .al-filters .atlas-catalog-tabs > button { min-height: 46px; }
+  .atlas.account-desk .al-filters .atlas-catalog-tabs small { flex-basis: 100%; }
+}
+@container atlas-catalog-tabs (min-width: 366px) {
+  .atlas.account-desk .al-filters .atlas-catalog-tabs small { flex-basis: auto; }
+}
+@container (max-width: 370px) {
+  .atlas.account-desk .al-secondary .al-link svg { display: none; }
+  .atlas.account-desk .al-scope > label { gap: 4px; }
+}

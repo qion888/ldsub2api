@@ -1,0 +1,31 @@
+/* 2026-12-23 · Shared console palette, empty illustration and bounded scrolling. */
+.atlas-log.login-task-console {
+  --task-console: #101c2b;
+  background: var(--task-console); color: #c8d6e2; color-scheme: dark;
+  box-sizing: border-box; width: 100%; height: 230px; min-height: 0; max-height: 230px;
+  padding: 14px; margin: 0; font: 11px/1.75 var(--mono);
+  white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; overflow-y: auto;
+  overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #536578 transparent;
+  scrollbar-gutter: stable;
+}
+:root[data-theme="dark"] .atlas-log.login-task-console { --task-console: #0a1421; }
+.atlas-log.login-task-console:focus-visible { outline: 2px solid #ffb385; outline-offset: 2px; }
+.atlas-log.login-task-console > div > * { min-width: 0; max-width: 100%; }
+.atlas-log.login-task-console time { color: #a8bed4; }
+.atlas-log.login-task-console .atlas-log-src { color: #ffac79; max-width: 100%; }
+.atlas-log.login-task-console > div:not(.login-task-empty):hover { background: #eaf5ff09; }
+.atlas-log.login-task-console [data-kind="error"] > span:last-child,
+.atlas-log.login-task-console [data-kind="error"] .atlas-log-src { color: #ff9d8a; }
+.atlas-log.login-task-console [data-kind="warning"] > span:last-child { color: #ffd08a; }
+.atlas-log.login-task-console [data-kind="success"] > span:last-child { color: #8fe0b4; }
+.atlas-log.login-task-console > .login-task-empty {
+  display: grid; justify-items: center; align-content: center; gap: 5px;
+  box-sizing: border-box; min-height: 100%; padding: 16px; text-align: center;
+  color: #a8bed4; background: #eaf5ff09; animation: none;
+}
+.login-task-empty > .atlas-blank { display: block; max-width: 100%; }
+.login-task-latest { display: block; width: 100%; padding: 8px 14px; text-align: center; }
+:root[data-motion="off"] .atlas-log.login-task-console > div { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .atlas-log.login-task-console > div { animation: none; }
+}

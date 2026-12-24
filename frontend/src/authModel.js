@@ -101,6 +101,8 @@ export function canManageWorkspace(user, mode = AUTH_MODES.SELF_USE) {
 }
 
 export function canAccessView(view, user, mode = AUTH_MODES.SELF_USE, permissions = {}) {
+  // Both price views read the same catalogue and per-watch history.
+  if (view === 'shopPrices') view = 'history';
   const normalizedMode = normalizeMode(mode);
   if (ADMIN_VIEWS.includes(view)) {
     if (isAdmin(user)) return true;

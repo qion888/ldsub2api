@@ -1,0 +1,3 @@
+/* Atlas Design System — 统一样式入口（在应用入口引入一次即可） */
+@import './atlas-ui.css';
+@import './atlas-motion.css';

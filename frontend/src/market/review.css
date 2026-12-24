@@ -1,0 +1,151 @@
+/* 5214 / price-review · 2026-12-22 · Atlas D08/D18. No rules in the live app. */
+.rc-tools,.rc-tools>div {display:flex; align-items:center; gap:9px; white-space:nowrap}
+.rc-tools {gap:18px; margin-left:4px}
+.price-journal .rc-tools .pj-button {min-height:32px; color:var(--ink); font-weight:650; background:transparent}
+.price-journal .rc-tools .pj-button svg {color:var(--pj-link)}
+.price-journal .pj-log header:has(.rc-tools) {gap:8px 14px}
+@container pj-board (max-width:880px) {
+  .pj-log header:has(.rc-tools) .pj-quality {order:3; width:100%; margin:0}
+  .pj-log header:has(.rc-tools)>span {margin-left:auto}
+}
+@container pj-board (max-width:515px) {
+  .pj-log header:has(.rc-tools)>span {order:4; margin-left:0; font-size:11px}
+  .rc-tools {margin-left:auto; gap:10px}
+  .rc-tools>div {gap:3px}
+  .price-journal .rc-tools .pj-button {min-height:40px; padding-inline:7px}
+}
+
+html:has(.rc-drawer[open]) {overflow:hidden}
+dialog.rc-drawer {
+  --rc-pad:clamp(18px,3.1vw,30px); --rc-sheet:#fff; --rc-wash:#f5f8fb; --rc-sky:#92b3ce;
+  --rc-deep:#163656; --rc-ice:#d2e3ef; --rc-white:#fff; --rc-link:color-mix(in srgb,var(--accent) 71%,#192636);
+  --rc-tint:color-mix(in srgb,var(--accent) 6%,var(--rc-sheet));
+  position:fixed; inset:0 0 0 auto; margin:0; padding:0; width:min(100%,554px); height:100dvh;
+  max-height:none; max-width:none; border:none; background:var(--rc-sheet); color:var(--ink); overflow:hidden;
+  box-shadow:-18px 0 58px #1026401a; font-family:var(--atlas-face); font-variant-numeric:tabular-nums;
+}
+:root[data-theme=dark] dialog.rc-drawer {
+  --accent:color-mix(in srgb,var(--ui-accent) 80%,white); --rc-link:color-mix(in srgb,var(--accent) 83%,white);
+  --rc-sheet:#101b2a; --rc-wash:#142438; --rc-ice:#7395b4; --rc-sky:#2a4b72; --rc-white:#cee8fc;
+}
+.rc-drawer::backdrop {background:linear-gradient(90deg,#0b20344a,#0b203469)}
+:root[data-theme=dark] .rc-drawer::backdrop {background:#0207108c}
+.rc-shell {height:100%; display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto minmax(0,1fr) auto}
+.rc-shell :is(h2,h3,p) {margin:0; color:inherit}
+.rc-shell :is(h2,h3) {font-family:var(--atlas-face); line-height:1.3}
+.rc-shell h2 {font-size:21px; letter-spacing:-.035em; outline:none}
+.rc-shell h3 {display:flex; align-items:center; gap:8px; font-size:15px; font-weight:700}
+.rc-shell p {font-size:12px; line-height:1.65; color:var(--muted)}
+.rc-head,.rc-foot,.rc-product,.rc-day,.rc-key,.rc-ticks,.rc-rules summary,.rc-safety {display:flex; align-items:center; gap:10px}
+.rc-head {position:relative; padding:calc(14px + env(safe-area-inset-top)) var(--rc-pad) 13px; border-bottom:1px solid var(--line)}
+.rc-head>.at-lead {inset:0 0 auto}
+.rc-head>svg,.rc-shell h3>svg {color:var(--rc-link)}
+.rc-head>span:not(.at-lead) {margin-left:auto; display:inline-flex; align-items:center; gap:7px; font:600 12px var(--atlas-face); color:var(--muted)}
+.rc-head>span:not(.at-lead)::before {content:''; width:6px; height:6px; border:1.5px solid var(--rc-link); rotate:45deg}
+.rc-head button,.rc-foot button:not(.atlas-action) {background:none; border:0; display:flex; align-items:center; justify-content:center; padding:0; min-height:36px; color:var(--muted); font:600 13px var(--atlas-face)}
+.rc-head button {width:36px; margin-right:-8px}
+.rc-head button:first-of-type:not(:last-child) {margin-left:-8px}
+.rc-head button:is(:hover,:focus-visible),.rc-foot button:not(.atlas-action):hover {background:var(--rc-tint); color:var(--rc-link)}
+.rc-shell :is(button,summary):focus-visible {outline:2px solid var(--rc-link); outline-offset:2px}
+.rc-body {overscroll-behavior:contain; overflow:auto; min-height:0; padding:0 var(--rc-pad) 12px; scrollbar-width:thin; scrollbar-color:var(--line) transparent}
+.rc-product {gap:12px; padding:19px 0}
+.rc-product img {width:42px; height:42px; flex:none; clip-path:var(--clip)}
+.rc-product strong {display:block; font-size:15px; font-weight:700; line-height:1.45; overflow-wrap:anywhere}
+.rc-product p {margin-top:3px}
+.rc-store {position:relative; isolation:isolate; padding:18px 21px 15px; border:1px solid var(--line); background:linear-gradient(124deg,var(--rc-wash) 40%,var(--rc-tint)); overflow:hidden}
+.rc-store > :not(.tide-card-inlay):not(.atlas-surface):not(.rc-plates) {position:relative; z-index:1}
+.rc-store .tide-card-inlay {z-index:-2; opacity:.13}
+:root[data-theme=dark] .rc-store .tide-card-inlay {opacity:.1}
+.rc-store::before,.rc-store::after {position:absolute; content:''; pointer-events:none}
+.rc-store::before {inset:0 0 auto auto; width:65%; height:90%; background:radial-gradient(var(--line) .85px,transparent 1px) 0 0/10px 10px; mask-image:linear-gradient(120deg,transparent,#0009)}
+.rc-store::after {inset:0 0 auto auto; height:15px; width:15px; border:solid var(--accent); border-width:2px 2px 0 0}
+.rc-store .atlas-surface {z-index:-1; width:56%; height:100%; --surface-opacity:.35}
+:root[data-theme=dark] .rc-store .atlas-surface {--surface-opacity:.12}
+:root[data-decoration=quiet] .rc-store :is(.atlas-surface,.rc-plates) {display:none}
+:root[data-decoration=quiet] .rc-estimate {width:100%}
+.rc-plates {position:absolute; pointer-events:none; top:0; right:2.4%; width:43%; height:72%; overflow:visible}
+.rc-estimate {position:relative; width:60%; line-height:1.25}
+.rc-estimate>span {display:inline-flex; align-items:center; gap:8px; color:var(--muted); font-size:12px; font-weight:650}
+.rc-estimate>span::before {content:''; width:13px; height:9px; background:repeating-linear-gradient(110deg,transparent 0 2px,var(--accent) 2px 4px,transparent 4px 5px)}
+.rc-estimate strong {display:block; margin:3px 0 1px; font:700 clamp(35px,7.5vw,44px)/1.15 var(--atlas-face); letter-spacing:-.05em; white-space:nowrap}
+.rc-estimate small {font:600 15px var(--mono); letter-spacing:0; color:var(--muted)}
+.rc-estimate b,.rc-key b {color:var(--ink); font:700 13px var(--mono)}
+.rc-storage-bar {margin:16px 0 9px; height:7px; position:relative; background:repeating-linear-gradient(118deg,var(--accent) 0 4px,var(--rc-tint) 4px 6px); overflow:hidden}
+.rc-storage-bar i {display:block; height:100%; background:var(--ink); border-right:3px solid var(--rc-wash)}
+.rc-key,.rc-ticks {position:relative; justify-content:space-between; font-size:12px; color:var(--muted)}
+.rc-key span {display:inline-flex; align-items:center; gap:7px}
+.rc-key span::before {content:''; width:7px; height:7px; background:var(--ink)}
+.rc-key span+span::before {background:var(--accent); transform:skew(-20deg)}
+.rc-policy {padding:23px 0 16px; border-bottom:1px solid var(--line2)}
+.rc-policy .atlas-catalog-switch {margin:12px 0 7px; height:39px; width:100%; padding:3px; background:var(--rc-wash)}
+.rc-policy .atlas-catalog-switch>button {font-size:13px}
+:root[data-theme=dark] .rc-policy .atlas-catalog-switch>i {background:#050c17; box-shadow:inset 0 0 0 1px #ffffff26}
+.rc-day {justify-content:space-between; font-size:13px; margin-top:14px; font-weight:600}
+.rc-protect,.rc-check {padding:20px 0}
+.rc-protect h3>span {display:flex; align-items:center; gap:4px; margin-left:auto; color:var(--right); font:600 12px var(--atlas-face)}
+.rc-plot {display:block; width:100%; margin-top:12px; color:var(--ink)}
+.rc-ticks {font:500 11px var(--mono); color:var(--soft)}
+.rc-ticks b {font:600 12px var(--atlas-face); color:var(--muted)}
+.rc-safety {align-items:start; padding:13px 14px; margin-top:17px; background:var(--rc-wash); border-left:2px solid var(--right)}
+.rc-safety svg {color:var(--right); flex:none; margin-top:1px}
+.rc-safety strong {font-size:13px; font-weight:650}
+.rc-safety p {margin-top:3px}
+.rc-rules {border-top:1px solid var(--line2)}
+.rc-rules summary {cursor:pointer; justify-content:space-between; min-height:44px; font-weight:650; font-size:13px; color:var(--muted); list-style:none}
+.rc-rules summary::-webkit-details-marker {display:none}
+.rc-rules summary:hover {color:var(--rc-link)}
+.rc-rules[open] svg {transform:rotate(180deg)}
+.rc-rules p+p {margin-top:5px}
+.rc-check table {width:100%; border-collapse:collapse; margin:14px 0; font-size:13px; text-align:right}
+.rc-check :is(th,td) {height:38px; border-block:1px solid var(--line2); padding:6px 10px}
+.rc-check th {font-weight:600; color:var(--muted)}
+.rc-check thead th {background:var(--rc-wash); font-size:12px}
+.rc-check th:first-child {text-align:left}
+.rc-check td {font:600 13px var(--mono)}
+.rc-check :is(td,th):last-child {padding-right:30px; position:relative}
+.rc-check tr:first-child td:last-child {color:var(--rc-link)}
+.rc-check td svg {position:absolute; color:var(--right); right:8px}
+.rc-check .rc-notice {padding:12px 14px; margin-top:12px; background:var(--rc-tint); color:var(--ink)}
+.rc-foot {justify-content:space-between; gap:12px; padding:14px var(--rc-pad) calc(14px + env(safe-area-inset-bottom)); border-top:1px solid var(--line); background:var(--rc-sheet)}
+.rc-foot .rc-secondary-action {position:relative; isolation:isolate; overflow:hidden; justify-content:center; gap:7px; flex:0 1 43%; min-width:126px; min-height:42px; padding:0 13px; border:1px solid color-mix(in srgb,var(--rc-link) 26%,var(--line)); color:var(--rc-link); background:var(--rc-wash); box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rc-link) 10%,transparent); clip-path:var(--clip); font:650 13px var(--atlas-face)}
+.rc-foot .rc-secondary-action .tide-card-inlay {z-index:-1; opacity:.13; mix-blend-mode:multiply}
+.rc-foot .rc-secondary-action::after {content:''; position:absolute; top:0; right:0; width:9px; height:9px; border-top:1px solid currentColor; border-right:1px solid currentColor; opacity:.6; pointer-events:none}
+.rc-foot .rc-secondary-action:is(:hover,:focus-visible) {border-color:var(--rc-link); color:var(--rc-link); background:color-mix(in srgb,var(--rc-link) 10%,var(--rc-sheet))}
+.rc-foot .rc-secondary-action:is(:hover,:focus-visible) .tide-card-inlay {opacity:.23}
+.rc-foot button:not(.atlas-action):not(.rc-secondary-action) {padding:0 15px; min-height:42px}
+.rc-foot button.atlas-charge {min-width:172px; padding:13px 18px; font-size:14px; font-weight:650}
+.rc-foot button.atlas-charge:focus-visible {outline-offset:-4px; outline-color:currentColor}
+:root[data-theme=dark] .rc-foot button.atlas-charge {--aa-bright:#102034; --aa-deep:var(--ink)}
+:root[data-theme=dark] .rc-foot .rc-secondary-action .tide-card-inlay {mix-blend-mode:screen; opacity:.09; filter:invert(1) hue-rotate(180deg) brightness(1.55)}
+@media(min-height:970px) and (min-width:560px) {
+  .rc-product {padding:25px 0}.rc-store {padding:25px 24px 22px}.rc-policy,.rc-protect {padding:29px 0}.rc-day {margin-top:22px}.rc-storage-bar {margin-top:23px}
+}
+@media(max-width:520px) {
+  .rc-shell h2 {font-size:18px}.rc-head {gap:7px; padding-block:10px}.rc-head button {min-height:42px}
+  .rc-store {padding:16px 14px 12px}.rc-product {padding:15px 0}.rc-product p {font-size:11px}.rc-plates {width:42%; right:2%}
+  .rc-key {font-size:11px}.rc-key span {gap:5px}.rc-key b {font-size:12px}
+  .rc-policy {padding:18px 0 9px}.rc-policy .atlas-catalog-switch {height:44px}.rc-day {margin-top:5px}
+  .rc-protect {padding:16px 0}.rc-safety {padding:10px; gap:7px}.rc-foot {padding-top:11px}.rc-foot .rc-secondary-action {min-width:112px; padding-inline:10px}
+}
+@media(max-height:780px) and (min-width:521px) {
+  .rc-head {padding-block:8px}.rc-product {padding:12px 0}.rc-store {padding:12px 18px}
+  .rc-estimate strong {font-size:36px}.rc-storage-bar {margin:10px 0 7px}
+  .rc-policy,.rc-protect {padding:13px 0}.rc-policy .atlas-catalog-switch {margin:8px 0 5px}
+  .rc-day {margin-top:9px}.rc-safety {margin-top:9px; padding:9px 12px}.rc-plot {margin-top:6px}
+  .rc-foot {padding-block:9px}.rc-check {padding-top:14px}.rc-check :is(th,td) {height:33px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off],[data-transition=off]) .rc-drawer[open] {animation:rc-arrive .34s var(--ease)}
+  :root:not([data-motion=off],[data-transition=off]) .rc-drawer[open]::backdrop {animation:rc-shade .24s ease-out}
+  :root:not([data-motion=off]) .rc-storage-bar i {transition:width .36s var(--ease)}
+  :root:not([data-motion=off],[data-icon-motion=off]) .rc-leaf {transition:transform .52s var(--ease)}
+}
+@media(prefers-reduced-motion:reduce) {
+  .rc-drawer *,.rc-tools * {animation:none!important; transition:none!important}
+}
+@media(hover:hover) and (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .rc-store:hover .rc-leaf-0 {transform:translateY(-5px)}
+  :root:not([data-motion=off],[data-pointer-motion=off],[data-icon-motion=off]) .rc-store:hover .rc-leaf-2 {transform:translateY(4px)}
+}
+@keyframes rc-arrive {from{transform:translateX(38px); opacity:.2}}
+@keyframes rc-shade {from{opacity:0}}

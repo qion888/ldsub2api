@@ -1,0 +1,105 @@
+/* Atlas Core · D11 游标单选轨 / D12 定高选栏 · 2026-12-20 */
+button.atlas-choice {
+  display:flex; align-items:center; gap:8px; width:100%; min-width:0; height:38px; padding:0 10px 0 12px;
+  border:1px solid var(--at-line); border-radius:0; background:var(--ui-control); color:var(--at-ink);
+  font:500 14px/1.4 var(--atlas-face); font-variant-numeric:tabular-nums; text-align:left;
+  touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+}
+button.atlas-choice > span { flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+button.atlas-choice > svg { color:var(--at-muted); pointer-events:none; }
+button.atlas-choice:enabled:hover { border-color:var(--at-hot); background:var(--at-solid); }
+button.atlas-choice:is([aria-expanded=true],:focus-visible) {
+  border-color:var(--ui-accent); box-shadow:0 0 0 3px var(--ui-accent-soft); background:var(--at-solid);
+}
+button.atlas-choice[aria-expanded=true] > svg { color:var(--at-hot); }
+button.atlas-choice[aria-expanded=true] .at-choice-arrow { rotate:180deg; }
+button.atlas-choice .at-choice-arrow.atlas-glyph path { animation:none; }
+button.atlas-choice:disabled { color:var(--at-muted); opacity:.74; cursor:not-allowed; }
+
+/* Portal: deliberately use root tokens, not the board's inherited surface. */
+.atlas-choice-list {
+  position:fixed; inset:auto; z-index:1300; box-sizing:border-box; width:max-content; margin:0;
+  border:1px solid var(--at-line); border-radius:0; padding:5px; color:var(--at-ink); background:var(--at-solid);
+  box-shadow:0 12px 32px #1224441c,0 2px 5px #142b460d; font:500 14px/1.45 var(--atlas-face);
+  overflow:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:var(--at-line) transparent;
+  font-variant-numeric:tabular-nums; text-align:start;
+}
+:root[data-theme=dark] .atlas-choice-list { box-shadow:0 14px 38px #0006; }
+.at-choice-track { position:relative; width:100%; }
+.at-choice-track::before { content:''; position:absolute; left:10px; inset-block:15px; width:1px; background:var(--at-line); }
+.at-choice-track > i {
+  position:absolute; pointer-events:none; inset:0 0 auto 22px; height:var(--choice-h);
+  transform:translateY(var(--choice-y)); background:var(--ui-accent-soft);
+}
+.at-choice-track [role=option] {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto 15px; align-items:center; gap:7px;
+  padding:8px 10px 8px 32px; min-height:38px; cursor:pointer; user-select:none; overflow-wrap:anywhere;
+}
+.at-choice-track [role=option]::before { content:''; position:absolute; top:50%; left:10px; width:5px; height:1px; background:var(--at-line); }
+.at-choice-track [role=option][aria-disabled=true] { opacity:.5; cursor:not-allowed; }
+.at-choice-track [role=option][aria-selected=true] { font-weight:650; color:var(--at-hot); }
+.at-choice-track [aria-selected=true]::before { width:13px; background:var(--ui-accent); }
+.at-choice-track [aria-selected=true]::after {
+  content:''; position:absolute; left:7px; top:calc(50% - 3px); width:7px; height:7px;
+  background:var(--ui-accent); border-radius:50%; box-shadow:0 0 0 3px var(--at-solid);
+}
+.at-choice-track [data-current]:not([aria-selected=true])::before { width:10px; background:var(--at-hot); }
+.at-choice-track [role=option] > svg { grid-column:-2; color:var(--at-hot); }
+.at-choice-track [role=option] > svg path { animation:none; }
+.at-choice-track [role=option] > small { font:500 12px/1.4 var(--atlas-face); white-space:nowrap; color:var(--at-muted); }
+.at-choice-track [role=option][data-current] { color:var(--at-hot); }
+/* C005 icon slots for semantic filters. Numbers and simple fields retain D11's rail. */
+.at-choice-track[data-icons] > i { left:0; }
+.at-choice-track[data-icons]::before,
+.at-choice-track[data-icons] [role=option]::before,
+.at-choice-track[data-icons] [role=option]::after { content:none; }
+.at-choice-track[data-icons] [role=option] {
+  grid-template-columns:18px minmax(0,1fr) auto 15px; padding:8px 9px; column-gap:8px;
+}
+.at-choice-track[data-icons] .at-choice-label { grid-column:2; }
+.at-choice-symbol { display:grid; place-items:center; pointer-events:none; }
+.at-choice-track[data-icons] [aria-selected=true]:not([data-current]) { color:var(--at-ink); }
+
+/* The input owns the entire hit area, not just the drawn square. */
+span.atlas-tick {
+  position:relative; display:inline-grid; place-items:center; flex:none; width:24px; height:28px;
+  margin:0; justify-self:center; vertical-align:middle; color:var(--at-hot);
+}
+span.atlas-tick > input[type=checkbox] {
+  position:absolute; z-index:1; inset:0; height:100%; width:100%; margin:0; padding:0; border:0;
+  opacity:0; cursor:pointer; touch-action:manipulation;
+}
+.atlas-tick > i {
+  width:17px; height:17px; box-sizing:border-box; display:grid; place-items:center; pointer-events:none;
+  border:1px solid color-mix(in srgb,var(--at-muted) 58%,transparent); border-radius:3px;
+  color:transparent; background:var(--ui-control);
+}
+.atlas-tick > input:enabled:is(:hover,:focus-visible) + i { border-color:var(--ui-accent); box-shadow:0 0 0 3px var(--ui-accent-soft); }
+.atlas-tick > input:focus-visible + i { outline:2px solid var(--at-hot); outline-offset:2px; }
+.atlas-tick > input:checked + i { background:var(--at-hot); border-color:var(--at-hot); color:var(--at-inv); }
+.atlas-tick > input:indeterminate + i { color:var(--at-hot); background:var(--ui-accent-soft); border-color:var(--at-hot); }
+.atlas-tick > input:disabled { cursor:not-allowed; }
+.atlas-tick > input:disabled + i { opacity:.48; }
+.atlas-tick > i svg { stroke-width:2.6; }
+.atlas-tick > i svg.atlas-glyph path { animation:none; }
+@media (pointer:coarse), (max-width:640px) {
+  .at-choice-track [role=option] { min-height:44px; }
+  span.atlas-tick > input[type=checkbox] { width:32px; height:36px; inset:-4px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  button.atlas-choice,.atlas-tick > i { transition:background-color .16s,border-color .16s,box-shadow .18s,scale .16s; }
+  button.atlas-choice .at-choice-arrow { transition:rotate .2s var(--at-ease),color .18s; }
+  .atlas-choice-list { animation:at-choice-enter .17s var(--at-ease); }
+  .atlas-choice-list[data-side=above] { --choice-from:5px; }
+  .at-choice-track [data-current] .at-choice-symbol path { animation:atlas-glyph-trace .42s var(--at-ease) backwards; }
+  .at-choice-track > i { transition:transform .15s var(--at-ease),height .15s var(--at-ease); }
+  .at-choice-track [role=option]::before { transition:width .16s var(--at-ease),background-color .16s; }
+  .atlas-tick > input:enabled:active + i { scale:.87; }
+  .atlas-tick > input:is(:checked,:indeterminate) + i svg.atlas-glyph path { animation:atlas-glyph-trace .24s var(--at-ease) backwards; }
+}
+@keyframes at-choice-enter { from { opacity:0; translate:0 var(--choice-from,-5px); } }
+@media (forced-colors:active) {
+  .at-choice-track [data-current] { outline:2px solid Highlight; outline-offset:-2px; }
+  .atlas-tick > i { display:none; }
+  span.atlas-tick > input[type=checkbox] { opacity:1; position:static; width:17px; height:17px; }
+}

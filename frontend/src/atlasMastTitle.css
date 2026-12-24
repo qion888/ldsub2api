@@ -1,0 +1,39 @@
+/* 2026-12-20 · shared title lockup, based on the product catalogue. Size follows the owning mast. */
+.atlas-mast-title.atlas-title-framed {
+  display:inline-flex; vertical-align:middle; align-items:center; gap:clamp(5px,.65cqi,9px);
+  margin:10px 0 6px; padding:5px 10px 6px 8px; color:var(--ink);
+  font-size:var(--mast-size,clamp(38px,4.2cqi,56px)); line-height:1.12;
+}
+.atlas-mast-title h1 {
+  margin:0; font-size:inherit; font-weight:900; line-height:inherit; letter-spacing:-.045em;
+  color:inherit; white-space:nowrap;
+}
+.atlas-mast-title .wh-index { display:inline-flex; }
+.atlas-mast-title .atlas-idx-badge.solid { background:var(--ui-accent); font:700 10px/1.2 var(--mono); }
+.atlas-mast-title .atlas-title-signal {
+  display:grid; place-items:center; width:.91em; height:1em; min-width:26px; min-height:28px; flex:none;
+  color:inherit; font-size:inherit; background:none; border:none; border-radius:0; padding:0;
+}
+.atlas-title-signal svg { width:100%; overflow:visible; pointer-events:none; }
+.atlas-title-signal circle { transform-box:fill-box; transform-origin:center; }
+.atlas-mast-title .wh-guide { display:flex; }
+.atlas-mast-title .wh-guide button {
+  display:grid; place-items:center; width:26px; height:28px; margin-inline:-4px; padding:0; background:none; border:none;
+}
+.atlas-mast-title .wh-guide button span {
+  display:grid; place-items:center; width:18px; height:18px; border:1px solid var(--line); color:var(--accent);
+  background:var(--wash); font:700 11px/1 var(--mono); clip-path:polygon(0 0,100% 0,100% 75%,75% 100%,0 100%);
+}
+.atlas-mast-title .wh-guide button:is(:hover,:focus-visible,[aria-expanded=true]) span { background:var(--ui-accent); color:white; }
+.atlas-mast-title .wh-guide [role=note] {
+  position:absolute; z-index:10; top:calc(100% + 5px); left:0; width:min(292px,89vw);
+  padding:10px 13px; border-left:3px solid var(--ui-accent); background:var(--at-solid); color:var(--at-ink);
+  box-shadow:0 6px 20px #0c264325,0 0 0 1px var(--at-line); font:500 12px/1.7 var(--face-body); letter-spacing:normal;
+}
+.app-shell .atlas-mast-title button:focus-visible { outline:2px solid var(--accent); outline-offset:1px; }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off],[data-button-motion=off]) .atlas-mast-title .wh-guide button span {transition:background-color .16s,color .16s;}
+}
+@media (pointer:coarse) {
+  .atlas-mast-title .wh-guide button { width:32px; height:34px; margin-inline:-6px; }
+}

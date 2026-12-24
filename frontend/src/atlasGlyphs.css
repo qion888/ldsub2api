@@ -1,0 +1,13 @@
+/* Use a normalized stroke length instead of querying layout for every repeated icon. */
+.atlas-glyph { display: inline-block; flex: none; vertical-align: middle; }
+@media (prefers-reduced-motion: no-preference) {
+  :is(button:enabled, a, label):is(:hover, :focus-visible) .atlas-glyph:not(.spin) path,
+  .atlas-glyph:hover path { animation: atlas-glyph-trace .68s ease-in-out backwards; }
+  :is(button:enabled, a, label):is(:hover, :focus-visible) .atlas-glyph:not(.spin) path + path { animation-duration: .36s; animation-delay: .32s; }
+  :is(button:enabled, a, label):is(:hover, :focus-visible) .atlas-glyph[data-glyph^="I"] path,
+  .atlas-glyph[data-glyph^="I"]:hover path { animation-duration: .78s; }
+  :is(button:enabled, a):is(:hover, :focus-visible) .atlas-glyph circle,
+  .atlas-glyph:hover circle { transform-origin: center; transform-box: fill-box; animation: atlas-glyph-bead .37s .5s backwards; }
+}
+@keyframes atlas-glyph-trace { from { stroke-dasharray: 1; stroke-dashoffset: 1; } to { stroke-dasharray: 1; stroke-dashoffset: 0; } }
+@keyframes atlas-glyph-bead { from { scale: 0; } 70% { scale: 1.7; } to { scale: 1; } }

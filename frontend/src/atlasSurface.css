@@ -1,0 +1,52 @@
+/* D18 · 2026-12-20 · independent ornamental surface layer. */
+.atlas-surface {
+  --surface-opacity: .78;
+  position: absolute;
+  z-index: 0;
+  display: block;
+  width: clamp(112px, 34%, 360px);
+  height: clamp(76px, 32%, 220px);
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+  contain: paint;
+  opacity: var(--surface-opacity);
+  isolation: isolate;
+}
+.atlas-surface > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+}
+.atlas-surface--facet { inset: auto 0 0 auto; width: clamp(150px, 48%, 390px); height: clamp(92px, 54%, 250px); --surface-opacity: .72; }
+.atlas-surface--contour { inset: auto 0 0 0; width: min(100%, 430px); height: clamp(70px, 31%, 138px); --surface-opacity: .56; }
+.atlas-surface--orbit { inset: 0 0 auto auto; width: clamp(124px, 38%, 276px); height: clamp(90px, 62%, 188px); --surface-opacity: .58; }
+.atlas-surface--frost { inset: 5% 0 auto auto; width: clamp(120px, 36%, 270px); height: clamp(96px, 70%, 224px); --surface-opacity: .54; }
+.atlas-surface--etch { inset: auto 0 0 0; width: min(100%, 440px); height: clamp(52px, 24%, 92px); --surface-opacity: .52; }
+.atlas-surface--mesh { inset: 0 0 auto auto; width: clamp(104px, 31%, 220px); height: clamp(90px, 75%, 190px); --surface-opacity: .42; }
+:root[data-theme='dark'] .atlas-surface { --surface-opacity: .64; filter: saturate(.86) brightness(.92); }
+:root[data-theme='dark'] .atlas-surface--contour,
+:root[data-theme='dark'] .atlas-surface--etch { --surface-opacity: .48; }
+:root[data-theme='dark'] .atlas-surface--mesh { --surface-opacity: .36; }
+@media (max-width: 480px) {
+  .atlas-surface { width: clamp(96px, 48%, 240px); height: clamp(64px, 38%, 150px); }
+  .atlas-surface--facet { width: clamp(118px, 60%, 270px); height: clamp(76px, 52%, 178px); }
+  .atlas-surface--contour, .atlas-surface--etch { width: 100%; }
+  .atlas-surface--orbit, .atlas-surface--frost, .atlas-surface--mesh { right: -4%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-surface > img { animation: atlas-surface-drift 15s ease-in-out infinite alternate; transform-origin: 70% 55%; }
+  .atlas-surface--contour > img, .atlas-surface--etch > img { animation-duration: 19s; }
+  .atlas-surface--orbit > img { animation-duration: 21s; }
+}
+@keyframes atlas-surface-drift {
+  from { transform: translate3d(0, 1px, 0) scale(.995); }
+  to { transform: translate3d(-2px, -2px, 0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-surface > img { animation: none; }
+}

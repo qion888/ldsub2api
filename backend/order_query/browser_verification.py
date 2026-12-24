@@ -242,12 +242,12 @@ class OrderQueryBrowserVerificationManager:
         self._keepalive_thread.start()
 
     def _browser_order(self) -> list[str]:
-        requested = os.environ.get("LDXP_WAF_BROWSER", "auto").strip().lower()
+        requested = os.environ.get("TIDEMARK_WAF_BROWSER", "auto").strip().lower()
         if requested not in {"", "auto"}:
             aliases = {"google-chrome": "chrome", "msedge": "edge"}
             requested = aliases.get(requested, requested)
             if requested not in {"edge", "chrome", "chromium", "firefox"}:
-                raise RuntimeError("LDXP_WAF_BROWSER must be auto, edge, chrome, chromium, or firefox")
+                raise RuntimeError("TIDEMARK_WAF_BROWSER must be auto, edge, chrome, chromium, or firefox")
             return [requested]
         if sys.platform.startswith("linux"):
             return ["chrome", "chromium", "edge", "firefox"]
@@ -263,7 +263,7 @@ class OrderQueryBrowserVerificationManager:
 
     @staticmethod
     def _browser_executable(browser: str) -> Path | None:
-        env_name = "LDXP_WAF_EDGE_BINARY" if browser == "edge" else "LDXP_WAF_CHROME_BINARY"
+        env_name = "TIDEMARK_WAF_EDGE_BINARY" if browser == "edge" else "TIDEMARK_WAF_CHROME_BINARY"
         configured = os.environ.get(env_name, "").strip()
         if configured:
             candidate = Path(configured).expanduser()

@@ -48,3 +48,22 @@ ui-*.png
 /ROLLBACK.sh
 *.zip
 grab_*.txt
+
+# 2026-12-23 · 新主目录清理口径：隐私数据、本地协作数据、测试与内部资料
+.workbuddy/
+login-engine/data/
+login-engine/node_modules/
+login-engine/test/
+.vite/
+**/*.test.js
+**/*.test.jsx
+docs/
+design/
+tools/
+AGENTS.md
+
+# Desktop (Electron) 桌面端工程与构建产物：仅由维护者本地构建，通过 GitHub Releases 分发安装包
+desktop/
+/tatus
+frontend/frontend/
+frontend/node_modules.partial-*/

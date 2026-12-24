@@ -1,0 +1,281 @@
+/* Navigation as a plotted route: one moving locator, separate hover and committed states. */
+.watch-rail {
+  --accent: var(--ui-accent); --ink: #102038; --muted: #52667b; --line: #142f4b24;
+  --wash: color-mix(in srgb,var(--accent) 8%,var(--ui-surface)); --ease: cubic-bezier(.18,.82,.25,1);
+  --mono: 'Cascadia Mono', Consolas, monospace; --rail-bg: var(--ui-surface);
+  position: fixed; inset: 0 auto 0 0; z-index: 9; width: 252px; display: flex; flex-direction: column;
+  color: var(--ink); background: radial-gradient(ellipse 100% 250px at 0 0,var(--wash),transparent),var(--rail-bg);
+  border-right: 1px solid var(--line); isolation: isolate;
+}
+:root[data-theme="dark"] .watch-rail { --ink: #ecf4ff; --muted: #a7bacf; --line: #c8ddff29; --rail-bg: #111b29; --accent: color-mix(in srgb,var(--ui-accent) 68%,white); }
+.watch-rail button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.watch-brand { flex: none; position: relative; z-index: 3; display: flex; align-items: center; gap: 12px; padding: 24px 20px; }
+.watch-brand::before { content: ''; position: absolute; inset: 0; background: radial-gradient(var(--line) .65px,transparent .9px) 0 0/11px 11px; mask-image: linear-gradient(145deg,black,transparent 75%); pointer-events: none; z-index: -1; }
+/* D14 keeps the compact dimensions. The expanded lockup lives in prismBrand.css. */
+.watch-mark { flex:none; width:43px; height:45px; }
+.watch-mark svg { display:block; width:100%; height:100%; }
+.watch-toggle { display: none; }
+.watch-edition { display: flex; align-items: center; gap: 7px; margin-top: 1px; }
+.watch-route { position: relative; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; min-height: 0; padding: 0 17px 5px 26px; overscroll-behavior: contain; }
+.watch-band { display: flex; gap: 8px; align-items: center; font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .085em; padding: 12px 4px 11px; }
+.watch-band:not(:first-child) { margin-top: 13px; }
+.watch-band::after { content: ''; height: 1px; flex: 1; background: var(--line); margin-left: 4px; }
+.watch-band i { width: 16px; height: 7px; background: repeating-linear-gradient(108deg, var(--accent) 0 2px, transparent 2px 5px); }
+.watch-stop, .watch-branches button, .watch-user button {
+  display: flex; align-items: center; background: transparent; color: var(--muted); border: 0;
+  text-align: left; transition: background-color .25s, color .2s, transform .24s var(--ease);
+}
+.watch-stop {
+  position: relative; isolation: isolate; width: 100%; gap: 13px; height: 46px; margin-block: 2px; padding: 0 14px;
+  font-weight: 620; font-size: 14px; letter-spacing: .01em;
+}
+.watch-stop small, .watch-stop .watch-fold { margin-left: auto; color: var(--muted); font: 550 10px var(--mono); opacity: .76; transition: transform .3s var(--ease); }
+.watch-stop .watch-spine { pointer-events: none; position: absolute; left: -11px; width: 1px; height: calc(100% + 2px); background: var(--line); }
+.watch-stop .watch-plane { pointer-events: none; position: absolute; inset: 0; z-index: -1; transform: scaleX(0); transform-origin: left; opacity: 0; background: var(--wash); transition: transform .34s var(--ease),opacity .23s; clip-path: polygon(0 0,100% 0,100% calc(100% - 10px), calc(100% - 10px) 100%,0 100%); }
+.watch-stop:is(:hover,:focus-visible,[aria-current]) .watch-plane { opacity: 1; transform: none; }
+.watch-stop:hover { color: var(--ink); }
+.watch-stop:hover > span { translate: 2px 0; }
+.watch-stop > span { transition: translate .25s var(--ease); }
+.watch-stop[aria-current] { color: var(--ink); font-weight: 760; }
+.watch-stop[aria-current] .watch-plane {
+  background: linear-gradient(102deg,color-mix(in srgb,var(--accent) 17%,var(--rail-bg)),var(--wash) 80%), var(--wash);
+  box-shadow: inset 2px 0 var(--accent), inset 0 1px var(--line), inset 0 -1px var(--line);
+}
+.watch-stop[aria-current] :is(svg,small), .watch-stop:hover svg { color: var(--accent); opacity: 1; }
+.watch-stop[aria-expanded="true"] .watch-fold { transform: rotate(90deg); }
+.watch-beacon {
+  position: absolute; pointer-events: none; z-index: 2; top: 0; left: 12px; width: 7px; height: 7px; border: 1px solid var(--rail-bg);
+  background: var(--accent); border-radius: 50%; box-shadow: 0 0 0 3px color-mix(in srgb,var(--accent) 16%,transparent);
+  transform: translateY(calc(var(--dock-y) - 3.5px)); transition: transform .4s var(--ease);
+}
+.watch-branches { margin-left: 18px; padding-left: 11px; border-left: 1px solid var(--line); }
+.watch-branches button { width: 100%; gap: 10px; padding: 0 10px; min-height: 33px; font-size: 12px; font-weight: 600; }
+.watch-branches button:is(:hover,[aria-current]) { color: var(--ink); background: var(--wash); }
+.watch-branches button[aria-current] { box-shadow: inset 2px 0 var(--accent); }
+.watch-branches button[aria-current] svg { color: var(--accent); }
+
+/* A branch is a second depth of the same route. Inherit the rail's accent in both modes. */
+.watch-rail {
+  --sub2-line: color-mix(in srgb, var(--accent) 30%, var(--line));
+  --sub2-wash: color-mix(in srgb, var(--accent) 7%, var(--rail-bg));
+}
+.watch-branches--sub2api {
+  position: relative;
+  border-left-color: var(--sub2-line);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 3%, transparent), transparent 58%);
+}
+.watch-branches--sub2api .watch-branch {
+  position: relative;
+  border: 0;
+  border-radius: 0;
+  color: var(--muted);
+  background: transparent;
+}
+.watch-branches--sub2api .watch-branch::before {
+  content: '';
+  position: absolute;
+  left: -11px;
+  top: 50%;
+  width: 11px;
+  height: 1px;
+  background: var(--sub2-line);
+  pointer-events: none;
+}
+.watch-branches--sub2api .watch-branch:is(:hover, :focus-visible) {
+  color: var(--ink);
+  background: var(--sub2-wash);
+}
+.watch-branches--sub2api .watch-branch[aria-current] {
+  color: var(--ink);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 14%, transparent), var(--sub2-wash));
+  box-shadow: inset 2px 0 var(--accent);
+}
+.watch-branches--sub2api .watch-branch[aria-current]::before {
+  background: var(--accent);
+}
+.watch-branches--sub2api .watch-branch > span {
+  transition: translate .25s var(--ease);
+}
+.watch-branches--sub2api .watch-branch:hover > span,
+.watch-branches--sub2api .watch-branch:focus-visible > span {
+  translate: 2px 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-branches--sub2api .watch-branch > span { transition: none; }
+}
+.watch-foot { position: relative; margin-top: auto; padding: 16px 20px 18px; }
+.watch-soundings { width: 100%; position: absolute; bottom: calc(100% - 12px); left: 0; color: var(--accent); opacity: .16; pointer-events: none; mask-image: linear-gradient(to right, #000, #0004 74%, #000); }
+.watch-user { display: flex; align-items: center; gap: 10px; padding-block: 14px; border-block: 1px solid var(--line); }
+.watch-identity { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.watch-identity > svg { flex: none; width: 34px; height: 34px; padding: 7px; color: var(--accent); background: var(--wash); clip-path: polygon(0 0,100% 0,100% 80%,80% 100%,0 100%); }
+.watch-identity > div { min-width: 0; }
+.watch-user strong, .watch-user small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.watch-user strong { font-size: 12px; }
+.watch-user small { font-size: 10px; color: var(--muted); margin-top: 3px; }
+.watch-user button { flex: none; margin-left: auto; padding: 7px; font-size: 11px; gap: 5px; }
+.watch-user button:hover { background: var(--wash); color: var(--accent); }
+.watch-link { display: flex; gap: 8px; align-items: center; margin-top: 14px; font-size: 11px; color: var(--muted); }
+.watch-link i { width: 6px; height: 6px; border-radius: 50%; background: var(--ui-danger); }
+.watch-link[data-online="true"] i { background: var(--ui-success); box-shadow: 0 0 0 3px #0f9b761c; }
+.watch-link small { margin-left: auto; font: 600 10px var(--mono); }
+@media (max-height: 705px), (max-width: 900px) { .watch-soundings { display: none; } }
+.watch-rail:has(.watch-branches) .watch-soundings { display: none; }
+@media (min-width: 681px) and (max-width: 900px) {
+  .watch-rail { width: 68px; }
+  .watch-brand { padding: 18px 12px; }
+  .watch-brand > div:last-child, .watch-band, .watch-branches, .watch-stop small, .watch-stop .watch-fold, .watch-user > :not(button), .watch-user span, .watch-link :not(i) { display: none; }
+  .watch-route { padding: 0 3px 0 11px; }
+  .watch-beacon { left: 3px; }
+  .watch-stop .watch-spine { left: -5px; }
+  .watch-stop { flex-direction: column; height: 58px; padding: 0; justify-content: center; gap: 4px; font-size: 10px; white-space: nowrap; }
+  .watch-foot { padding: 12px; }
+  .watch-user { padding: 4px; justify-content: center; }
+  .watch-link { justify-content: center; }
+}
+@media (max-width: 680px) {
+  .watch-rail { inset: auto 0 0; width: 100%; height: 64px; border: 0; border-top: 1px solid var(--line); background: var(--rail-bg); }
+  .watch-route { display: flex; flex: 1; align-items: center; padding: 0 2px; overflow: auto hidden; scrollbar-width: none; }
+  .watch-brand,.watch-foot,.watch-band,.watch-branches,.watch-stop small,.watch-stop .watch-fold,.watch-stop .watch-spine { display: none; }
+  .watch-stop { min-width: 0; flex: 1 1 0; white-space: nowrap; padding: 0; margin: 0; height: 49px; flex-direction: column; justify-content: center; gap: 4px; font-size: 10px; }
+  .watch-stop[aria-current] .watch-plane { background: var(--wash); box-shadow: none; }
+  .watch-beacon { left: 0; top: 3px; width: 16px; height: 2px; border: 0; border-radius: 0; box-shadow: none; transform: translateX(calc(var(--dock-x) - 8px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-rail *, .watch-rail *::before, .watch-rail *::after { transition: none !important; animation: none !important; }
+}
+
+/* D05 · the hairline previews the next destination without moving the round pin. */
+@media (min-width: 901px) {
+  .watch-pilot { position: absolute; pointer-events: none; width: 1px; left: 15px; z-index: 1;
+    top: min(var(--dock-y),var(--pilot-y,var(--dock-y)));
+    height: max(calc(var(--pilot-y, var(--dock-y)) - var(--dock-y)),calc(var(--dock-y) - var(--pilot-y,var(--dock-y))));
+    background: var(--accent); opacity: .6; transition: top .28s var(--ease), height .28s var(--ease); }
+}
+/* The desktop rail and its adjacent workspace share a single inset. */
+@media (min-width: 901px) {
+  /* D14 · center the handle on the seam, not in the wordmark. The hit area is larger than the thumb. */
+  .watch-brand .watch-toggle {
+    position: absolute; top: 50%; right: -18px; transform: translateY(-50%); display: grid; place-items: center;
+    width: 36px; height: 40px; padding: 0; color: var(--muted); background: none; border: 0; touch-action: manipulation;
+  }
+  .watch-toggle > span {
+    display: grid; place-items: center; width: 24px; height: 24px; background: var(--rail-bg);
+    border: 1px solid var(--line); border-radius: 50%; box-shadow: 0 2px 5px #1020380d;
+    transition: color .18s, border-color .18s, background-color .18s, scale .2s var(--ease);
+  }
+  .watch-toggle svg { stroke-width: 2; transition: translate .22s var(--ease); }
+  .watch-toggle:is(:hover,:focus-visible) > span { color: var(--accent); background: var(--wash); border-color: currentColor; }
+  .watch-toggle[aria-expanded=true]:hover svg { translate: -1px 0; }
+  .watch-toggle[aria-expanded=false]:hover svg { translate: 1px 0; }
+  .watch-toggle:active > span { scale: .9; }
+  .watch-brand .watch-toggle:focus-visible { outline: none; }
+  .watch-toggle:focus-visible > span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .watch-rail .watch-brand :is(.watch-toggle,.ps-release-toggle) .atlas-glyph path { animation: none; }
+  .watch-rail[data-collapsed=true], .watch-rail[data-collapsed=true] + .workspace { --watch-width: 76px; }
+  .watch-rail[data-collapsed=true] { width: var(--watch-width); z-index: 11; }
+  .watch-rail[data-collapsed=true] + .workspace { width: calc(100% - var(--watch-width)); margin-left: var(--watch-width); }
+
+  /* Keep the live edition button mounted, including its update indicator. */
+  .watch-rail[data-collapsed=true] .watch-brand { flex-direction: column; gap: 3px; padding: 27px 6px 11px; }
+  .watch-rail[data-collapsed=true] .watch-mark { width: 40px; height: 40px; }
+  .watch-rail[data-collapsed=true] .watch-toggle { top: 47px; }
+  .watch-rail[data-collapsed=true] .watch-edition { justify-content: center; margin: 0; }
+  .watch-rail[data-collapsed=true] .watch-soundings { display: none; }
+  .watch-rail[data-collapsed=true] .ps-release-slot .brand-version { max-width: 61px; gap: 1px; }
+  .watch-rail[data-collapsed=true] .ps-release-slot .ps-release {
+    position: fixed; inset: 68px auto auto calc(var(--watch-width) + 8px); max-height: calc(100dvh - 80px);
+  }
+
+  /* D05: keep the pin, scouting line and cut plane on one measured axis. */
+  .watch-rail[data-collapsed=true] .watch-route { padding: 0 4px 4px 15px; overflow-x: hidden; }
+  .watch-rail[data-collapsed=true] .watch-route > .watch-band { width: 30px; height: 1px; margin: 13px 8px; padding: 0; background: var(--line); font-size: 0; }
+  .watch-rail[data-collapsed=true] .watch-route > .watch-band:first-child,
+  .watch-rail[data-collapsed=true] .watch-route > .watch-band i,
+  .watch-rail[data-collapsed=true] .watch-route > .watch-band::after,
+  .watch-rail[data-collapsed=true] .watch-stop > :is(span, small) { display: none; }
+  .watch-rail[data-collapsed=true] .watch-stop { width: min(46px, 100%); height: 44px; padding: 0; justify-content: center; }
+  .watch-rail[data-collapsed=true] .watch-stop > svg:first-of-type { width: 21px; height: 21px; }
+  .watch-rail[data-collapsed=true] .watch-stop .watch-spine { left: -8px; }
+  .watch-rail[data-collapsed=true] .watch-beacon { left: 4px; }
+  .watch-rail[data-collapsed=true] .watch-pilot { left: 7px; }
+  .watch-rail[data-collapsed=true] .watch-stop .watch-fold { position: absolute; right: -3px; width: 12px; transform: none; }
+
+  /* The scrolling route must not crop a label or a section picker. */
+  .watch-rail[data-collapsed=true] .watch-route[data-hint]:not(:has(.watch-branches))::after {
+    content: attr(data-hint); position: fixed; z-index: 4; pointer-events: none; left: calc(var(--watch-width) + 8px);
+    top: var(--hint-y); white-space: nowrap;
+  }
+  .watch-rail[data-collapsed=true] .watch-route[data-hint]::after,
+  .watch-rail[data-collapsed=true] .tooltip-anchor:not(.ps-release *)::after {
+    transform: translateY(-50%); padding: 7px 11px; font: 600 12px/1.45 var(--atlas-face); color: var(--ink); background: var(--rail-bg);
+    border: 1px solid var(--line); border-left: 2px solid var(--accent); border-radius: 0; overflow-wrap: anywhere;
+    box-shadow: 0 5px 18px #0b20331a;
+  }
+  .watch-rail[data-collapsed=true] .tooltip-anchor:not(.ps-release *)::before { display: none; }
+  .watch-rail[data-collapsed=true] .tooltip-anchor:not(.ps-release *)::after {
+    left: calc(50% + var(--watch-width) / 2 + 8px); top: 50%; bottom: auto;
+  }
+  .watch-rail[data-collapsed=true] .watch-toggle.tooltip-anchor::after { left: calc(100% + 9px); }
+  .watch-rail[data-collapsed=true] .watch-branches {
+    position: fixed; z-index: 4; left: calc(var(--watch-width) + 8px); width: 186px; margin: 0; padding: 0 10px 10px 22px;
+    max-height: calc(100dvh - 20px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+    background: var(--rail-bg); border: 1px solid var(--line); box-shadow: 0 12px 32px #0b203326, 0 2px 6px #0b203310;
+  }
+  .watch-rail[data-collapsed=true] .watch-branches .watch-band { margin-left: -10px; padding-inline: 0; color: var(--ink); }
+  .watch-rail[data-collapsed=true] .watch-branch { min-height: 36px; }
+  .watch-rail[data-collapsed=true] .watch-branch::after { content: ''; position: absolute; inset: 0 auto 0 -11px; width: 1px; background: var(--sub2-line); }
+
+  .watch-rail[data-collapsed=true] .watch-foot { padding: 8px 9px 15px; }
+  .watch-rail[data-collapsed=true] .watch-user { flex-direction: column; gap: 6px; padding-block: 10px 6px; }
+  .watch-rail[data-collapsed=true] .watch-identity { width: 100%; flex-direction: column; gap: 4px; }
+  .watch-rail[data-collapsed=true] .watch-identity > div { max-width: 100%; }
+  .watch-rail[data-collapsed=true] .watch-identity strong { font-size: 11px; }
+  .watch-rail[data-collapsed=true] :is(.watch-identity, .watch-link) small { display: none; }
+  .watch-rail[data-collapsed=true] :is(.watch-identity, .watch-link):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .watch-rail[data-collapsed=true] .watch-user button { margin: 0; padding: 0; width: 100%; min-height: 32px; justify-content: center; }
+  .watch-rail[data-collapsed=true] .watch-link { justify-content: center; margin-top: 10px; gap: 6px; }
+}
+@media (min-width: 901px) and (max-height: 640px) {
+  .watch-rail[data-collapsed=true] .watch-brand { padding-block: 9px 6px; gap: 4px; }
+  .watch-rail[data-collapsed=true] .watch-mark { width: 36px; height: 36px; }
+  .watch-rail[data-collapsed=true] .watch-toggle { top: 27px; }
+  .watch-rail[data-collapsed=true] .watch-stop { height: 38px; }
+  .watch-rail[data-collapsed=true] .watch-route > .watch-band { margin-block: 8px; }
+  .watch-rail[data-collapsed=true] .watch-foot { padding-block: 4px 9px; }
+  .watch-rail[data-collapsed=true] .watch-user { padding-block: 6px 3px; gap: 3px; }
+  .watch-rail[data-collapsed=true] .watch-identity > svg { width: 28px; height: 28px; padding: 4px; }
+  .watch-rail[data-collapsed=true] .watch-link { margin-top: 7px; }
+}
+@media (max-width: 330px) { body:has(.watch-rail) { min-width: 0; } }
+
+@media (max-width: 360px) { .watch-route .watch-stop { font-size:9px; letter-spacing:-.04em; } }
+@media(max-width:500px){
+  .watch-rail .watch-stop>span{font-size:0;}
+  .watch-rail .watch-stop>span:after{content:attr(data-short);font-size:11px;font-weight:650;letter-spacing:0;}
+}
+/* TIDEMARK · 阿渡只借用导航与身份之间剩下的空位，不推移菜单、版本入口或页脚。 */
+.watch-lookout { display:none; }
+@media (min-width:901px) {
+  :root:not([data-decoration=quiet]) .watch-rail:not(:has(.watch-branches)) .watch-lookout {
+    display:flex; flex:1 0 0; min-height:0; position:relative; container:lookout / size;
+    align-items:flex-end; justify-content:center; pointer-events:none; user-select:none;
+  }
+  .watch-lookout img { display:none; }
+  .watch-lookout .adu-view--front { opacity:1; }
+  .watch-lookout .adu-view--right, .watch-lookout .adu-view--left { opacity:0; }
+  @container lookout (min-height:90px) {
+    .watch-lookout .adu-view {
+      display:block; position:absolute; z-index:1; bottom:7px; left:50%; height:min(98px,calc(100cqh - 12px)); width:auto;
+      translate:-50% 0; filter:drop-shadow(0 5px 4px #0e25421c); transform-origin:50% 95%;
+    }
+  }
+}
+@media (min-width:901px) and (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]):not([data-pointer-motion=off]) .watch-lookout .adu-view { transition:opacity .34s var(--ease),rotate .44s var(--ease),translate .44s var(--ease); }
+  html:not([data-motion=off]):not([data-pointer-motion=off]) .watch-rail:has(.watch-user:is(:hover,:focus-within)) .watch-lookout .adu-view--front,
+  html:not([data-motion=off]):not([data-pointer-motion=off]) .watch-rail:has(.watch-edition:hover) .watch-lookout .adu-view--front { opacity:0; }
+  html:not([data-motion=off]):not([data-pointer-motion=off]) .watch-rail:has(.watch-user:is(:hover,:focus-within)) .watch-lookout .adu-view--right { opacity:1; rotate:5deg; translate:-50% -4px; }
+  html:not([data-motion=off]):not([data-pointer-motion=off]) .watch-rail:has(.watch-edition:hover) .watch-lookout .adu-view--left { opacity:1; rotate:-5deg; translate:-50% -3px; }
+}
+
+@media (prefers-reduced-motion:reduce) { .watch-lookout .adu-view { transition:none!important; } }

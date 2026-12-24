@@ -1,0 +1,32 @@
+.contour-signal {
+  --cs-accent: var(--accent, var(--ui-accent, #f44d1b));
+  --cs-lit: color-mix(in srgb, var(--cs-accent) 42%, #ffffff);
+  --cs-shade: color-mix(in srgb, var(--cs-accent) 64%, #14224b);
+  --cs-ink: #133162;
+  --cs-blue: #1d588c;
+  --cs-surf: #52aec8;
+  --cs-air: #f5faff;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+:root[data-theme="dark"] .contour-signal {
+  --cs-ink: #a4cdf9;
+  --cs-blue: #67bff1;
+  --cs-surf: #63e2f5;
+  --cs-air: #10243f;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]):not([data-pointer-motion="off"]) .contour-signal__beam {
+    transform-box: view-box;
+    transform-origin: 187px 45px;
+    transform: rotate(calc(var(--orbit-x, 0) * 2deg)) scaleY(calc(1 + var(--orbit-y, 0) * .12));
+    transition: transform .28s cubic-bezier(.2, .7, .3, 1);
+  }
+}

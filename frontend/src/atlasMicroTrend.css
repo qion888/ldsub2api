@@ -1,0 +1,204 @@
+.atlas-microtrend {
+  --amt-ink: var(--ink, #142236);
+  --amt-muted: var(--muted, #506275);
+  --amt-soft: var(--soft, #63748b);
+  --amt-rule: var(--line, #142e4a32);
+  --amt-rule-strong: color-mix(in srgb, var(--amt-rule) 78%, currentColor);
+  --amt-line: var(--pj-line, var(--accent, #f44d1b));
+  --amt-cool: var(--pj-stock, #37769a);
+  --amt-paper: var(--pj-sheet, var(--solid, #fbfcfe));
+  --amt-good: var(--pj-good, #08755f);
+  --amt-bad: var(--pj-bad, #b34438);
+  container: microtrend / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 9px;
+  width: 100%;
+  min-width: 0;
+  color: var(--amt-ink);
+  font-variant-numeric: tabular-nums;
+}
+.atlas-microtrend__head,
+.atlas-microtrend__readout,
+.atlas-microtrend__foot { min-width: 0; }
+.atlas-microtrend__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  grid-column: 1 / -1;
+  color: var(--amt-muted);
+  font-size: 10px;
+  line-height: 1.3;
+}
+.atlas-microtrend__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  letter-spacing: .04em;
+  font-weight: 700;
+}
+.atlas-microtrend__label i {
+  display: inline-block;
+  width: 16px;
+  height: 7px;
+  flex: none;
+  background: linear-gradient(90deg, var(--amt-line), var(--amt-cool));
+  clip-path: polygon(0 72%, 32% 72%, 48% 20%, 70% 82%, 100% 10%, 100% 28%, 74% 100%, 49% 38%, 35% 88%, 0 88%);
+}
+.atlas-microtrend__meta {
+  flex: none;
+  color: var(--amt-soft);
+  font: 550 10px/1.2 var(--mono, Consolas, monospace);
+}
+.atlas-microtrend__readout {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 7px;
+  grid-column: 1 / -1;
+}
+.atlas-microtrend__readout strong {
+  color: var(--amt-ink);
+  font: 720 17px/1.1 var(--mono, Consolas, monospace);
+  letter-spacing: -.045em;
+}
+.atlas-microtrend__readout span {
+  color: var(--amt-muted);
+  font: 600 10px/1.3 var(--mono, Consolas, monospace);
+}
+.atlas-microtrend[data-tone="up"] .atlas-microtrend__readout span { color: var(--amt-bad); }
+.atlas-microtrend[data-tone="down"] .atlas-microtrend__readout span { color: var(--amt-good); }
+.atlas-microtrend__readout time {
+  margin-left: auto;
+  color: var(--amt-soft);
+  font: 500 10px/1.3 var(--mono, Consolas, monospace);
+  white-space: nowrap;
+}
+.atlas-microtrend__plot {
+  position: relative;
+  grid-column: 1 / -1;
+  min-width: 0;
+  min-height: 78px;
+  outline: none;
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.atlas-microtrend__plot:focus-visible {
+  outline: 2px solid var(--amt-line);
+  outline-offset: 2px;
+}
+.atlas-microtrend__plot svg {
+  display: block;
+  width: 100%;
+  height: 78px;
+  overflow: visible;
+  color: var(--amt-muted);
+}
+.atlas-microtrend__y-tick line {
+  stroke: var(--amt-rule);
+  stroke-dasharray: 1.5 4;
+  vector-effect: non-scaling-stroke;
+}
+.atlas-microtrend__y-tick text,
+.atlas-microtrend__x-tick {
+  fill: var(--amt-soft);
+  font: 500 7px/1 var(--mono, Consolas, monospace);
+  letter-spacing: -.03em;
+}
+.atlas-microtrend__x-tick { font-size: 7.5px; }
+.atlas-microtrend__trace {
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linejoin: miter;
+  stroke-linecap: butt;
+  vector-effect: non-scaling-stroke;
+}
+.atlas-microtrend__area { stroke: none; }
+.atlas-microtrend__cursor {
+  stroke: var(--amt-line);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+  opacity: .48;
+  vector-effect: non-scaling-stroke;
+}
+.atlas-microtrend__point circle:not(.atlas-microtrend__halo) {
+  fill: var(--amt-paper);
+  stroke: var(--amt-cool);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+.atlas-microtrend__point.is-current circle:not(.atlas-microtrend__halo) {
+  fill: var(--amt-paper);
+  stroke: var(--amt-line);
+  stroke-width: 1.8;
+}
+.atlas-microtrend__halo {
+  fill: none;
+  stroke: var(--amt-line);
+  stroke-width: 1;
+  opacity: .28;
+  vector-effect: non-scaling-stroke;
+}
+.atlas-microtrend__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--amt-soft);
+  font-size: 9px;
+  line-height: 1.25;
+}
+.atlas-microtrend__foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atlas-microtrend__foot span:last-child { text-align: right; }
+
+@container microtrend (max-width: 205px) {
+  .atlas-microtrend__readout time { flex-basis: 100%; margin-left: 0; }
+  .atlas-microtrend__foot { display: block; }
+  .atlas-microtrend__foot span { display: block; }
+  .atlas-microtrend__foot span:last-child { text-align: left; margin-top: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-microtrend__trace { stroke-dasharray: 1; stroke-dashoffset: 1; animation: atlas-microtrend-trace .52s cubic-bezier(.18,.82,.25,1) both; }
+  .atlas-microtrend__point.is-current .atlas-microtrend__halo { animation: atlas-microtrend-halo .58s ease-out both; }
+}
+@keyframes atlas-microtrend-trace { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes atlas-microtrend-halo { from { opacity: 0; transform: scale(.62); transform-origin: center; } to { opacity: .28; transform: scale(1); transform-origin: center; } }
+@media (prefers-reduced-motion: reduce) {
+  .atlas-microtrend *, .atlas-microtrend *::before, .atlas-microtrend *::after { animation: none !important; transition: none !important; }
+}
+html[data-motion="off"] .atlas-microtrend *,
+html[data-transition="off"] .atlas-microtrend *,
+.t-ui.reduced .atlas-microtrend * { animation: none !important; transition: none !important; }
+@media (forced-colors: active) {
+  .atlas-microtrend__trace { stroke: CanvasText; }
+  .atlas-microtrend__area { fill: Canvas; opacity: .2; }
+  .atlas-microtrend__point circle:not(.atlas-microtrend__halo) { fill: Canvas; stroke: CanvasText; }
+  .atlas-microtrend__plot:focus-visible { outline-color: Highlight; }
+}
+/* D16 / D20 compact projection: the same timed series and keyboard cursor, only one plot. */
+.wh-meter .atlas-microtrend[data-compact=true] {
+  --amt-ink:var(--wh-ink); --amt-muted:var(--wh-muted); --amt-line:var(--wh-blue);
+  --amt-cool:color-mix(in srgb,var(--wh-blue) 70%,var(--wh-ink)); --amt-paper:var(--ui-surface);
+  gap:6px; min-height:0;
+}
+.wh-meter :is(.amt-caption,.amt-empty) { display:flex;align-items:center;justify-content:space-between;grid-column:1/-1;color:var(--wh-muted);font:500 12px/17px var(--atlas-face); }
+.wh-meter .amt-sample { display:none; font-size:11px; }
+.wh-meter .amt-sample b { color:var(--wh-ink); }
+.wh-meter .atlas-microtrend:is(:hover,:focus-within,[data-locked=true]) .amt-sample {display:block;}
+.wh-meter .atlas-microtrend:is(:hover,:focus-within,[data-locked=true]) .amt-range {display:none;}
+.wh-meter .atlas-microtrend__plot,.wh-meter .atlas-microtrend__plot svg {min-height:0;height:38px;}
+.wh-meter .atlas-microtrend__plot {margin-inline:5px;}
+.wh-meter .amt-isolated { position:absolute; width:5px; height:5px; border-radius:50%; background:var(--amt-line);
+  transform:translate(-50%,-50%); pointer-events:none; }
+.wh-meter .amt-pin { position:absolute; width:8px; height:8px; border-radius:50%; transform:translate(-50%,-50%);
+  background:var(--wh-signal);border:1.5px solid var(--ui-surface);box-shadow:0 0 0 2px var(--ui-accent-soft); pointer-events:none; }
+.wh-meter .atlas-microtrend__trace {stroke-width:1.55;}
+.wh-meter .amt-empty {align-items:flex-start;flex-wrap:wrap;}
+.wh-meter .amt-empty::after {content:'';width:100%;height:38px;margin-top:6px;background:repeating-linear-gradient(90deg,var(--ws-line) 0 3px,transparent 3px 7px) left center/100% 1px no-repeat;}
+@container microtrend (max-width:290px) {
+  .wh-meter .amt-caption .atlas-microtrend__label {font-size:11px;letter-spacing:0;gap:4px;}
+  .wh-meter .amt-caption .atlas-microtrend__label i {display:none;}
+}

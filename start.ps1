@@ -16,6 +16,9 @@ $requirements = Join-Path $backendDirectory 'requirements.txt'
 $runtimeDirectory = Join-Path $PSScriptRoot '.runtime'
 $logDirectory = Join-Path $runtimeDirectory 'logs'
 $backendPidFile = Join-Path $runtimeDirectory 'backend.pid'
+$loginEngineDirectory = Join-Path $PSScriptRoot 'login-engine'
+$loginEnginePidFile = Join-Path $runtimeDirectory 'login-engine.pid'
+$loginEnginePort = if ($env:TIDEMARK_LOGIN_ENGINE_PORT) { [int]$env:TIDEMARK_LOGIN_ENGINE_PORT } else { 8790 }
 $packageLock = Join-Path $frontendDirectory 'package-lock.json'
 
 if ($AutoInstall -and $SkipInstall) {
@@ -24,6 +27,20 @@ if ($AutoInstall -and $SkipInstall) {
 
 function Write-LdxpStep([string]$Message) {
     Write-Host "`n==> $Message" -ForegroundColor Cyan
+}
+
+# Read the Windows system proxy (WinINET) so the login engine's native Node fetch
+# uses the same exit as the browser. Prints nothing when the system proxy is off;
+# in that case the existing TUN / environment settings are left untouched.
+function Get-LdxpSystemProxyAddress {
+    try {
+        $settings = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction SilentlyContinue
+        if (-not $settings -or $settings.ProxyEnable -ne 1 -or -not $settings.ProxyServer) { return '' }
+        $server = [string]$settings.ProxyServer
+        if ($server -match 'https=([^;]+)') { $server = $Matches[1] }
+        elseif ($server -match 'http=([^;]+)') { $server = $Matches[1] }
+        return $server.Trim()
+    } catch { return '' }
 }
 
 function Update-LdxpPath {
@@ -45,8 +62,8 @@ function Update-LdxpPath {
 
 function Confirm-LdxpInstall([string]$DisplayName) {
     if ($SkipInstall) { return $false }
-    if ($AutoInstall -or $env:LDXP_AUTO_INSTALL -eq '1') { return $true }
-    if ($env:LDXP_AUTO_INSTALL -eq '0') { return $false }
+    if ($AutoInstall -or $env:TIDEMARK_AUTO_INSTALL -eq '1') { return $true }
+    if ($env:TIDEMARK_AUTO_INSTALL -eq '0') { return $false }
     if ([Console]::IsInputRedirected) {
         throw "Missing $DisplayName. Run .\start.ps1 -AutoInstall to install it automatically."
     }
@@ -89,17 +106,28 @@ function Test-LdxpPythonVersion([string]$Executable) {
     $previousPreference = $ErrorActionPreference
     try {
         $ErrorActionPreference = 'Continue'
-        & $Executable -c "import sys; raise SystemExit(0 if (3, 10) <= sys.version_info[:2] < (3, 14) else 1)" *> $null
+        & $Executable -c "import sys; raise SystemExit(0 if (3, 10) <= sys.version_info[:2] else 1)" *> $null
         return $LASTEXITCODE -eq 0
     }
     catch { return $false }
     finally { $ErrorActionPreference = $previousPreference }
 }
 
+function Get-LdxpPythonVersion([string]$Executable) {
+    if ([string]::IsNullOrWhiteSpace($Executable)) { return '' }
+    try {
+        $raw = [string](& $Executable -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>$null)
+        if ($raw -match '^\d+\.\d+\.\d+') { return $Matches[0] }
+    }
+    catch { return '' }
+    return ''
+}
+
 function Resolve-LdxpPython {
+    $script:LdxpLowPython = ''
     $candidates = @()
-    if (-not [string]::IsNullOrWhiteSpace($env:LDXP_PYTHON)) {
-        $candidates += $env:LDXP_PYTHON
+    if (-not [string]::IsNullOrWhiteSpace($env:TIDEMARK_PYTHON)) {
+        $candidates += $env:TIDEMARK_PYTHON
     }
     $candidates += @(
         (Join-Path $runtimeDirectory 'python\Scripts\python.exe'),
@@ -140,6 +168,10 @@ function Resolve-LdxpPython {
             if (Test-LdxpPythonVersion $resolved) {
                 return $resolved
             }
+            if (-not $script:LdxpLowPython) {
+                $foundVersion = Get-LdxpPythonVersion $resolved
+                if ($foundVersion) { $script:LdxpLowPython = "$foundVersion ($resolved)" }
+            }
         }
     }
     return $null
@@ -148,13 +180,16 @@ function Resolve-LdxpPython {
 function Ensure-LdxpPython {
     $pythonExecutable = Resolve-LdxpPython
     if ($pythonExecutable) { return $pythonExecutable }
+    if ($script:LdxpLowPython) {
+        Write-Warning "检测到 Python $($script:LdxpLowPython)，低于要求的最低版本 3.10；将尝试安装兼容版本。"
+    }
     Install-LdxpRuntime `
         -DisplayName 'Python 3.12' `
         -PackageId 'Python.Python.3.12' `
         -ManualUrl 'https://www.python.org/downloads/windows/'
     $pythonExecutable = Resolve-LdxpPython
     if (-not $pythonExecutable) {
-        throw 'Python 安装完成，但当前窗口仍未找到 Python 3.10-3.13。请关闭此窗口后重新运行 start.ps1。'
+        throw 'Python 安装完成，但当前窗口仍未找到 Python 3.10+。请关闭此窗口后重新运行 start.ps1。'
     }
     return $pythonExecutable
 }
@@ -175,15 +210,22 @@ function Test-LdxpNodeVersion([string]$Executable) {
 }
 
 function Resolve-LdxpNodeRuntime {
+    $script:LdxpLowNode = ''
     $nodeCandidates = @()
     $nodeCommand = Get-Command 'node.exe' -ErrorAction SilentlyContinue
     if ($nodeCommand) { $nodeCandidates += $nodeCommand.Source }
     if ($env:ProgramFiles) { $nodeCandidates += Join-Path $env:ProgramFiles 'nodejs\node.exe' }
     if (${env:ProgramFiles(x86)}) { $nodeCandidates += Join-Path ${env:ProgramFiles(x86)} 'nodejs\node.exe' }
     if ($env:LOCALAPPDATA) { $nodeCandidates += Join-Path $env:LOCALAPPDATA 'Programs\nodejs\node.exe' }
-    $nodeExecutable = $nodeCandidates | Where-Object {
-        $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) -and (Test-LdxpNodeVersion $_)
-    } | Select-Object -First 1
+    $nodeExecutable = $null
+    foreach ($candidate in $nodeCandidates) {
+        if (-not $candidate -or -not (Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        if (Test-LdxpNodeVersion $candidate) { $nodeExecutable = $candidate; break }
+        if (-not $script:LdxpLowNode) {
+            $rawVersion = [string](& $candidate --version 2>$null)
+            if ($rawVersion -match '^v\d+\.\d+\.\d+') { $script:LdxpLowNode = "$($Matches[0]) ($candidate)" }
+        }
+    }
     if (-not $nodeExecutable) { return $null }
 
     $npmCandidates = @(
@@ -204,6 +246,9 @@ function Resolve-LdxpNodeRuntime {
 function Ensure-LdxpNodeRuntime {
     $runtime = Resolve-LdxpNodeRuntime
     if ($runtime) { return $runtime }
+    if ($script:LdxpLowNode) {
+        Write-Warning "检测到 Node.js $($script:LdxpLowNode)，低于要求的最低版本 20.19（或 22+）；将尝试安装兼容版本。"
+    }
     Install-LdxpRuntime `
         -DisplayName 'Node.js LTS（含 npm）' `
         -PackageId 'OpenJS.NodeJS.LTS' `
@@ -342,7 +387,7 @@ function Wait-LdxpFrontend([int]$Port, $Process) {
 }
 
 function Open-LdxpBrowser([string]$Url) {
-    if ($NoBrowser -or $env:LDXP_OPEN_BROWSER -eq '0') { return }
+    if ($NoBrowser -or $env:TIDEMARK_OPEN_BROWSER -eq '0') { return }
     try {
         Start-Process -FilePath $Url | Out-Null
         Write-Host "Browser:       default browser open requested" -ForegroundColor DarkGray
@@ -399,55 +444,182 @@ if ($BootstrapOnly) {
 
 $backendPort = Get-FreeLocalPort 8000
 $frontendPort = Get-FreeLocalPort 5173
-$env:LDXP_PORT = [string]$backendPort
-$env:LDXP_FRONTEND_URL = "http://127.0.0.1:$frontendPort/"
+$env:TIDEMARK_PORT = [string]$backendPort
+$env:TIDEMARK_FRONTEND_URL = "http://127.0.0.1:$frontendPort/"
 
-Write-Host "Starting backend at http://127.0.0.1:$backendPort"
+# 登录引擎（Node + Playwright 登录状态机），端口 8790。
+$loginEngineProcess = $null
+$loginEngineScript = Join-Path $loginEngineDirectory 'server.js'
+if (Test-Path -LiteralPath $loginEngineScript) {
+    $env:TIDEMARK_LOGIN_ENGINE_URL = "http://127.0.0.1:$loginEnginePort"
+    $loginEngineLog = Join-Path $logDirectory 'login-engine.log'
+    $loginEngineErrorLog = Join-Path $logDirectory 'login-engine.error.log'
+    $loginEngineArgs = 'server.js'
+    # Windows PowerShell 5.1 的 Start-Process 没有 -Environment，改用进程级环境变量继承。
+    $prevPort = $env:PORT
+    $prevNoAuto = $env:NOAUTO
+    $prevHttpProxy = $env:HTTP_PROXY
+    $prevHttpsProxy = $env:HTTPS_PROXY
+    $prevUseEnvProxy = $env:NODE_USE_ENV_PROXY
+    $prevNoProxy = $env:NO_PROXY
+    $prevNoProxyLower = $env:no_proxy
+    $env:PORT = [string]$loginEnginePort
+    $env:NOAUTO = '1'
+    # Node 22 native fetch ignores HTTPS_PROXY unless NODE_USE_ENV_PROXY=1.
+    # Read the system proxy so token exchange uses the same exit as the browser.
+    # Do not overwrite an explicit NO_PROXY: the engine appends Sub2API hosts itself.
+    $systemProxy = Get-LdxpSystemProxyAddress
+    if ($systemProxy) {
+        $env:HTTP_PROXY = "http://$systemProxy"
+        $env:HTTPS_PROXY = "http://$systemProxy"
+        $env:NODE_USE_ENV_PROXY = '1'
+        # Keep loopback out of the proxy even when the host had no NO_PROXY set.
+        $currentNoProxy = if ($env:NO_PROXY) { $env:NO_PROXY } elseif ($env:no_proxy) { $env:no_proxy } else { '' }
+        $noProxyHosts = @('127.0.0.1', 'localhost', '::1')
+        foreach ($hostName in $noProxyHosts) {
+            if ($currentNoProxy -notmatch "(^|,)\s*$([regex]::Escape($hostName))\s*(,|$)") {
+                $currentNoProxy = if ($currentNoProxy) { "$currentNoProxy,$hostName" } else { $hostName }
+            }
+        }
+        $env:NO_PROXY = $currentNoProxy
+        $env:no_proxy = $currentNoProxy
+        Write-Host "Login engine uses system proxy $systemProxy for outbound fetch." -ForegroundColor Yellow
+    }
+    try {
+        $loginEngineProcess = Start-Process $nodeRuntime.Node `
+            -ArgumentList $loginEngineArgs `
+            -WorkingDirectory $loginEngineDirectory `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $loginEngineLog `
+            -RedirectStandardError $loginEngineErrorLog `
+            -PassThru
+    } finally {
+        $env:PORT = $prevPort
+        $env:NOAUTO = $prevNoAuto
+        $env:HTTP_PROXY = $prevHttpProxy
+        $env:HTTPS_PROXY = $prevHttpsProxy
+        $env:NODE_USE_ENV_PROXY = $prevUseEnvProxy
+        $env:NO_PROXY = $prevNoProxy
+        $env:no_proxy = $prevNoProxyLower
+    }
+    Set-Content -LiteralPath $loginEnginePidFile -Value $loginEngineProcess.Id -NoNewline
+    Write-Host "Starting login engine at http://127.0.0.1:$loginEnginePort"
+} else {
+    Write-Host "Login engine not found at $loginEngineScript; login features will be unavailable." -ForegroundColor Yellow
+}
+
 $backendScript = Join-Path $backendDirectory 'main.py'
-$backendProcess = Start-Process $pythonExecutable `
-    -ArgumentList ('"{0}"' -f $backendScript) `
-    -WorkingDirectory $backendDirectory `
-    -WindowStyle Hidden `
-    -PassThru
+$frontendLog = Join-Path $logDirectory 'frontend.log'
+$frontendErrorLog = Join-Path $logDirectory 'frontend.error.log'
+$frontendArguments = "--prefix `"$frontendDirectory`" run dev -- --host 127.0.0.1 --port $frontendPort --strictPort"
+$restartRequestFile = Join-Path $runtimeDirectory 'restart-request'
+# 本地回环地址永不走代理：即使终端继承了梯子的 HTTP_PROXY，也不影响本机 Sub2API 读写。
+$prevBackendNoProxy = $env:NO_PROXY
+$curBackendNoProxy = if ($env:NO_PROXY) { $env:NO_PROXY } elseif ($env:no_proxy) { $env:no_proxy } else { '' }
+foreach ($hostName in @('127.0.0.1','localhost','::1')) {
+    if ($curBackendNoProxy -notmatch "(^|,)\s*$([regex]::Escape($hostName))\s*(,|$)") {
+        $curBackendNoProxy = if ($curBackendNoProxy) { "$curBackendNoProxy,$hostName" } else { $hostName }
+    }
+}
+$backendProcess = $null
 $frontendProcess = $null
+$restartCycle = 0
 
 try {
-    Set-Content -LiteralPath $backendPidFile -Value $backendProcess.Id -NoNewline
-    Wait-LdxpBackend $backendPort $backendProcess
-    $env:LDXP_API_TARGET = "http://127.0.0.1:$backendPort"
-    $frontendLog = Join-Path $logDirectory 'frontend.log'
-    $frontendErrorLog = Join-Path $logDirectory 'frontend.error.log'
-    $frontendArguments = "--prefix `"$frontendDirectory`" run dev -- --host 127.0.0.1 --port $frontendPort --strictPort"
-    $frontendProcess = Start-Process $npmExecutable `
-        -ArgumentList $frontendArguments `
-        -WorkingDirectory $frontendDirectory `
-        -WindowStyle Hidden `
-        -RedirectStandardOutput $frontendLog `
-        -RedirectStandardError $frontendErrorLog `
-        -PassThru
-    Wait-LdxpFrontend $frontendPort $frontendProcess
-    Open-LdxpBrowser "http://127.0.0.1:$frontendPort/"
-    Write-Host ''
-    Write-Host '========================================' -ForegroundColor DarkGray
-    Write-Host 'LDXP services started' -ForegroundColor Green
-    Write-Host "Frontend:      http://127.0.0.1:$frontendPort" -ForegroundColor Cyan
-    Write-Host "Backend API:   http://127.0.0.1:$backendPort" -ForegroundColor Cyan
-    Write-Host "Health check:  http://127.0.0.1:$backendPort/api/health" -ForegroundColor Cyan
-    Write-Host "Account list:  http://127.0.0.1:$backendPort/api/sub2api/accounts" -ForegroundColor Cyan
-    Write-Host "Ports:         frontend=$frontendPort  backend=$backendPort" -ForegroundColor Yellow
-    if ($NoBrowser -or $env:LDXP_OPEN_BROWSER -eq '0') {
-        Write-Host 'Browser:       disabled' -ForegroundColor DarkGray
+    while ($true) {
+        $restartCycle++
+        Write-Host "Starting backend at http://127.0.0.1:$backendPort"
+        $env:NO_PROXY = $curBackendNoProxy
+        $env:no_proxy = $curBackendNoProxy
+        $backendProcess = Start-Process $pythonExecutable `
+            -ArgumentList ('"{0}"' -f $backendScript) `
+            -WorkingDirectory $backendDirectory `
+            -WindowStyle Hidden `
+            -PassThru
+        $env:NO_PROXY = $prevBackendNoProxy
+        Set-Content -LiteralPath $backendPidFile -Value $backendProcess.Id -NoNewline
+        Wait-LdxpBackend $backendPort $backendProcess
+        $env:TIDEMARK_API_TARGET = "http://127.0.0.1:$backendPort"
+        $frontendProcess = Start-Process $npmExecutable `
+            -ArgumentList $frontendArguments `
+            -WorkingDirectory $frontendDirectory `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $frontendLog `
+            -RedirectStandardError $frontendErrorLog `
+            -PassThru
+        Wait-LdxpFrontend $frontendPort $frontendProcess
+        if ($restartCycle -eq 1) {
+            Open-LdxpBrowser "http://127.0.0.1:$frontendPort/"
+            Write-Host ''
+            Write-Host '========================================' -ForegroundColor DarkGray
+            Write-Host 'TIDEMARK services started' -ForegroundColor Green
+            Write-Host "Frontend:      http://127.0.0.1:$frontendPort" -ForegroundColor Cyan
+            Write-Host "Backend API:   http://127.0.0.1:$backendPort" -ForegroundColor Cyan
+            Write-Host "Health check:  http://127.0.0.1:$backendPort/api/health" -ForegroundColor Cyan
+            Write-Host "Account list:  http://127.0.0.1:$backendPort/api/sub2api/accounts" -ForegroundColor Cyan
+            if ($loginEngineProcess) {
+                Write-Host "Login engine:  http://127.0.0.1:$loginEnginePort" -ForegroundColor Cyan
+            }
+            Write-Host "Ports:         frontend=$frontendPort  backend=$backendPort  login-engine=$loginEnginePort" -ForegroundColor Yellow
+            if ($NoBrowser -or $env:TIDEMARK_OPEN_BROWSER -eq '0') {
+                Write-Host 'Browser:       disabled' -ForegroundColor DarkGray
+            }
+            Write-Host 'Press Ctrl+C to stop all services.' -ForegroundColor DarkGray
+            Write-Host '========================================' -ForegroundColor DarkGray
+        } else {
+            Write-Host 'TIDEMARK services restarted' -ForegroundColor Green
+            Write-Host "Frontend:      http://127.0.0.1:$frontendPort" -ForegroundColor Cyan
+            Write-Host "Backend API:   http://127.0.0.1:$backendPort" -ForegroundColor Cyan
+        }
+
+        # 仅在收到 /api/version/restart 的重启标记时自动拉起；异常退出不做无限重启。
+        while (-not $frontendProcess.HasExited -and -not $backendProcess.HasExited -and -not (Test-Path -LiteralPath $restartRequestFile)) {
+            Start-Sleep -Milliseconds 400
+        }
+        $restartRequested = Test-Path -LiteralPath $restartRequestFile
+        if ($restartRequested -and $backendProcess -and -not $backendProcess.HasExited) {
+            # 后端提交重启请求后会自行退出，先等它释放监听端口。
+            $backendProcess.WaitForExit(5000) | Out-Null
+        }
+        Remove-Item -LiteralPath $restartRequestFile -Force -ErrorAction SilentlyContinue
+        if ($frontendProcess -and -not $frontendProcess.HasExited) {
+            Stop-Process -Id $frontendProcess.Id -Force -ErrorAction SilentlyContinue
+        }
+        if ($backendProcess -and -not $backendProcess.HasExited) {
+            Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue
+        }
+        $frontendProcess = $null
+        $backendProcess = $null
+        if (-not $restartRequested) {
+            throw '服务进程已退出（并非重启请求），已停止全部服务。'
+        }
+        # npm 启动的 Vite 子进程不会随 npm 退出，按监听端口清理残留后再重拉。
+        foreach ($port in @($backendPort, $frontendPort)) {
+            $owners = @(Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique)
+            foreach ($owner in $owners) {
+                if ($owner -and $owner -ne $PID) {
+                    Stop-Process -Id $owner -Force -ErrorAction SilentlyContinue
+                }
+            }
+        }
+        $portDeadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $portDeadline) {
+            $listeners = @(Get-NetTCPConnection -LocalPort $backendPort, $frontendPort -State Listen -ErrorAction SilentlyContinue)
+            if (-not $listeners) { break }
+            Start-Sleep -Milliseconds 300
+        }
     }
-    Write-Host 'Press Ctrl+C to stop both services.' -ForegroundColor DarkGray
-    Write-Host '========================================' -ForegroundColor DarkGray
-    $frontendProcess.WaitForExit()
 }
 finally {
     if ($frontendProcess -and -not $frontendProcess.HasExited) {
         Stop-Process -Id $frontendProcess.Id -Force -ErrorAction SilentlyContinue
     }
-    if (-not $backendProcess.HasExited) {
-        Stop-Process -Id $backendProcess.Id
+    if ($backendProcess -and -not $backendProcess.HasExited) {
+        Stop-Process -Id $backendProcess.Id -Force -ErrorAction SilentlyContinue
+    }
+    if ($loginEngineProcess -and -not $loginEngineProcess.HasExited) {
+        Stop-Process -Id $loginEngineProcess.Id -Force -ErrorAction SilentlyContinue
     }
     Remove-Item -LiteralPath $backendPidFile -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $loginEnginePidFile -Force -ErrorAction SilentlyContinue
 }

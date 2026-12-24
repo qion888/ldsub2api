@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="300" viewBox="0 0 1000 300" pointer-events="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="contour-wash" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f8fcff"/>
+      <stop offset="48%" stop-color="#eff6fb"/>
+      <stop offset="100%" stop-color="#e2edf5"/>
+    </linearGradient>
+    <clipPath id="contour-window">
+      <polygon points="0,42 280,0 1000,0 1000,300 0,300"/>
+    </clipPath>
+  </defs>
+  <rect width="1000" height="300" fill="url(#contour-wash)"/>
+  <g pointer-events="none" clip-path="url(#contour-window)">
+    <polygon points="0,250 124,205 270,210 390,162 552,168 682,119 842,125 1020,78 1020,320 0,320" fill="#d8e8f2" opacity=".22"/>
+    <path d="M-50 234L88 184L244 190L362 145L520 150L648 102L810 108L1040 48" fill="none" stroke="#5b7e9a" stroke-width="1.4" opacity=".22" stroke-linejoin="miter"/>
+    <path d="M-50 253L88 203L244 209L362 164L520 169L648 121L810 127L1040 67" fill="none" stroke="#5b7e9a" stroke-width="1.1" opacity=".16" stroke-linejoin="miter"/>
+    <path d="M-50 272L88 222L244 228L362 183L520 188L648 140L810 146L1040 86" fill="none" stroke="#5b7e9a" stroke-width="1.1" opacity=".13" stroke-linejoin="miter"/>
+    <path d="M-50 291L88 241L244 247L362 202L520 207L648 159L810 165L1040 105" fill="none" stroke="#5b7e9a" stroke-width="1" opacity=".1" stroke-linejoin="miter"/>
+    <path d="M58 300L188 0M260 300L390 0M462 300L592 0M664 300L794 0M866 300L996 0" fill="none" stroke="#7395ae" stroke-width="1" opacity=".09"/>
+    <path d="M700 42L846 0L1000 0L1000 72L876 111L760 104Z" fill="#ffffff" opacity=".34"/>
+    <path d="M713 122L721 113M722 122L730 113M731 122L739 113" fill="none" stroke="#547792" stroke-width="1.8" opacity=".38"/>
+    <path d="M740 116H780L816 80H874" fill="none" stroke="#547792" stroke-width="1" opacity=".27"/>
+    <rect x="872" y="78" width="4" height="4" fill="#547792" opacity=".42"/>
+  </g>
+</svg>

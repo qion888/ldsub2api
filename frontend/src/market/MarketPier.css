@@ -1,0 +1,52 @@
+/* MP-01 · 2026-12-22 · 潮标 / 店铺行情页头。尺寸与落位由外层空位决定。 */
+.market-pier {
+  --pier-enamel: var(--accent, var(--ui-accent, #f44d1b));
+  --pier-chart: #32699d;
+  --pier-map: #5486b1;
+  --pier-mist: #9fc9ec;
+  --pier-shadow: #16365e;
+  --pier-ice: #f3faff;
+  --pier-glaze: #fff;
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  user-select: none;
+}
+
+:root[data-theme=dark] .market-pier {
+  --pier-chart: #91c8f9;
+  --pier-map: #8ec5f4;
+  --pier-mist: #396e9b;
+  --pier-shadow: #01091a;
+  --pier-ice: #c8ddf3;
+  --pier-glaze: #e9f5ff;
+}
+
+:root[data-decoration=quiet] .market-pier { visibility: hidden; }
+.market-pier .pier-tag { transform-origin: 33px 55px; }
+.market-pier .pier-glow { opacity: .44; }
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion=off], [data-pointer-motion=off], [data-icon-motion=off], [data-transition=off]) .market-pier {
+    --pier-response: 300ms cubic-bezier(.2,.75,.3,1);
+  }
+  :root:not([data-motion=off], [data-pointer-motion=off], [data-icon-motion=off], [data-transition=off]) .wh-station:hover .market-pier {
+    --pier-swing: 7deg;
+    --pier-light: 1;
+    translate:calc(var(--px) * 3px) calc(var(--py) * 2px);
+  }
+  .market-pier { transition:translate var(--pier-response,0s); }
+  .market-pier .pier-tag {
+    transition: transform var(--pier-response, 0s);
+    transform: rotate(var(--pier-swing, 0deg));
+  }
+  .market-pier .pier-glow {
+    transition: opacity var(--pier-response, 0s);
+    opacity: var(--pier-light, .44);
+  }
+}

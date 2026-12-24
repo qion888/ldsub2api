@@ -13,6 +13,14 @@ import {
   roleLabel,
 } from './authModel.js';
 
+test('store prices follow the price journal access boundary', () => {
+  for (const mode of Object.values(AUTH_MODES)) {
+    for (const user of [null, {role:'user'}, {role:'admin'}]) {
+      assert.equal(canAccessView('shopPrices', user, mode), canAccessView('history', user, mode));
+    }
+  }
+});
+
 test('normalizes administrator and ordinary users', () => {
   const admin = normalizeUser({id: 7, username: 'root', role: 'admin'});
   const user = normalizeUser({user_id: 8, name: 'reader', is_admin: false});

@@ -1,0 +1,322 @@
+/* 2026-12-20 · Monitor studio. Container breakpoints account for the fixed rail. */
+.atlas-monitor-page.ms-studio {
+  --ms-ink:#14263c; --ms-soft:#53677b; --ms-edge:#17365526; --ms-edge2:#17365515;
+  --ms-tint:color-mix(in srgb,var(--ui-accent) 6%,var(--ui-surface)); --ms-mark:color-mix(in srgb,var(--ui-accent) 77%,#1a2b40);
+  --ms-positive:#0c8065; --ms-focus:var(--ui-accent); --ms-pane:color-mix(in srgb,var(--ui-surface) 86%,transparent);
+  container: monitor / inline-size; min-width:0; color:var(--ms-ink);
+}
+:root[data-theme=dark] .atlas-monitor-page.ms-studio {
+  --ms-ink:#edf4fb; --ms-soft:#aab9c9; --ms-edge:#a0bfd939; --ms-edge2:#a0bfd920; --ms-positive:#63d4bb;
+  --ms-mark:color-mix(in srgb,var(--ui-accent) 58%,white); --ms-pane:#17202be6;
+}
+.ms-studio.atlas :is(.shop-overview,.watch-composer,.monitor-panel,.purchase-panel) { position:relative;min-width:0; background:var(--ms-pane); border:1px solid var(--ms-edge); box-shadow:none; clip-path:none; border-radius:0; scroll-margin-top:18px; }
+.ms-studio.atlas :is(.shop-overview,.watch-composer,.monitor-panel,.purchase-panel)::before { content:'';position:absolute;left:-1px;top:-1px;width:26px;height:2px;background:var(--ui-accent);transition:width .4s var(--ease); }
+.ms-studio.atlas :is(.shop-overview,.watch-composer,.monitor-panel,.purchase-panel):focus-within::before { width:66px; }
+.ms-studio.atlas :is(.shop-overview,.watch-composer,.monitor-panel,.purchase-panel)::after { content:''; position:absolute;right:-1px;top:-1px;width:10px;height:10px;border:solid var(--ms-mark);border-width:1px 1px 0 0;pointer-events:none; }
+.ms-studio.atlas :is(h2,h3,.shop-main strong,.product-copy strong,.price-cell strong,.shop-stat strong,.purchase-summary strong) {color:var(--ms-ink);}
+.ms-studio.atlas .watch-composer { grid-template-columns:188px minmax(0,1fr); overflow:visible; }
+.ms-studio.atlas .composer-title {padding:13px 17px;min-height:0;gap:10px;background:linear-gradient(115deg,var(--ms-tint),transparent);}
+.ms-studio .ms-compose-id {display:flex;align-items:center;gap:7px;}
+.ms-studio .ms-compose-id h2 {font-size:16px;}
+.ms-studio .ms-compose-id>svg {color:var(--ms-mark);}
+.ms-studio .atlas-catalog-switch {width:100%;margin:0;--ink:var(--ms-ink);--muted:var(--ms-soft);--line:var(--ms-edge);--solid:var(--ui-surface);}
+.ms-studio.atlas .atlas-catalog-switch>button {font-size:11px;min-width:0;min-height:29px;white-space:nowrap;padding:0 5px;}
+.ms-studio.atlas .atlas-catalog-switch>button[aria-pressed=true] {color:white;}
+.ms-studio.atlas .atlas-catalog-switch>i {background:#1b3048;}
+.ms-studio.atlas .composer-fields {min-width:0;display:grid;grid-template-columns:minmax(180px,3fr) minmax(94px,1fr) minmax(105px,1fr) auto;gap:10px;align-items:end;padding:13px 16px;background:none;}
+.ms-studio.atlas .composer-fields.shop-mode {grid-template-columns:minmax(165px,2fr) minmax(64px,.64fr) minmax(119px,1fr) minmax(92px,.76fr) minmax(97px,.8fr) auto;}
+.ms-studio .composer-fields :is(.shop-category-control,.url-field>div) {min-width:0;width:100%;}
+.ms-studio .composer-fields label>span,.ms-studio.atlas .purchase-panel label>span {display:block;font-size:11px;font-weight:600;color:var(--ms-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ms-studio.atlas :is(.composer-fields,.monitor-filter-bar,.purchase-panel) :is(input:not([type=checkbox]),select) {min-width:0;width:100%;height:36px;border-radius:0;font-size:12px;border-color:var(--ms-edge);background-color:var(--ui-control);color:var(--ms-ink);transition:border-color .2s,background-color .2s,box-shadow .2s;}
+.ms-studio.atlas :is(input:not([type=checkbox]),select):enabled:hover {border-color:var(--ms-mark);}
+.ms-studio.atlas :is(input:not([type=checkbox]),select):focus {outline:0;background-color:var(--ui-surface);border-color:var(--ms-focus);box-shadow:0 0 0 3px var(--ui-accent-soft);}
+.ms-studio.atlas .button {border-radius:0;font-size:11px;font-weight:600;min-height:32px;transition:transform .24s var(--ease),border-color .2s,background-color .25s;}
+.ms-studio .composer-fields>.button.primary {height:36px;padding-inline:12px;font-size:12px;background:#192e47;border:0;color:#fff;}
+.ms-studio .composer-fields>.button.primary:enabled:hover {background:var(--ms-mark);}
+.ms-studio.atlas :is(.button,.icon-button):enabled:hover {transform:translateY(-1px);}
+.ms-studio.atlas :is(.button,.icon-button):enabled:active {transform:translateY(1px);}
+.ms-studio.atlas button:focus-visible {outline:2px solid var(--ms-focus);outline-offset:2px;}
+.ms-studio .ms-block-title {display:flex;gap:10px;align-items:center;min-width:0;}
+.ms-studio .ms-block-title .atlas-glyph {color:var(--ms-mark);}
+.ms-studio .ms-block-title strong,.ms-studio .cart-count {background:var(--ms-tint);color:var(--ms-mark);border:1px solid var(--ms-edge);font:600 11px/1.5 var(--mono);padding:2px 7px;border-radius:0;width:auto;height:auto;}
+.ms-studio .ms-block-title small {font:600 10px var(--mono);letter-spacing:.13em;color:var(--ms-soft);}
+.ms-studio .ms-block-title h2 {white-space:nowrap;text-overflow:ellipsis;overflow:hidden;}
+.ms-studio.atlas .shop-overview {padding:16px 19px 6px;}
+.ms-studio.atlas .section-heading {min-height:28px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;}
+.ms-studio.atlas .section-heading .clear-filter {margin-left:auto;padding:5px 9px;color:var(--ms-mark);font-size:11px;}
+.ms-studio.atlas .monitor-filter-bar {display:grid;grid-template-columns:minmax(140px,1fr) minmax(195px,23%) auto auto;gap:9px;margin:12px 0 10px;padding:0;border:0;background:transparent;}
+.ms-studio.atlas .monitor-result-count {font:600 11px var(--mono);color:var(--ms-soft);white-space:nowrap;}
+.ms-studio.atlas .shop-batch-toolbar {margin:0;padding:8px 10px;border:0;background:color-mix(in srgb,var(--ms-edge2) 55%,transparent);gap:8px;}
+.ms-studio.atlas :is(.shop-select-all,.shop-batch-actions>span,.shop-sync-policy,.table-head,.monitor-interval-control>span) {color:var(--ms-soft);font-size:11px;}
+.ms-studio .shop-batch-toolbar .shop-batch-actions {gap:7px;flex-wrap:wrap;}
+.ms-studio.atlas .shop-list {margin-top:5px;}
+.ms-studio.atlas .shop-row {padding:10px;min-height:70px;grid-template-columns:22px minmax(155px,1fr) 56px 56px 106px 102px 110px 34px 92px;gap:10px;border-bottom-color:var(--ms-edge2);}
+.ms-studio.atlas .shop-overview.readonly-mode .shop-row {grid-template-columns:minmax(160px,2fr) 1fr 1fr 1fr 1fr;}
+.ms-studio.atlas .shop-row :is(.shop-stat,.shop-time) { display:block;min-width:0; }
+.ms-studio.atlas .shop-stat :is(span,small), .ms-studio.atlas :is(.shop-time,.shop-main,.monitor-cell,.state-cell,.product-copy) small {color:var(--ms-soft);font-size:10px;}
+.ms-studio.atlas .shop-stat strong {font:700 17px/1.2 var(--mono);white-space:normal;overflow-wrap:anywhere;}
+.ms-studio.atlas .shop-main strong,.ms-studio.atlas .product-cell strong {font-size:13px;}
+.ms-studio .shop-main .shop-icon {background:var(--ui-surface-muted);color:var(--ms-soft);border:1px solid var(--ms-edge);border-radius:0;clip-path:var(--clip);transition:color .24s,background .24s;}
+.ms-studio .shop-main:is(:hover,[aria-pressed=true]) .shop-icon {color:var(--ms-mark);background:var(--ms-tint);}
+.ms-studio .shop-row .shop-stat .positive {color:var(--ms-positive);}
+.ms-studio.atlas .pill {border-radius:0;font-size:11px;}
+.ms-studio.atlas .switch.on {background:var(--ms-positive);}
+.ms-studio.atlas .content-layout {display:grid;grid-template-columns:minmax(0,1fr) minmax(286px,26%);gap:16px;align-items:start;}
+.ms-studio.atlas .monitor-panel {padding:16px 19px 12px;container: board / inline-size;}
+.ms-studio.atlas .table-head,.ms-studio.atlas .product-row {grid-template-columns:22px minmax(125px,1fr) 76px 90px 133px 148px;gap:8px;padding-inline:8px;}
+.ms-studio.atlas .table-head {margin-top:0;height:44px;padding-block:0;}
+.ms-studio.atlas .product-row {min-height:77px;}
+.ms-studio.atlas button.product-cell {background:none;border:none;text-align:left;padding:0;width:100%;color:inherit;}
+.ms-studio .product-cell .product-copy span {color:var(--ms-soft);font-size:10px;}
+.ms-studio .price-cell strong {font:700 13px var(--mono);}
+.ms-studio.atlas :is(.shop-row,.product-row) {transition:background-color .2s,box-shadow .25s;border-radius:0;}
+.ms-studio.atlas .shop-row:is(:hover,:focus-within,.checked,.selected) {background:var(--ms-tint);box-shadow:inset 2px 0 var(--ms-mark);}
+.ms-studio.atlas .purchase-panel {position:sticky;top:14px;padding:17px;}
+.ms-studio.atlas .purchase-head h2 {font-size:17px;}
+.ms-studio.atlas .purchase-head {padding-bottom:12px;}
+.ms-studio.atlas .purchase-head>div>span {color:var(--ms-soft);font-size:10px;letter-spacing:.13em;}
+.ms-studio .purchase-summary {position:relative; border:0; border-top:1px dashed var(--ms-edge);padding-top:12px;}
+.ms-studio .purchase-summary strong {font-size:17px;}
+.ms-studio .purchase-summary span,.ms-studio.atlas .local-note {font-size:11px;line-height:1.6;}
+.ms-studio .purchase-panel .checkout {height:auto;min-height:40px;padding:9px 12px;font-size:12px;background:#192e47;color:white;clip-path:var(--clip);}
+.ms-studio .purchase-panel .checkout:enabled:hover {background:var(--ms-mark);}
+@container monitor (max-width:1080px) {
+  .ms-studio.atlas .watch-composer {grid-template-columns:minmax(0,1fr);}
+  .ms-studio.atlas .composer-title {display:flex;align-items:center;flex-direction:row;justify-content:space-between;flex-wrap:wrap;border:0;padding:10px 15px 1px;background:transparent;}
+  .ms-studio.atlas .atlas-catalog-switch {width:158px;}
+  .ms-studio.atlas .composer-fields {padding-top:9px;}
+  .ms-studio.atlas .content-layout {grid-template-columns:minmax(0,1fr);}
+  .ms-studio.atlas .purchase-panel {position:relative;top:auto;}
+  .ms-studio.atlas .purchase-form {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 17px;}
+  .ms-studio.atlas .purchase-form .form-heading {grid-column:1/-1;}
+  .ms-studio.atlas .shop-row {grid-template-columns:22px minmax(132px,1fr) 46px 46px 82px 90px 100px 32px 66px;gap:6px;}
+}
+@container monitor (max-width:842px) {
+  .ms-studio.atlas .composer-fields,.ms-studio.atlas .composer-fields.shop-mode {grid-template-columns:repeat(3,minmax(0,1fr));}
+  .ms-studio.atlas .composer-fields .url-field {grid-column:span 2;}
+  .ms-studio.atlas .composer-fields.shop-mode .shop-category-field {grid-column:span 2;}
+  .ms-studio.atlas .shop-row,.ms-studio.atlas .shop-overview.readonly-mode .shop-row {grid-template-columns:22px minmax(0,1fr) 107px auto;align-items:center;gap:7px;}
+  .ms-studio.atlas .shop-row .shop-select-cell {grid-area:1/1;}
+  .ms-studio.atlas .shop-row .shop-main {grid-column:2/4;grid-row:1;}
+  .ms-studio.atlas .shop-row>.shop-time {grid-column:4;grid-row:1;}
+  .ms-studio.atlas .shop-row .shop-stat {display:none;}
+  .ms-studio.atlas .shop-row .monitor-interval-control {grid-column:2;grid-row:2;width:min(134px,100%);}
+  .ms-studio.atlas .shop-row .monitor-interval-control>span {display:none;}
+  .ms-studio.atlas .shop-row>.switch {position:static;grid-area:2/3;}
+  .ms-studio.atlas .shop-row>.row-actions {grid-column:4;grid-row:2;}
+  .ms-studio.atlas .shop-overview.readonly-mode .shop-row>.shop-main {grid-column:1/4;}
+  .ms-studio.atlas .shop-batch-toolbar {flex-direction:column;align-items:start;}
+  .ms-studio.atlas .shop-batch-toolbar .shop-batch-actions {justify-content:start;}
+}
+@container board (max-width:716px) {
+  .ms-studio.atlas .table-head {display:flex;gap:8px;padding-inline:4px;}
+  .ms-studio.atlas .table-head>span:not(.atlas-tick):not(:nth-child(2)) {display:none;}
+  .ms-studio.atlas .product-row {grid-template-columns:24px minmax(0,1fr) auto;gap:8px;padding:11px 4px;}
+  .ms-studio.atlas .product-row>.checkbox-cell {position:static;grid-area:1/1;}
+  .ms-studio.atlas .product-row>.product-cell {grid-column:2/-1;grid-row:1;}
+  .ms-studio.atlas .product-row>.price-cell {grid-area:2/2;padding:0;}
+  .ms-studio.atlas .product-row>.state-cell {grid-area:2/3;padding:0;}
+  .ms-studio.atlas .product-row>.monitor-cell {position:static;grid-column:2/-1;grid-row:3;padding:0;grid-template-columns:40px minmax(102px,139px) auto;align-items:center;}
+  .ms-studio.atlas .product-row>.monitor-cell>small {grid-area:1/3;}
+  .ms-studio.atlas .product-row>.row-actions {grid-column:2/-1;grid-row:4;justify-self:start;}
+}
+@container monitor (max-width:570px) {
+  .ms-studio.atlas :is(.monitor-panel,.shop-overview,.purchase-panel) {padding:12px;}
+  .ms-studio.atlas .composer-fields,.ms-studio.atlas .composer-fields.shop-mode {grid-template-columns:repeat(2,minmax(0,1fr));padding:11px;}
+  .ms-studio.atlas .composer-fields:not(.shop-mode) .button {grid-column:1/-1;}
+  .ms-studio.atlas .composer-fields.shop-mode .shop-category-field {grid-column:auto;}
+  .ms-studio.atlas .purchase-form {grid-template-columns:1fr;}
+  .ms-studio.atlas .monitor-filter-bar {grid-template-columns:minmax(0,1fr) auto auto;}
+  .ms-studio.atlas .monitor-filter-bar .monitor-search {grid-column:1/-1;}
+  .ms-studio.atlas .shop-row,.ms-studio.atlas .shop-overview.readonly-mode .shop-row {padding:10px 1px;grid-template-columns:21px minmax(86px,1fr) 32px auto;gap:6px;}
+  .ms-studio.atlas .shop-row>.shop-time {display:block!important;text-align:right;}
+  .ms-studio .shop-main .shop-icon {display:none;}
+  .ms-studio .shop-row .shop-main {min-width:0;padding:1px;}
+  .ms-studio .shop-row .shop-time small {font-size:9px;}
+  .ms-studio .ms-block-title small {display:none;}
+  .ms-studio.atlas .shop-batch-actions {display:flex;flex-wrap:wrap;}
+  .ms-studio.atlas .shop-batch-toolbar :is(.button,span) {white-space:normal;}
+  .ms-studio.atlas .shop-batch-toolbar .shop-batch-actions {display:grid;grid-template-columns:1fr 1fr;}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ms-studio.atlas :is(.watch-composer,.shop-overview,.content-layout) { animation:ms-arrive .42s var(--ease) backwards; }
+  .ms-studio.atlas .shop-overview {animation-delay:.05s;} .ms-studio.atlas .content-layout {animation-delay:.1s;}
+}
+@media(prefers-reduced-motion:reduce) { .ms-studio.atlas *,.ms-studio.atlas *::before,.ms-studio.atlas *::after {transition:none!important;animation:none!important;} }
+@keyframes ms-arrive { from {opacity:0;translate:0 7px;} }
+/* Restore all fields and row commands hidden by the pre-studio phone rules. */
+.ms-studio.atlas .composer-fields>label:nth-child(2) {display:block;}
+.ms-studio.atlas .composer-fields>.button {grid-column:auto;}
+.ms-studio.atlas .shop-row>.row-actions {align-self:center;flex-direction:row;}
+.ms-studio.atlas [tabindex="-1"]:focus {outline:none;}
+.ms-studio.atlas [tabindex="-1"]:focus-visible {outline:1px solid var(--ms-focus);outline-offset:2px;}
+@container monitor (max-width:842px) {
+  .ms-studio.atlas .composer-fields.shop-mode .shop-category-field {grid-column:auto;}
+  .ms-studio.atlas .composer-fields.shop-mode>.button {grid-column:3;}
+}
+@container monitor (max-width:570px) {
+  .ms-studio.atlas .composer-fields.shop-mode>.button {grid-column:1 / -1;}
+  .ms-studio.atlas .shop-row>.row-actions {max-width:103px;}
+  .ms-studio.atlas .shop-row>.row-actions .icon-button {width:29px;}
+}
+/* Source / directory · keep the primary action, collapse infrequent actions, align the text rhythm. */
+.ms-sources{margin-bottom:16px;}
+.ms-studio.atlas :is(.watch-composer,.monitor-panel,.purchase-panel)::before{content:none;}
+.ms-studio.atlas :is(.composer-fields,.monitor-filter-bar,.purchase-panel) :is(input:not([type=checkbox]),select){font:500 14px var(--atlas-face);min-height:38px;}
+.ms-studio.atlas .composer-fields label>span,.ms-studio.atlas .purchase-panel label>span{font-size:13px;}
+.ms-studio.atlas .composer-fields.shop-mode{grid-template-columns:minmax(164px,2fr) minmax(68px,.66fr) minmax(117px,1fr) minmax(106px,.82fr) minmax(110px,.82fr) auto;}
+.ms-studio.atlas .composer-fields button.atlas-charge{padding-inline:12px;gap:6px;}
+.ms-studio.atlas .atlas-catalog-switch>button{font-size:12px;}
+.ms-studio .ms-block-title h2,.ms-studio.atlas .purchase-head h2{font-size:19px;}
+.ms-studio.atlas .table-head,.ms-studio.atlas .monitor-result-count,.ms-studio.atlas .product-row small,.ms-studio .product-cell .product-copy span,.ms-studio.atlas .local-note{font-size:12px;}
+.ms-studio.atlas .product-cell strong,.ms-studio.atlas .purchase-summary span,.ms-studio.atlas .purchase-panel .checkout{font-size:14px;}
+.ms-studio.atlas .price-cell strong{font:700 15px var(--atlas-face);font-variant-numeric:tabular-nums;}
+.ms-studio.atlas .monitor-row small,.ms-studio.atlas .state-cell .pill{font-size:12px;}
+.ms-studio.atlas .ms-source-bar .ms-split button.atlas-more{align-self:stretch;min-width:36px;padding:0 8px;height:auto;}
+.ms-studio.atlas .ms-source-bar .ms-split .atlas-charge{font-size:13px;}
+.ms-studio .purchase-panel .cart-empty{font-size:13px;}
+.ms-studio .purchase-panel .form-heading button{font-size:12px;}
+.ms-studio.atlas .purchase-panel .purchase-head .at-link{margin-left:auto;}
+.ms-studio.atlas .purchase-head .cart-count {font-size:13px;margin-left:10px;}
+.ms-studio .monitor-panel{overflow:visible;}
+.ms-skeleton{display:grid;gap:7px;grid-template-columns:34px 1fr;flex:1;width:100%;max-width:210px;}
+.ms-skeleton i,.ms-skeleton b{background:linear-gradient(110deg,var(--at-line2) 30%,var(--at-line) 50%,var(--at-line2) 70%) 0 0 / 300% 100%;}
+.ms-skeleton i{grid-row:span 2;aspect-ratio:1;}
+.ms-skeleton b:last-child{width:68%;}
+@media(prefers-reduced-motion:no-preference){.ms-skeleton>*{animation:ms-load 1.25s linear infinite;}}
+@keyframes ms-load{to{background-position:150% 0;}}
+@container board (min-width:717px){
+  .ms-studio.atlas .table-head,.ms-studio.atlas .product-row{grid-template-columns:24px minmax(0,1fr) 80px 84px 158px 142px;gap:10px;}
+  /* Same optical center for every primary datum. Metadata occupies the lower track
+     without lifting the price, status, toggle or period above the command strip. */
+  .ms-studio.atlas .product-row {min-height:84px; padding-block:6px;}
+  .ms-studio.atlas .product-row :is(.price-cell,.state-cell,.monitor-cell) {
+    display:grid; align-self:stretch; align-items:center; justify-items:start;
+    grid-template-rows:1fr auto 1fr; grid-template-columns:minmax(0,1fr); gap:2px 0;
+  }
+  .ms-studio.atlas .product-row .monitor-cell {grid-template-columns:40px minmax(0,1fr);column-gap:7px;}
+  .ms-studio .product-row :is(.price-cell strong,.state-cell .pill,.monitor-cell button,.monitor-cell small:only-child) {grid-row:2;}
+  .ms-studio .product-row :is(.price-cell .change-flag,.state-cell small,.monitor-cell small:not(:only-child)) {
+    grid-row:3; align-self:start; margin:0; line-height:1.35; max-width:100%; overflow-wrap:anywhere;
+  }
+  .ms-studio .product-row .state-cell .preorder-state {grid-row:1; align-self:end; color:var(--ms-mark); font-size:11px;}
+  .ms-studio .product-row .monitor-cell small:not(:only-child) {justify-self:center; font-size:11px;}
+  .ms-studio .product-row .monitor-cell small:only-child {grid-column:1/-1;}
+  .ms-studio .table-head > span:nth-child(5) {text-align:center;}
+}
+@container monitor (max-width:860px){
+  .ms-studio.atlas .composer-fields.shop-mode,.ms-studio.atlas .composer-fields{grid-template-columns:repeat(3,minmax(0,1fr));}
+  .ms-studio.atlas .composer-fields.shop-mode .url-field{grid-column:span 2;}
+  .ms-studio.atlas .composer-fields.shop-mode .shop-category-field{grid-column:auto;}
+  .ms-studio.atlas .composer-fields.shop-mode button.atlas-charge{grid-column:3;}
+}
+@container monitor (max-width:570px){
+ .ms-studio.atlas .composer-fields.shop-mode,.ms-studio.atlas .composer-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
+ .ms-studio.atlas .composer-fields button.atlas-charge,.ms-studio.atlas .composer-fields.shop-mode button.atlas-charge{grid-column:1/-1;justify-content:center;}
+ .ms-studio.atlas .monitor-filter-bar .at-suggest{grid-column:1/-1;}
+ .ms-studio.atlas .product-row>.monitor-cell{grid-template-columns:42px minmax(98px,1fr) auto;}
+}
+
+/* D11 · A locked shop-managed period reads like a time value, not an active field. */
+.ms-studio .shop-category-control .icon-button { flex:none; width:34px; height:38px; }
+.ms-studio .ms-period.atlas-choice { height:38px; gap:5px; padding:0 6px; font-size:13px; }
+.ms-studio .ms-period > span { text-align:center; letter-spacing:0; }
+.ms-studio .ms-period:disabled { background:transparent; border-color:transparent; opacity:1; }
+.ms-studio .ms-period:disabled .at-choice-arrow { display:none; }
+.ms-studio .monitor-cell .ms-period:disabled { padding-inline:5px; justify-content:center; gap:6px; color:var(--ms-soft); }
+.ms-studio .monitor-cell .ms-period:disabled > span { flex:0 1 auto; }
+.ms-studio .monitor-cell > small { line-height:1.3; }
+.ms-studio .monitor-cell .atlas-switch { justify-self:start; }
+.ms-studio .purchase-panel > label { display:block; min-width:0; margin-top:10px; }
+.ms-studio .purchase-form > label { min-width:0; }
+.checkout-modal .payment-channel button.atlas-choice { width:122px; height:34px; font-size:13px; }
+
+/* D12 · One 44px band, two states. Batch commands replace column names in place. */
+.ms-studio.atlas .table-head:has(.ms-batch) { background:var(--ms-tint); border-block-color:var(--ms-edge); }
+.ms-studio .ms-batch { grid-column:2/-1; display:flex; align-items:center; gap:6px; min-width:0; flex:1; }
+.ms-batch strong { font:650 13px/1.4 var(--atlas-face); color:var(--ms-mark); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.ms-batch button {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; gap:6px; height:32px;
+  border:1px solid var(--ms-edge); border-radius:0; background:var(--ui-surface); color:var(--ms-ink);
+  font:550 12px/1 var(--atlas-face); white-space:nowrap; padding:0 10px;
+}
+.ms-batch .ms-clear { border:0; background:none; color:var(--ms-soft); margin-right:auto; }
+.ms-batch .ms-danger { color:var(--ui-danger); }
+.ms-batch button:enabled:is(:hover,:focus-visible) { color:var(--ms-mark); border-color:currentColor; background:var(--ms-tint); }
+.ms-batch .ms-danger:enabled:is(:hover,:focus-visible) { color:var(--ui-danger); background:color-mix(in srgb,currentColor 9%,var(--ui-surface)); }
+.ms-studio.atlas .product-row { position:relative; background:transparent; box-shadow:none; }
+.ms-studio.atlas .product-row::before {
+  content:''; position:absolute; top:calc(50% - 13px); left:0; width:2px; height:26px;
+  transform:scaleY(0); background:var(--ms-mark); pointer-events:none;
+}
+.ms-studio.atlas .product-row.checked { background:linear-gradient(90deg,var(--ms-tint),transparent 65%); box-shadow:none; }
+.ms-studio.atlas .product-row.selected { background-color:var(--ms-tint); box-shadow:none; }
+.ms-studio.atlas .product-row.selected .product-image { border-color:var(--ms-mark); }
+.ms-studio.atlas .product-row:is(:hover,:focus-within) { background-color:color-mix(in srgb,var(--ui-accent) 4%,var(--ui-surface)); }
+.ms-studio.atlas .product-row:is(.checked,.selected,:hover,:focus-within)::before { transform:scaleY(1); }
+
+/* C004 / C005 · shared frame, same optical center for all command glyphs. */
+.ms-studio.atlas .ms-commands {
+  --cmd-size:32px; display:inline-flex; flex-flow:row nowrap; justify-self:end; align-self:center;
+  width:max-content; align-items:center; justify-content:center; gap:2px; padding:2px;
+  border:1px solid var(--ms-edge); background:var(--ui-control);
+}
+.ms-studio.atlas .ms-commands > button {
+  box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; flex:none;
+  width:var(--cmd-size); height:var(--cmd-size); min-width:0; min-height:0; padding:0;
+  border:none; border-radius:0; color:var(--ms-soft); background:transparent; line-height:1;
+}
+.ms-studio.atlas .ms-commands > button > svg { width:17px; height:17px; pointer-events:none; }
+.ms-studio.atlas .ms-commands > :is(.buy,.ms-verify):enabled { background:var(--ms-tint); color:var(--ms-mark); }
+.ms-studio.atlas .ms-commands > button:disabled { opacity:1; color:color-mix(in srgb,var(--ms-soft) 44%,transparent); --accent:currentColor; }
+.ms-studio.atlas .ms-commands > button:enabled:is(:hover,:focus-visible,[aria-expanded=true]) {
+  color:var(--at-inv); background:var(--at-ink); --accent:currentColor; transform:none; outline-offset:1px;
+}
+.ms-studio.atlas .ms-commands > .buy:enabled:is(:hover,:focus-visible) { background:var(--ms-mark); }
+.ms-studio.atlas .ms-commands > button:enabled:active { transform:none; scale:.93; }
+.ms-studio .ms-commands > button.tooltip-anchor::after { font:500 12px/1.4 var(--atlas-face); border-radius:2px; padding:6px 9px; }
+.ms-studio .ms-commands > .buy.tooltip-anchor::after { left:auto; right:-30px; transform:translateY(0); }
+.ms-studio .ms-source-columns span:last-child { text-align:center; padding:0; justify-self:end; width:72px; }
+@container monitor (max-width:970px) and (min-width:826px) {
+  .ms-studio.atlas .ms-source-ops:has(.ms-verify) { width:72px; flex-wrap:wrap; }
+  .ms-studio .ms-period.atlas-choice { font-size:12px; padding-inline:4px; gap:3px; }
+}
+@container board (min-width:717px) {
+  .ms-studio.atlas .table-head > span:last-child { text-align:center; }
+}
+@container board (max-width:716px) {
+  .ms-studio.atlas .product-row > .ms-commands { --cmd-size:38px; justify-self:start; }
+  .ms-studio.atlas .product-row::before { top:18px; }
+  .ms-studio.atlas .monitor-cell .atlas-switch { min-width:38px; }
+}
+@container board (max-width:500px) {
+  .ms-studio .ms-batch { gap:3px; }
+  .ms-batch button { width:32px; padding:0; }
+  .ms-batch button span { display:none; }
+  .ms-batch button:enabled:is(:hover,:focus-visible) { position:relative; }
+  .ms-batch button:enabled:is(:hover,:focus-visible)::after {
+    content:attr(aria-label); position:absolute; z-index:2; right:0; bottom:calc(100% + 6px);
+    color:var(--at-inv); background:var(--at-ink); padding:6px 8px;
+  }
+}
+@container board (max-width:290px) {
+  .ms-studio.atlas .product-row > .monitor-cell { gap:3px; grid-template-columns:38px minmax(0,1fr) auto; }
+  .ms-studio.atlas .product-row .ms-period { gap:3px; padding:0 4px; font-size:12px; }
+  .ms-studio.atlas .product-row .ms-period > svg:first-child { display:none; }
+  .ms-studio .ms-batch strong { font-size:12px; }
+  .ms-studio .ms-batch button { width:28px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .ms-studio .ms-batch { animation:ms-band-in .2s var(--at-ease); }
+  .ms-studio .ms-commands > button,.ms-batch button { transition:background-color .18s,color .16s,scale .16s; }
+  .ms-studio .product-row::before { transition:transform .24s var(--at-ease); }
+  .ms-studio .ms-commands { transition:border-color .16s; }
+  .ms-studio .ms-commands:is(:hover,:focus-within) { border-color:color-mix(in srgb,var(--ms-mark) 48%,var(--ms-edge)); }
+}
+@keyframes ms-band-in { from { opacity:0; translate:0 3px; } }
+
+/* D13 · A single explicit checkout target, separate from the cart's total. */
+.ms-studio .purchase-panel button.atlas-charge.checkout { width:100%; }
+.ms-studio .receipt-target { margin-top:12px; font:550 13px/1.5 var(--atlas-face); color:var(--ms-soft); }
+.ms-studio .receipt-target > span { display:flex; align-items:center; justify-content:space-between; margin-bottom:5px; }
+.receipt-target > small { display:block; margin-top:5px; line-height:1.45; overflow-wrap:anywhere; }

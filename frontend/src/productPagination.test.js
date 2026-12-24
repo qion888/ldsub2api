@@ -9,7 +9,9 @@ import {
 } from './productPagination.js';
 
 test('calculates product pages and clamps invalid pages', () => {
-  assert.deepEqual(PRODUCT_PAGE_SIZE_OPTIONS, [24, 48, 96]);
+  assert.deepEqual(PRODUCT_PAGE_SIZE_OPTIONS, [10, 20, 50, 100]);
+  assert.equal(productPageCount(101), 11);
+  assert.deepEqual(paginateProducts(Array.from({length: 11}, (_, i) => i), 2), [10]);
   assert.equal(productPageCount(0, 24), 1);
   assert.equal(productPageCount(49, 24), 3);
   assert.equal(clampProductPage(9, 49, 24), 3);

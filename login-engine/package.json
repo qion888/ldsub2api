@@ -1,0 +1,15 @@
+{
+  "name": "chatgpt-2fa-session-manager",
+  "version": "1.1.0",
+  "private": true,
+  "description": "本地 ChatGPT 账号 2FA 轮换 / 退出其他会话 / 会员信息 / Codex 回传 / sub2api 授权导出",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File test/window-safety.ps1"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.0",
+    "undici": "^6.26.0"
+  }
+}

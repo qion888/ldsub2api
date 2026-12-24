@@ -62,7 +62,7 @@ class OrderQueryService:
         self.max_ocr_attempts = max(1, min(5, int(max_ocr_attempts)))
         self._slots = threading.BoundedSemaphore(max(1, int(max_concurrent)))
         try:
-            configured_wait = float(os.environ.get("LDXP_ORDER_SLOT_WAIT", slot_wait_seconds))
+            configured_wait = float(os.environ.get("TIDEMARK_ORDER_SLOT_WAIT", slot_wait_seconds))
         except (TypeError, ValueError):
             configured_wait = slot_wait_seconds
         self._slot_wait_seconds = max(0.0, min(configured_wait, 30.0))

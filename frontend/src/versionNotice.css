@@ -1,0 +1,81 @@
+/* D14 · 2026-12-23 · Only the version signal owns this part of the brand row. */
+.ps-release-slot .brand-version.ps-release-toggle[data-version-notice] {
+  --vn-tone: var(--accent, var(--ui-accent));
+  --vn-paper: var(--rail-bg, var(--ui-surface));
+  --vn-ink: color-mix(in srgb, var(--vn-tone) 44%, var(--ink, var(--ui-text)));
+  max-width: 162px;
+  gap: 5px;
+  padding-inline: 7px 4px;
+  color: var(--vn-ink);
+  background: color-mix(in srgb, var(--vn-tone) 9%, var(--vn-paper));
+  border: 1px solid color-mix(in srgb, var(--vn-tone) 62%, var(--vn-paper));
+  border-radius: 5px;
+}
+.ps-release-slot .brand-version.ps-release-toggle[data-version-notice="restart"] {
+  --vn-tone: var(--ui-warning);
+}
+.ps-release-slot .brand-version.ps-release-toggle[data-version-notice]:is(:hover, :focus-visible, [aria-expanded=true]) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--vn-tone) 17%, var(--vn-paper));
+  border-color: var(--vn-ink);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vn-tone) 18%, transparent);
+}
+.ps-release-slot .brand-version.ps-release-toggle[data-version-notice]:focus-visible {
+  outline: 2px solid var(--vn-ink);
+  outline-offset: 2px;
+}
+.ps-release-slot .brand-version[data-version-notice]::after { content: none; }
+.ps-release-slot .brand-version[data-version-notice] .ps-update-dot {
+  position: static;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: var(--vn-tone);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--vn-tone) 17%, transparent);
+}
+.ps-release-slot .brand-version[data-version-notice] .vn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background: var(--vn-ink);
+  color: var(--vn-paper);
+  font: 750 10px/13px var(--mono, monospace);
+  white-space: nowrap;
+}
+
+/* Release, install and rollback share a row when they fit. Wrap controls, never labels. */
+.ps-release-slot .ps-release .ps-actions { align-items: stretch; flex-wrap: wrap; }
+.ps-release-slot .ps-release .ps-actions > :is(button, a) {
+  flex: 1 1 96px;
+  min-width: max-content;
+  min-height: 40px;
+  padding: 6px 8px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+.ps-release-slot .ps-release .ps-actions :is(.face, .ps-action) { gap: 6px; white-space: nowrap; }
+.ps-release-slot .ps-release .ps-actions svg { flex: none; }
+
+/* Keep the version readable in the 76px rail and the existing 34–40px touch slot. */
+@media (min-width: 901px) {
+  .watch-rail[data-collapsed=true] .ps-release-slot .brand-version[data-version-notice] {
+    width: 60px; flex-direction: column; gap: 3px; padding: 4px 2px 3px;
+  }
+  .watch-rail[data-collapsed=true] .brand-version[data-version-notice] > span:first-of-type { max-width: 43px; }
+  .watch-rail[data-collapsed=true] .brand-version[data-version-notice] > svg:last-child { display: none; }
+  .watch-rail[data-collapsed=true] .brand-version[data-version-notice] .ps-update-dot { position: absolute; top: 4px; right: 3px; width: 4px; height: 4px; }
+  .watch-rail[data-collapsed=true] .brand-version[data-version-notice] .vn-badge { padding: 0 2px; gap: 2px; font-size: 9px; }
+}
+@media (max-width: 900px) {
+  .watch-brand .ps-release-slot .brand-version[data-version-notice] { flex-direction: column; gap: 1px; padding: 0; }
+  .watch-brand .ps-release-slot .brand-version[data-version-notice] .ps-update-dot { position: absolute; top: 3px; right: 3px; width: 5px; height: 5px; }
+  .watch-brand .ps-release-slot .brand-version[data-version-notice] .vn-badge { padding: 0 2px; font-size: 9px; line-height: 12px; }
+  .watch-brand .brand-version[data-simulated] .vn-badge > span:last-child { display: none; }
+  .watch-brand .ps-release-slot .brand-version[data-version-notice]:focus-visible { outline-offset: -2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ps-release-slot .brand-version[data-version-notice] { transition: none; }
+}

@@ -10,8 +10,8 @@ LOG_DIR="$RUNTIME_DIR/logs"
 BACKEND_PID_FILE="$RUNTIME_DIR/backend.pid"
 PACKAGE_LOCK="$FRONTEND_DIR/package-lock.json"
 
-AUTO_INSTALL="${LDXP_AUTO_INSTALL:-0}"
-OPEN_BROWSER="${LDXP_OPEN_BROWSER:-1}"
+AUTO_INSTALL="${TIDEMARK_AUTO_INSTALL:-0}"
+OPEN_BROWSER="${TIDEMARK_OPEN_BROWSER:-1}"
 SKIP_INSTALL=0
 BOOTSTRAP_ONLY=0
 
@@ -27,9 +27,9 @@ Options:
   -h, --help        Show this help.
 
 Environment:
-  LDXP_AUTO_INSTALL=1  Same as --auto-install.
-  LDXP_PYTHON          Python executable to use.
-  LDXP_NODE            Node.js executable to use.
+  TIDEMARK_AUTO_INSTALL=1  Same as --auto-install.
+  TIDEMARK_PYTHON          Python executable to use.
+  TIDEMARK_NODE            Node.js executable to use.
 EOF
 }
 
@@ -73,7 +73,7 @@ run_privileged() {
 
 version_is_supported_python() {
   local executable="$1"
-  "$executable" -c 'import sys; raise SystemExit(0 if (3, 10) <= sys.version_info[:2] < (3, 14) else 1)' >/dev/null 2>&1
+  "$executable" -c 'import sys; raise SystemExit(0 if (3, 10) <= sys.version_info[:2] else 1)' >/dev/null 2>&1
 }
 
 version_is_supported_node() {
@@ -83,8 +83,9 @@ version_is_supported_node() {
 
 resolve_python() {
   local candidate
+  LOW_PYTHON=""
   local candidates=()
-  [[ -n "${LDXP_PYTHON:-}" ]] && candidates+=("$LDXP_PYTHON")
+  [[ -n "${TIDEMARK_PYTHON:-}" ]] && candidates+=("$TIDEMARK_PYTHON")
   if [[ -x "$RUNTIME_DIR/python/bin/python" ]]; then
     candidates+=("$RUNTIME_DIR/python/bin/python")
   fi
@@ -93,7 +94,7 @@ resolve_python() {
   fi
   # Homebrew's versioned Python binaries (for example, python3.12) are not
   # always exposed as python3. Check them before the system default.
-  candidates+=(python3.13 python3.12 python3.11 python3.10 python3 python)
+  candidates+=(python3.14 python3.13 python3.12 python3.11 python3.10 python3 python)
   for candidate in "${candidates[@]}"; do
     if [[ "$candidate" == */* && ! -x "$candidate" ]]; then
       continue
@@ -103,6 +104,11 @@ resolve_python() {
         command -v "$candidate" 2>/dev/null || printf '%s\n' "$candidate"
         return 0
       fi
+      if [[ -z "$LOW_PYTHON" ]]; then
+        local found_version
+        found_version="$("$candidate" -c 'import sys; print("%d.%d.%d" % sys.version_info[:3])' 2>/dev/null || true)"
+        [[ -n "$found_version" ]] && LOW_PYTHON="$found_version ($candidate)"
+      fi
     fi
   done
   return 1
@@ -110,8 +116,9 @@ resolve_python() {
 
 resolve_node() {
   local candidate
+  LOW_NODE=""
   local candidates=()
-  [[ -n "${LDXP_NODE:-}" ]] && candidates+=("$LDXP_NODE")
+  [[ -n "${TIDEMARK_NODE:-}" ]] && candidates+=("$TIDEMARK_NODE")
   candidates+=(node)
   for candidate in "${candidates[@]}"; do
     if [[ "$candidate" == */* && ! -x "$candidate" ]]; then
@@ -121,6 +128,11 @@ resolve_node() {
       if version_is_supported_node "$candidate"; then
         command -v "$candidate" 2>/dev/null || printf '%s\n' "$candidate"
         return 0
+      fi
+      if [[ -z "$LOW_NODE" ]]; then
+        local found_version
+        found_version="$("$candidate" --version 2>/dev/null || true)"
+        [[ -n "$found_version" ]] && LOW_NODE="$found_version ($candidate)"
       fi
     fi
   done
@@ -163,7 +175,7 @@ install_system_runtime() {
   if [[ "$os_name" == "Darwin" ]]; then
     die 'Homebrew is required for automatic installation. Install it from https://brew.sh, then rerun with --auto-install.'
   fi
-  die 'No supported package manager found. Install Python 3.10-3.13 and Node.js 20.19+ or 22+ manually, then rerun.'
+  die 'No supported package manager found. Install Python 3.10+ and Node.js 20.19+ or 22+ manually, then rerun.'
 }
 
 install_linux_node22() {
@@ -185,8 +197,9 @@ ensure_python() {
     printf '%s\n' "$executable"
     return 0
   fi
-  [[ "$SKIP_INSTALL" -eq 1 ]] && die 'Python 3.10-3.13 was not found. Install it or remove --skip-install.'
-  [[ "$AUTO_INSTALL" -eq 1 ]] || die 'Python 3.10-3.13 was not found. Rerun with --auto-install or install it manually.'
+  [[ -z "${LOW_PYTHON:-}" ]] || printf 'Warning: detected Python %s, below the minimum 3.10; trying a compatible version.\n' "$LOW_PYTHON" >&2
+  [[ "$SKIP_INSTALL" -eq 1 ]] && die 'Python 3.10+ was not found. Install it or remove --skip-install.'
+  [[ "$AUTO_INSTALL" -eq 1 ]] || die 'Python 3.10+ was not found. Rerun with --auto-install or install it manually.'
   install_system_runtime >&2
   executable="$(resolve_python || true)"
   [[ -n "$executable" ]] || die 'Python installation completed, but a supported interpreter was not found.'
@@ -200,6 +213,7 @@ ensure_node() {
     printf '%s\n' "$executable"
     return 0
   fi
+  [[ -z "${LOW_NODE:-}" ]] || printf 'Warning: detected Node.js %s, below the minimum 20.19 (or 22+); trying a compatible version.\n' "$LOW_NODE" >&2
   [[ "$SKIP_INSTALL" -eq 1 ]] && die 'Node.js 20.19+ or 22+ was not found. Install it or remove --skip-install.'
   [[ "$AUTO_INSTALL" -eq 1 ]] || die 'Node.js 20.19+ or 22+ was not found. Rerun with --auto-install or install it manually.'
   install_system_runtime >&2
@@ -410,9 +424,9 @@ fi
 stop_stale_processes
 BACKEND_PORT="$(find_free_port 8000)"
 FRONTEND_PORT="$(find_free_port 5173)"
-export LDXP_PORT="$BACKEND_PORT"
-export LDXP_FRONTEND_URL="http://127.0.0.1:$FRONTEND_PORT/"
-export LDXP_API_TARGET="http://127.0.0.1:$BACKEND_PORT"
+export TIDEMARK_PORT="$BACKEND_PORT"
+export TIDEMARK_FRONTEND_URL="http://127.0.0.1:$FRONTEND_PORT/"
+export TIDEMARK_API_TARGET="http://127.0.0.1:$BACKEND_PORT"
 
 printf 'Starting backend at http://127.0.0.1:%s\n' "$BACKEND_PORT"
 "$PYTHON_EXECUTABLE" "$BACKEND_DIR/main.py" >"$LOG_DIR/backend.log" 2>&1 &
@@ -429,7 +443,7 @@ wait_frontend "$FRONTEND_PID" "$FRONTEND_PORT"
 open_browser "http://127.0.0.1:$FRONTEND_PORT/"
 
 printf '\n========================================\n'
-printf 'LDXP services started\n'
+printf 'TIDEMARK services started\n'
 printf 'Frontend:      http://127.0.0.1:%s\n' "$FRONTEND_PORT"
 printf 'Backend API:   http://127.0.0.1:%s\n' "$BACKEND_PORT"
 printf 'Health check:  http://127.0.0.1:%s/api/health\n' "$BACKEND_PORT"

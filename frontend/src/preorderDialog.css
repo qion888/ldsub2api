@@ -1,0 +1,66 @@
+/* 2026-12-23 · Stock preorder / Atlas surface, no business-state styling overrides. */
+body:has(.preorder-dialog[open]) { overflow: hidden; }
+dialog.preorder-dialog {
+  width: min(700px, calc(100vw - 28px)); max-width: none; max-height: calc(100dvh - 32px);
+  margin: auto; padding: 0; border: 1px solid var(--at-line); border-radius: 0;
+  color: var(--at-ink); background: var(--at-solid); overflow: visible;
+  font: 500 14px/1.5 var(--atlas-face); box-shadow: 0 24px 80px #091f4033;
+}
+.preorder-dialog::backdrop { background: var(--ui-overlay); backdrop-filter: blur(4px); }
+.preorder-dialog .pd-paper { position: relative; display: flex; flex-direction: column; max-height: calc(100dvh - 34px); min-height: 0; }
+.preorder-dialog .pd-heading { display: flex; align-items: center; gap: 12px; padding: 22px 24px 18px; border-bottom: 1px solid var(--at-line2); flex: none; }
+.preorder-dialog .pd-symbol { display: grid; place-items: center; width: 42px; height: 42px; flex: none; color: var(--at-hot); background: var(--ui-accent-soft); border: 1px solid var(--at-line2); clip-path: polygon(0 0,100% 0,100% 76%,76% 100%,0 100%); }
+.preorder-dialog .pd-heading small { display: block; font-size: 11px; letter-spacing: .07em; color: var(--at-muted); }
+.preorder-dialog h2 { margin: 3px 0 0; padding: 0; font-size: 20px; line-height: 1.4; letter-spacing: -.02em; color: var(--at-ink); }
+.preorder-dialog .pd-close { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; flex: none; padding: 0; color: var(--at-muted); border: 1px solid transparent; background: transparent; }
+.preorder-dialog .pd-body { padding: 20px 24px 0; overflow: auto; min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; }
+.preorder-dialog .pd-settings { display: grid; grid-template-columns: minmax(0,1fr) 148px; gap: 20px; padding-bottom: 20px; }
+.preorder-dialog .pd-enable { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.preorder-dialog .pd-enable strong { font-weight: 650; font-size: 14px; }
+.preorder-dialog .pd-enable p { margin: 5px 0 0; color: var(--at-muted); font-size: 12px; line-height: 1.6; }
+.preorder-dialog .pd-enable .atlas-switch { flex: none; margin-left: auto; }
+.preorder-dialog .pd-interval > span { display: flex; align-items: center; gap: 5px; margin: 0 0 7px; color: var(--at-muted); font-size: 12px; }
+.preorder-dialog .pd-number { display: flex; align-items: center; height: 38px; min-width: 0; border: 1px solid var(--at-line); background: var(--at-solid); }
+.preorder-dialog .pd-number input { width: 100%; min-width: 0; height: 100%; padding: 6px 8px 6px 10px; border: 0; border-radius: 0; color: var(--at-ink); background: transparent; font: 550 14px var(--atlas-code); box-shadow: none; }
+.preorder-dialog .pd-number > span { padding-right: 10px; flex: none; color: var(--at-muted); font-size: 12px; }
+.preorder-dialog .pd-number:focus-within { border-color: var(--ui-accent); outline: 2px solid var(--ui-accent-soft); outline-offset: 1px; }
+.preorder-dialog .pd-number input:focus { outline: none; }
+.preorder-dialog .pd-list-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-block: 1px solid var(--at-line2); }
+.preorder-dialog h3 { margin: 0; font-size: 13px; font-weight: 650; }
+.preorder-dialog .pd-list-heading > span { color: var(--at-muted); font-size: 12px; }
+.preorder-dialog .pd-list-heading b { color: var(--at-hot); font-family: var(--atlas-code); }
+.preorder-dialog .pd-items { padding: 0; margin: 0; list-style: none; }
+.preorder-dialog .pd-items li { display: grid; grid-template-columns: minmax(0,1fr) 134px; gap: 20px; align-items: center; min-height: 80px; padding: 15px 0; border-bottom: 1px solid var(--at-line2); }
+.preorder-dialog .pd-product { min-width: 0; }
+.preorder-dialog .pd-product strong { display: block; color: var(--at-ink); overflow-wrap: anywhere; font-weight: 600; font-size: 14px; }
+.preorder-dialog .pd-product small { display: block; color: var(--at-muted); font-size: 12px; margin-top: 5px; }
+.preorder-dialog .pd-quantity { display: flex; align-items: center; gap: 8px; }
+.preorder-dialog .pd-quantity > span { flex: none; font-size: 11px; color: var(--at-muted); }
+.preorder-dialog .pd-quantity .pd-number { flex: 1; }
+.preorder-dialog .pd-reason { justify-self: end; padding: 4px 9px; border: 1px solid var(--at-line2); font-size: 12px; color: var(--at-muted); }
+.preorder-dialog .pd-checkout { display: flex; align-items: flex-start; gap: 8px; margin: 16px 0; font-size: 12px; line-height: 1.6; color: var(--at-muted); }
+.preorder-dialog .pd-checkout svg { flex: none; margin-top: 1px; color: var(--at-hot); }
+.preorder-dialog .pd-checkout[data-ready=false] { color: var(--at-hot); }
+.preorder-dialog .pd-footer { display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; gap: 14px 20px; padding: 16px 24px; border-top: 1px solid var(--at-line); flex: none; }
+.preorder-dialog .pd-footer p { display: flex; align-items: flex-start; gap: 6px; flex: 1 1 230px; margin: 0; font-size: 11px; color: var(--at-muted); line-height: 1.6; }
+.preorder-dialog .pd-footer p svg { flex: none; margin-top: 2px; }
+.preorder-dialog .pd-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: none; }
+.preorder-dialog .pd-actions > button { display: inline-flex; align-items: center; justify-content: center; flex: none; gap: 8px; height: 40px; min-height: 40px; padding: 6px 14px; width: auto; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.preorder-dialog .pd-cancel { background: transparent; border: 1px solid var(--at-line); color: var(--at-ink); }
+.preorder-dialog :is(.pd-close,.pd-cancel):hover:not(:disabled) { color: var(--at-hot); border-color: var(--ui-accent); background: var(--ui-accent-soft); }
+.preorder-dialog button:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+.preorder-dialog button:disabled { cursor: not-allowed; }
+@media (max-width: 520px) {
+  .preorder-dialog .pd-heading { padding: 18px 16px 15px; gap: 10px; }
+  .preorder-dialog h2 { font-size: 18px; }
+  .preorder-dialog .pd-body { padding: 16px 16px 0; }
+  .preorder-dialog .pd-settings { grid-template-columns: minmax(0,1fr); gap: 16px; padding-bottom: 16px; }
+  .preorder-dialog .pd-interval { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .preorder-dialog .pd-interval > span { margin: 0; }
+  .preorder-dialog .pd-interval .pd-number { width: 108px; }
+  .preorder-dialog .pd-items li { grid-template-columns: minmax(0,1fr) 116px; gap: 12px; }
+  .preorder-dialog .pd-quantity { flex-direction: column; align-items: stretch; gap: 4px; }
+  .preorder-dialog .pd-quantity .pd-number { flex: auto; }
+  .preorder-dialog .pd-footer { padding: 14px 16px; gap: 12px; }
+  .preorder-dialog .pd-footer p { flex-basis: 100%; }
+}

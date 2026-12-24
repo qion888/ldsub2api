@@ -775,7 +775,14 @@ def reclaim_401_accounts(
     accounts = accounts_loader(config)
     accounts_401 = [account for account in accounts if account_is_401(account)]
 
-    from redeem_api_sdk import extract_card_code_from_name
+    def extract_card_code_from_name(name: str) -> str | None:
+        parts = name.rsplit(" ", 1)
+        if len(parts) < 2:
+            return None
+        candidate = parts[-1].strip()
+        if len(candidate) < 4 or len(candidate) > 128 or "://" in candidate:
+            return None
+        return candidate if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*[A-Za-z0-9]", candidate) else None
 
     card_codes: list[str] = []
     missing: list[dict[str, Any]] = []

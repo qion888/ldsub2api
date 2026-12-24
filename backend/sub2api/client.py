@@ -47,7 +47,6 @@ def fetch_accounts(
             "GET",
             config["base_url"] + "/api/v1/admin/accounts?" + urlencode(params),
             headers=headers,
-            timeout=30,
         )
         if not 200 <= status < 300:
             detail = upstream_error(status, payload, raw)
@@ -284,7 +283,6 @@ def fetch_account_page(
         "GET",
         config["base_url"] + "/api/v1/admin/accounts?" + urlencode(params),
         headers=headers,
-        timeout=30,
     )
     if not 200 <= status < 300:
         raise RuntimeError(f"Sub2API accounts 返回 HTTP {status}: {upstream_error(status, payload, raw)}")
@@ -398,7 +396,6 @@ def delete_account(config: dict[str, Any], account_id: int, *, request_json: Jso
         "DELETE",
         f"{config['base_url']}/api/v1/admin/accounts/{account_id}",
         headers={"x-api-key": config["admin_key"]},
-        timeout=30,
     )
     if not 200 <= status < 300:
         raise RuntimeError(f"Sub2API 删除账号返回 HTTP {status}: {upstream_error(status, payload, raw)}")
@@ -499,7 +496,7 @@ def fetch_options(
     responses: dict[str, Any] = {}
     for key, endpoint in endpoints.items():
         status, payload, raw = request_json(
-            "GET", config["base_url"] + endpoint, headers=headers, timeout=20
+            "GET", config["base_url"] + endpoint, headers=headers
         )
         if not 200 <= status < 300:
             detail = upstream_error(status, payload, raw)

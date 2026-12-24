@@ -1,5 +1,5 @@
-export const DEFAULT_PRODUCT_PAGE_SIZE = 24;
-export const PRODUCT_PAGE_SIZE_OPTIONS = Object.freeze([24, 48, 96]);
+export const DEFAULT_PRODUCT_PAGE_SIZE = 10;
+export const PRODUCT_PAGE_SIZE_OPTIONS = Object.freeze([10, 20, 50, 100]);
 
 function normalizedPageSize(pageSize) {
   const value = Number(pageSize);
