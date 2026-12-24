@@ -16,6 +16,10 @@
 
 [核心功能](#核心功能) · [界面预览](#界面预览) · [常见问题](#常见问题) · [问题反馈](#问题反馈)
 
+<p align="center">
+  <a href="README.md"><b>中文</b></a> · <a href="README.en.md"><b>English</b></a>
+</p>
+
 </div>
 
 ---
