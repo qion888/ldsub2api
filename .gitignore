@@ -1,10 +1,12 @@
-# Local runtime data and credentials
+# Local runtime data, databases and credentials
 *.db
 *.db-*
 *.sqlite
 *.sqlite3
 *.log
 .runtime/
+.workbuddy/
+login-engine/data/
 backend/waf-browser-profile/
 backend/order-waf-browser-profile/
 backend/order_query/waf-browser-profile/
@@ -24,19 +26,27 @@ credentials*.json
 secrets*.json
 service-account*.json
 
-# Reproducible dependencies and build output
+# Dependencies and build output
 frontend/node_modules/
 frontend/dist/
+login-engine/node_modules/
 **/__pycache__/
 *.py[cod]
+.vite/
 
-# Local test code and test output
+# Local tests and test output
 backend/test*.py
 **/test_*.py
 **/*_test.py
+**/*.test.js
+**/*.test.jsx
+login-engine/test/
 
-# Local captures, archives, and verification output
-artifacts/
+# Local captures, design drafts, internal docs and verification output
+docs/
+design/
+tools/
+AGENTS.md
 ui-*.png
 *-before.png
 *-current-*.png
